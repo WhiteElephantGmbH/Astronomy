@@ -4475,7 +4475,27 @@ package body Gui_2 is
             Item             : Child_Information_Ptr := Current_Page.First_Child;
           begin
             while Item /= null loop
-              if Item.The_Kind = Track_Bar_Child or Item.The_Kind = Combo_Box_Child then
+              if Item.The_Kind = Track_Bar_Child then
+                Send_Message (Item.The_Handle, Wm_Theme_Changed, 0, 0);
+
+                --------------------------------------------------------------------------------------------------
+                -- Force the native trackbar to refresh its drawing state.
+                -- A normal repaint alone leaves the Astronomy colors visible.
+                if The_Color_Mode = Normal then
+                  declare
+                    use type Win32.BOOL;
+                    use type Win32.LPARAM;
+                    Bounds : aliased Win32.Windef.RECT;
+                  begin
+                    if Win32.Winuser.GetClientRect (Item.The_Handle, Bounds'unchecked_access) /= Win32.FALSE then
+                      Send_Message (Item.The_Handle, Win32.Winuser.WM_SIZE, 0,
+                                    Win32.LPARAM(Bounds.right) + 65536 * Win32.LPARAM(Bounds.bottom));
+                    end if;
+                  end;
+                end if;
+                --------------------------------------------------------------------------------------------------
+                
+              elsif Item.The_Kind = Combo_Box_Child then
                 Send_Message (Item.The_Handle, Wm_Theme_Changed, 0, 0);
               elsif Item.The_Kind = List_View_Child then
                 Set_List_Colors (Item.The_Handle);
