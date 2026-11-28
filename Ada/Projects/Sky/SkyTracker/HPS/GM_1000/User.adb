@@ -25,7 +25,7 @@ with Clock;
 with Earth;
 with Focus;
 with Focuser_Client;
-with Gui.Registered;
+with Gui;
 with Lexicon;
 with Lx200;
 with Name.Catalog;
@@ -1139,12 +1139,12 @@ package body User is
 
   begin -- Execute
     Action_Routine := The_Action_Handler;
-    Gui.Registered.Execute (The_Application_Name    => Application.Title,
-                            The_Startup_Routine     => Create_Interface'access,
-                            The_Termination_Routine => Termination'access,
-                            Initial_Metrics         => (Width  => Windows_Width,
-                                                        Height => Windows_Height,
-                                                        others => <>));
+    Gui.Execute (Application_Name    => Application.Title,
+                 Startup_Routine     => Create_Interface'access,
+                 Termination_Routine => Termination'access,
+                 Initial_Metrics     => (Width  => Windows_Width,
+                                         Height => Windows_Height,
+                                         others => <>));
     Log.Write ("Teminated");
   end Execute;
 
