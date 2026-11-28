@@ -47,6 +47,35 @@ package body Gui_2.Layout is
   end Append;
 
 
+  procedure Align_Title (Row : Element) is
+  begin
+    if not Row.Is_Group or else Row.Arrangement /= Horizontal or else Row.First = null then
+      raise Program_Error;
+    end if;
+    Row.Has_Title := True;
+  end Align_Title;
+
+
+  function Title_Width (Item : Element) return Natural is
+    Row   : constant Element := Item.Parent;
+    Peer  : Element;
+    Width : Natural := Item.Required.Width;
+  begin
+    if Row /= null and then Row.Has_Title and then Row.First = Item and then
+      Row.Parent /= null and then Row.Parent.Arrangement = Vertical
+    then
+      Peer := Row.Parent.First;
+      while Peer /= null loop
+        if Peer.Has_Title then
+          Width := Natural'max (Width, Peer.First.Required.Width);
+        end if;
+        Peer := Peer.Next;
+      end loop;
+    end if;
+    return Width;
+  end Title_Width;
+
+
   function Along (Item : Size; Arrangement : Direction) return Natural is
     (if Arrangement = Horizontal then Item.Width else Item.Height);
 
@@ -71,7 +100,7 @@ package body Gui_2.Layout is
 
   begin -- Minimum
     if not Item.Is_Group then
-      return Item.Required;
+      return (Title_Width (Item), Item.Required.Height);
     end if;
     while Child /= null loop
       Required := Minimum (Child);

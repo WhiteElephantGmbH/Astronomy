@@ -150,6 +150,24 @@ procedure Gui_Test is
   end Test_Selections;
 
 
+  procedure Test_Titled_Controls is
+    Page    : constant Gui.Page := Gui.Add_Page ("Titles");
+    Content : constant Gui.Group := Gui.Create (Page, Gui.Vertical);
+    Nested  : Gui.Group;
+    Ra, Dec, Untitled, Other : Gui.Plain_Edit_Box with Unreferenced;
+    Camera : Gui.Plain_Combo_Box;
+  begin
+    Ra := Gui.Create (Content, "16h 41m 40s", Title => "RA");
+    Dec := Gui.Create (Content, "+36 27 54", Title => "Declination");
+    Camera := Gui.Create (Content, Title => "Camera");
+    Gui.Add_Text (Camera, "Canon EOS 6D");
+    Gui.Select_Text (Camera, "Canon EOS 6D");
+    Untitled := Gui.Create (Content, "Untitled edit box");
+    Nested := Gui.Create (Content, Gui.Vertical, Expand => Gui.Fixed, Title => "Independent group");
+    Other := Gui.Create (Nested, "245 12 30", Title => "Az");
+  end Test_Titled_Controls;
+
+
   procedure Slider_Changed is
   begin
     Gui.Set_Text (Slider_Value, Natural'image (Gui.Get_Position (Slider)));
@@ -711,6 +729,7 @@ procedure Gui_Test is
     Vertical_Reset := Gui.Create (Tone_Buttons, "Reset", Reset_Vertical'unrestricted_access);
     Vertical_Toggle := Gui.Create (Tone_Buttons, "Toggle", Toggle_Vertical'unrestricted_access);
     Test_Selections;
+    Test_Titled_Controls;
     Test_Targets;
     Test_Progress;
     Test_Options;

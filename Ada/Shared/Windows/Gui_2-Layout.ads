@@ -27,6 +27,7 @@ private package Gui_2.Layout is
                     Weight  : Natural := 0) return Element;
 
   procedure Append (Parent, Child : Element);
+  procedure Align_Title (Row : Element);
   function Minimum (Item : Element) return Size;
   procedure Arrange (Item : Element; Area : Rectangle);
   function Bounds (Item : Element) return Rectangle;
@@ -35,6 +36,7 @@ private
 
   type Node is record
     Is_Group    : Boolean := False;
+    Has_Title   : Boolean := False;
     Arrangement : Direction := Vertical;
     Gap         : Natural := 0;
     Margin      : Natural := 0;

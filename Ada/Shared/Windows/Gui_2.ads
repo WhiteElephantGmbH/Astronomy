@@ -591,7 +591,8 @@ package Gui_2 is
   function Create (Parent        : Group;
                    Initial_Text  : String;
                    Is_Modifiable : Boolean := False;
-                   Minimum_Width : Positive := 90) return Plain_Edit_Box;
+                   Minimum_Width : Positive := 90;
+                   Title         : String := "") return Plain_Edit_Box;
 
   procedure Set_Text (The_Edit_Box : Edit_Box'class;
                       The_Text     : String);
@@ -642,7 +643,8 @@ package Gui_2 is
   function Create (Parent             : Group;
                    The_Action_Routine : Action_Routine := null;
                    The_Style          : Combo_Style := Default_Combo_Style;
-                   Minimum_Width      : Positive := 100) return Plain_Combo_Box;
+                   Minimum_Width      : Positive := 100;
+                   Title         : String := "") return Plain_Combo_Box;
 
   procedure Add_Text (The_Combo_Box : Combo_Box'class;
                       The_Text      : String);

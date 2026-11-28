@@ -3317,7 +3317,7 @@ package body Gui_2 is
           if The_Child.Is_Value_Box then
             Window_Style := Window_Style + Win32.Winuser.WS_BORDER + Ss_Center + Ss_Centerimage + Ss_Noprefix;
           elsif The_Child.Is_Label then
-            Window_Style := Window_Style + Ss_Center + Ss_Centerimage + Ss_Noprefix;
+            Window_Style := Window_Style + Ss_Centerimage + Ss_Noprefix;
           end if;
         end if;
     end case;
@@ -5806,6 +5806,19 @@ package body Gui_2 is
   end Create_Label;
 
 
+  function Titled_Parent (Parent : Group; Title : String) return Group is
+    Row : Group;
+  begin
+    if Title = "" then
+      return Parent;
+    end if;
+    Row := Create (Parent, Horizontal, Expand => Fixed);
+    Create_Label (Row, Title);
+    Layout.Align_Title (Row.Node);
+    return Row;
+  end Titled_Parent;
+
+
   function Create (Parent             : Group;
                    The_Text           : String;
                    The_Action_Routine : Action_Routine := null;
@@ -6599,9 +6612,11 @@ package body Gui_2 is
   function Create (Parent        : Group;
                    Initial_Text  : String;
                    Is_Modifiable : Boolean := False;
-                   Minimum_Width : Positive := 90) return Plain_Edit_Box is
+                   Minimum_Width : Positive := 90;
+                   Title         : String := "") return Plain_Edit_Box is
                    Text          : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
                    Result        : constant Plain_Edit_Box := (Ptr => new Child_Information);
+                   Content : constant Group := Titled_Parent (Parent, Title);
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -6610,9 +6625,9 @@ package body Gui_2 is
     Result.Ptr.The_Kind := Edit_Box_Child;
     Result.Ptr.Initial_Title := Win32.Addr(Text);
     Result.Ptr.Is_Modifiable := Is_Modifiable;
-    Create (Result.Ptr, Parent.Owner);
-    Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30));
-    Layout.Append (Parent.Node, Result.Ptr.Layout_Node);
+    Create (Result.Ptr, Content.Owner);
+    Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => (if Title = "" then 0 else 1));
+    Layout.Append (Content.Node, Result.Ptr.Layout_Node);
     return Result;
   end Create;
 
@@ -6764,8 +6779,10 @@ package body Gui_2 is
   function Create (Parent             : Group;
                    The_Action_Routine : Action_Routine := null;
                    The_Style          : Combo_Style := Default_Combo_Style;
-                   Minimum_Width      : Positive := 100) return Plain_Combo_Box is
+                   Minimum_Width      : Positive := 100;
+                   Title         : String := "") return Plain_Combo_Box is
                    Result             : constant Plain_Combo_Box := (Ptr => new Child_Information);
+                   Content : constant Group := Titled_Parent (Parent, Title);
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -6775,9 +6792,9 @@ package body Gui_2 is
     Result.Ptr.Is_Modifiable := The_Style (Modifiable);
     Result.Ptr.Is_Sorted := The_Style (Sorted);
     Result.Ptr.The_Action_Routine := The_Action_Routine;
-    Create (Result.Ptr, Parent.Owner);
-    Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30));
-    Layout.Append (Parent.Node, Result.Ptr.Layout_Node);
+    Create (Result.Ptr, Content.Owner);
+    Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => (if Title = "" then 0 else 1));
+    Layout.Append (Content.Node, Result.Ptr.Layout_Node);
     return Result;
   end Create;
 
