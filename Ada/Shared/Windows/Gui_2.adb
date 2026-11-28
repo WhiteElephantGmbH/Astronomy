@@ -71,6 +71,24 @@ package body Gui_2 is
                                fdwPitchAndFamily  => Win32.Wingdi.DEFAULT_PITCH + Win32.Wingdi.FF_DONTCARE,
                                lpszFace           => Win32.Addr (Font_Name));
 
+  Title_Font_Name : aliased constant String := "Segoe UI" & Ascii.Nul;
+
+  The_Title_Font : constant Win32.Windef.HGDIOBJ
+    := Win32.Wingdi.CreateFont(nHeight            => 20,
+                               nWidth             => 0,
+                               nEscapement        => 0,
+                               nOrientation       => 0,
+                               fnWeight           => Win32.Wingdi.FW_DONTCARE,
+                               fdwItalic          => Win32.FALSE,
+                               fdwUnderline       => Win32.FALSE,
+                               fdwStrikeOut       => Win32.FALSE,
+                               fdwCharSet         => Win32.Wingdi.DEFAULT_CHARSET,
+                               fdwOutputPrecision => Win32.Wingdi.OUT_CHARACTER_PRECIS,
+                               fdwClipPrecision   => Win32.Wingdi.CLIP_DEFAULT_PRECIS,
+                               fdwQuality         => Win32.Wingdi.DEFAULT_QUALITY,
+                               fdwPitchAndFamily  => Win32.Wingdi.DEFAULT_PITCH + Win32.Wingdi.FF_DONTCARE,
+                               lpszFace           => Win32.Addr (Title_Font_Name));
+
 
   Nul      : constant Character      := Character'first;
   Wide_Nul : constant Wide_Character := Wide_Character'first;
@@ -251,16 +269,16 @@ package body Gui_2 is
   function Clear_Graphics (Graphics : System.Address; Color : Win32.DWORD) return Win32.INT
   with Import, Convention => Stdcall, External_Name => "GdipGraphicsClear";
 
-  function Paint_Black (DC                  : Win32.Windef.HDC;
+  function Paint_Black (DC               : Win32.Windef.HDC;
                         X, Y, Width, Height : Win32.INT;
-                        Raster_Operation    : Win32.DWORD) return Win32.BOOL
+                        Raster_Operation : Win32.DWORD) return Win32.BOOL
   with Import, Convention => Stdcall, External_Name => "PatBlt";
 
   function Set_Interpolation (Graphics : System.Address; Mode : Win32.INT) return Win32.INT
   with Import, Convention => Stdcall, External_Name => "GdipSetInterpolationMode";
 
-  function Draw_Image (Graphics            : System.Address;
-                       Picture             : System.Address;
+  function Draw_Image (Graphics : System.Address;
+                       Picture  : System.Address;
                        X, Y, Width, Height : Win32.INT) return Win32.INT
   with Import, Convention => Stdcall, External_Name => "GdipDrawImageRectI";
 
@@ -911,10 +929,10 @@ package body Gui_2 is
   end Execute;
 
 
-  function Send_Message (Hwnd : Win32.Windef.HWND;
-                         Msg  : Win32.UINT;
-                         Wparam: Win32.WPARAM;
-                         Lparam: Win32.LPARAM) return Win32.LRESULT is
+  function Send_Message (Hwnd   : Win32.Windef.HWND;
+                         Msg    : Win32.UINT;
+                         Wparam : Win32.WPARAM;
+                         Lparam : Win32.LPARAM) return Win32.LRESULT is
   begin
     if Is_Active then
       return Win32.Winuser.SendMessage (Hwnd, Msg, Wparam, Lparam);
@@ -924,10 +942,10 @@ package body Gui_2 is
   end Send_Message;
 
 
-  procedure Send_Message (Hwnd : Win32.Windef.HWND;
-                          Msg  : Win32.UINT;
-                          Wparam: Win32.WPARAM;
-                          Lparam: Win32.LPARAM) is
+  procedure Send_Message (Hwnd   : Win32.Windef.HWND;
+                          Msg    : Win32.UINT;
+                          Wparam : Win32.WPARAM;
+                          Lparam : Win32.LPARAM) is
     Unused : Win32.LRESULT;
   begin
     if Is_Active then
@@ -1122,10 +1140,10 @@ package body Gui_2 is
   end Set_Color_Mode;
 
 
-  function Send_Message_Wide (Hwnd : Win32.Windef.HWND;
-                              Msg  : Win32.UINT;
-                              Wparam: Win32.WPARAM;
-                              Lparam: Win32.LPARAM) return Win32.LRESULT is
+  function Send_Message_Wide (Hwnd   : Win32.Windef.HWND;
+                              Msg    : Win32.UINT;
+                              Wparam : Win32.WPARAM;
+                              Lparam : Win32.LPARAM) return Win32.LRESULT is
   begin
     if Is_Active then
       return Win32.Winuser.SendMessageW (Hwnd, Msg, Wparam, Lparam);
@@ -1135,10 +1153,10 @@ package body Gui_2 is
   end Send_Message_Wide;
 
 
-  procedure Send_Message_Wide (Hwnd : Win32.Windef.HWND;
-                               Msg  : Win32.UINT;
-                               Wparam: Win32.WPARAM;
-                               Lparam: Win32.LPARAM) is
+  procedure Send_Message_Wide (Hwnd   : Win32.Windef.HWND;
+                               Msg    : Win32.UINT;
+                               Wparam : Win32.WPARAM;
+                               Lparam : Win32.LPARAM) is
     Unused : Win32.LRESULT;
   begin
     if Is_Active then
@@ -1147,9 +1165,9 @@ package body Gui_2 is
   end Send_Message_Wide;
 
 
-  procedure Message_Box (The_Message    : String;
+  procedure Message_Box (Input_Message  : String;
                          Is_Exclamation : Boolean := True) is
-                         Message        : aliased constant Wide_String := To_Wide (The_Message) & Wide_Nul;
+                         Message        : aliased constant Wide_String := To_Wide (Input_Message) & Wide_Nul;
                          Unused         : Win32.INT;
                          Box_Style      : Win32.UINT := Win32.Winuser.MB_OK;
     use type Win32.UINT;
@@ -1182,18 +1200,18 @@ package body Gui_2 is
   end Beep;
 
 
-  procedure Shell_Open (The_File       : String;
-                        The_Parameters : String := "") is
-                        Name           : aliased constant String := The_File & Nul;
+  procedure Shell_Open (File             : String;
+                        Input_Parameters : String := "") is
+                        Name           : aliased constant String := File & Nul;
                         Unused         : Win32.Windef.HINSTANCE;
   begin
-    if The_Parameters = "" then
+    if Input_Parameters = "" then
       Unused := Win32.Shellapi.ShellExecute (Private_Window, null,
                                              Win32.Addr (Name),
                                              null, null, 0);
     else
       declare
-        Parameters : aliased constant String := The_Parameters & Nul;
+        Parameters : aliased constant String := Input_Parameters & Nul;
       begin
         Unused := Win32.Shellapi.ShellExecute (Private_Window, null,
                                                Win32.Addr (Name),
@@ -1241,8 +1259,8 @@ package body Gui_2 is
   end Name_Of_Application;
 
 
-  function Is_Confirmed (The_Question  : String) return Boolean is
-                         With_Question : aliased constant Wide_String := To_Wide(The_Question) & Wide_Nul;
+  function Is_Confirmed (Question  : String) return Boolean is
+                         With_Question : aliased constant Wide_String := To_Wide(Question) & Wide_Nul;
                          Box_Style     : constant := Win32.Winuser.MB_ICONQUESTION + Win32.Winuser.MB_YESNO;
   begin
     return Win32.Winuser.MessageBoxW (Private_Window,
@@ -1270,9 +1288,9 @@ package body Gui_2 is
   end Make_Long;
 
 
-  procedure Set_Status_Line (The_Text : String) is
+  procedure Set_Status_Line (Input_Text : String) is
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
-    Text : aliased constant Wide_String := To_Wide (The_Text) & Wide_Nul;
+    Text : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
   begin
     Send_Message_Wide (Win32.Windef.HWND(The_Status_Line),
                        Win32.Commctrl.SB_SETTEXTW,
@@ -1329,10 +1347,10 @@ package body Gui_2 is
     External_Name => "MonitorFromRect";
 
 
-  function Is_Visible (X_Position  : Win32.LONG;
-                       Y_Position  : Win32.LONG;
-                       Width       : Win32.LONG := 0;
-                       Height      : Win32.LONG := 0) return Boolean is
+  function Is_Visible (X_Position : Win32.LONG;
+                       Y_Position : Win32.LONG;
+                       Width      : Win32.LONG := 0;
+                       Height     : Win32.LONG := 0) return Boolean is
                        The_Monitor : Win32.Windef.HWND := System.Null_Address;
                        Flags       : constant Win32.DWORD := Monitor_Default_To_Null;
     use type Win32.Windef.HWND;
@@ -2008,13 +2026,13 @@ package body Gui_2 is
   end Index_Of;
 
 
-  procedure Select_Page (The_Page : Page) is
+  procedure Select_Page (Page_Item : Page) is
   begin
     if Is_Active and then Nr_Of_Pages > 0 then
       Send_Message (Win32.Windef.HWND(The_Tabs),
                     Win32.Comctl.Tcm_Setcursel,
-                    Win32.WPARAM(Index_Of (The_Page)),0);
-      Display_Page (The_Page);
+                    Win32.WPARAM(Index_Of (Page_Item)),0);
+      Display_Page (Page_Item);
     end if;
   end Select_Page;
 
@@ -2047,9 +2065,9 @@ package body Gui_2 is
   with
     Convention => Stdcall;
 
-  function Listview_Sort_Routine (First_Info      : Information;
-                                  Second_Info     : Information;
-                                  The_List_View   : Child_Information_Ptr) return Integer is
+  function Listview_Sort_Routine (First_Info    : Information;
+                                  Second_Info   : Information;
+                                  The_List_View : Child_Information_Ptr) return Integer is
                                   The_Return_Code : Relation;
   begin
     The_Return_Code := The_List_View.The_Sort_Routine.all (The_List_View.The_Sort_Column,
@@ -2071,8 +2089,8 @@ package body Gui_2 is
   end Listview_Sort_Routine;
 
 
-  function Lparam_Of (The_Handle    : Win32.Windef.HWND;
-                      The_Item      : Win32.INT) return Win32.LPARAM is
+  function Lparam_Of (The_Handle : Win32.Windef.HWND;
+                      The_Item   : Win32.INT) return Win32.LPARAM is
                       The_Info_Item : Win32.Comctl.Lv_Item_Wide;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
   begin
@@ -2400,12 +2418,13 @@ package body Gui_2 is
   end Process_Notification_From_Child;
 
 
-  procedure Set_Font_For (The_Handle : Win32.Windef.HWND) is
+  procedure Set_Font_For (The_Handle : Win32.Windef.HWND;
+                          Font       : Win32.Windef.HGDIOBJ := The_Font) is
     function Convert is new Ada.Unchecked_Conversion (Win32.Windef.HGDIOBJ, Win32.WPARAM);
   begin
     Send_Message (The_Handle,
                   Win32.Winuser.WM_SETFONT,
-                  Convert(The_Font), Win32.FALSE);
+                  Convert(Font), Win32.FALSE);
   end Set_Font_For;
 
 
@@ -2470,12 +2489,12 @@ package body Gui_2 is
     with Convention => Stdcall;
 
 
-  function Hold_Button_Proc (Hwnd                 : Win32.Windef.HWND;
-                             Message              : Win32.UINT;
-                             Wparam               : Win32.WPARAM;
-                             Lparam               : Win32.LPARAM;
-                             Id                   : System.Address;
-                             Data                 : System.Address) return Win32.LRESULT is
+  function Hold_Button_Proc (Hwnd    : Win32.Windef.HWND;
+                             Message : Win32.UINT;
+                             Wparam  : Win32.WPARAM;
+                             Lparam  : Win32.LPARAM;
+                             Id      : System.Address;
+                             Data    : System.Address) return Win32.LRESULT is
                              Wm_Left_Down         : constant Win32.UINT := 16#0201#;
                              Wm_Left_Double_Click : constant Win32.UINT := 16#0203#;
                              Wm_Key_Down          : constant Win32.UINT := 16#0100#;
@@ -3218,6 +3237,82 @@ package body Gui_2 is
   end Surface_Proc;
 
 
+  function Edit_Box_Proc (Hwnd    : Win32.Windef.HWND;
+                          Message : Win32.UINT;
+                          Wparam  : Win32.WPARAM;
+                          Lparam  : Win32.LPARAM;
+                          Id      : System.Address;
+                          Data    : System.Address) return Win32.LRESULT
+    with Convention => Stdcall;
+
+
+  function Edit_Box_Proc (Hwnd    : Win32.Windef.HWND;
+                          Message : Win32.UINT;
+                          Wparam  : Win32.WPARAM;
+                          Lparam  : Win32.LPARAM;
+                          Id      : System.Address;
+                          Data    : System.Address) return Win32.LRESULT is
+    use type Win32.UINT;
+    use type Win32.LONG;
+    use type System.Address;
+
+    Wm_Nc_Calc_Size : constant Win32.UINT := 16#0083#;
+    Top_Padding     : constant Win32.LONG := 3;
+
+    package Rect_Pointers is new System.Address_To_Access_Conversions (Win32.Windef.RECT);
+
+    function To_Wparam is new Ada.Unchecked_Conversion (Win32.Windef.HDC, Win32.WPARAM);
+    function To_Lparam is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
+    function To_Brush is new Ada.Unchecked_Conversion (Win32.LRESULT, Win32.Windef.HBRUSH);
+
+    Item : constant Child_Information_Ptr :=
+      Child_Information_Ptr(Child_Information_Conversion.To_Pointer (Data));
+    Result  : Win32.LRESULT;
+    Ignored : Win32.BOOL with Unreferenced;
+  begin
+    if Message = Wm_Nc_Destroy then
+      Ignored := Remove_Window_Subclass (Hwnd, Edit_Box_Proc'access, Id);
+      return Def_Subclass_Proc (Hwnd, Message, Wparam, Lparam);
+    end if;
+    Result := Def_Subclass_Proc (Hwnd, Message, Wparam, Lparam);
+    if Message = Wm_Nc_Calc_Size then
+      -- Both forms of WM_NCCALCSIZE start with the proposed client rectangle.
+      declare
+        Bounds : constant Rect_Pointers.Object_Pointer := Rect_Pointers.To_Pointer (To_Address (Lparam));
+      begin
+        if Bounds.bottom - Bounds.top >= 20 + Top_Padding then
+          Bounds.top := Bounds.top + Top_Padding;
+        end if;
+      end;
+    elsif Message = Win32.Winuser.WM_NCPAINT then
+      -- Paint the added non-client padding using the native edit background.
+      declare
+        Dc : constant Win32.Windef.HDC := Win32.Winuser.GetWindowDC (Hwnd);
+        Bounds, Client : aliased Win32.Windef.RECT;
+        Border_X : constant Win32.LONG := Win32.LONG(Win32.Winuser.GetSystemMetrics (Win32.Winuser.SM_CXBORDER));
+        Border_Y : constant Win32.LONG := Win32.LONG(Win32.Winuser.GetSystemMetrics (Win32.Winuser.SM_CYBORDER));
+        Brush : Win32.Windef.HBRUSH;
+        Unused : Win32.INT with Unreferenced;
+      begin
+        if Dc /= System.Null_Address then
+          Ignored := Win32.Winuser.GetWindowRect (Hwnd, Bounds'unchecked_access);
+          Ignored := Win32.Winuser.GetClientRect (Hwnd, Client'unchecked_access);
+          if Bounds.bottom - Bounds.top - Client.bottom - 2 * Border_Y = Top_Padding then
+            Bounds := (Border_X, Border_Y, Bounds.right - Bounds.left - Border_X, Border_Y + Top_Padding);
+            Brush := To_Brush (Win32.Winuser.SendMessageW
+              (Private_Window,
+               (if Item.Is_Modifiable then Win32.Winuser.WM_CTLCOLOREDIT else Win32.Winuser.WM_CTLCOLORSTATIC),
+               To_Wparam (Dc), To_Lparam (Hwnd)));
+            Unused := Win32.Winuser.FillRect (Dc, Bounds'unchecked_access, Brush);
+          end if;
+          Unused := Win32.Winuser.ReleaseDC (Hwnd, Dc);
+        end if;
+      end;
+    end if;
+    return Result;
+  end Edit_Box_Proc;
+
+
   procedure Create_Child (The_Object : Win32.LPARAM;
                           The_Page   : Win32.WPARAM) is
 
@@ -3334,6 +3429,16 @@ package body Gui_2 is
                                                            Our_Instance,
                                                            System.Null_Address);
     end if;
+    if The_Child.The_Kind = Edit_Box_Child then
+      declare
+        use type Win32.BOOL;
+      begin
+        if Set_Window_Subclass (The_Child.The_Handle, Edit_Box_Proc'access,
+                                System.Null_Address, The_Child.all'address) = Win32.FALSE then
+          raise Program_Error;
+        end if;
+      end;
+    end if;
     if The_Child.Event_Handler /= null then
       declare
         use type Win32.BOOL;
@@ -3386,11 +3491,13 @@ package body Gui_2 is
     The_Child.Parent_Page := Parent_Page;
     Parent_Page.Nr_Of_Children := Parent_Page.Nr_Of_Children + 1;
     Set_Unicode_For (The_Child.The_Handle);
-    if The_Child.Is_Frame or The_Child.Is_Label then
+    if The_Child.Is_Frame then
       Send_Message (The_Child.The_Handle,
                     Win32.Winuser.WM_SETFONT,
                     To_Wparam (Send_Message (The_Status_Line, Win32.Winuser.WM_GETFONT, 0, 0)),
                     Win32.FALSE);
+    elsif The_Child.Is_Label then
+      Set_Font_For (The_Child.The_Handle, The_Title_Font);
     else
       Set_Font_For (The_Child.The_Handle);
     end if;
@@ -3418,9 +3525,9 @@ package body Gui_2 is
   end Create_Child;
 
 
-  function Is_Defined (The_Child : Child'class) return Boolean is
+  function Is_Defined (Control : Child'class) return Boolean is
   begin
-    return The_Child.Ptr /= null;
+    return Control.Ptr /= null;
   end Is_Defined;
 
 
@@ -4308,10 +4415,10 @@ package body Gui_2 is
     Convention => Stdcall;
 
 
-  function Mainwindowproc (Hwnd       : Win32.Windef.HWND;
-                           Message    : Win32.UINT;
-                           Wparam     : Win32.WPARAM;
-                           Lparam     : Win32.LPARAM) return Win32.LRESULT is
+  function Mainwindowproc (Hwnd    : Win32.Windef.HWND;
+                           Message : Win32.UINT;
+                           Wparam  : Win32.WPARAM;
+                           Lparam  : Win32.LPARAM) return Win32.LRESULT is
                            Unused     : Win32.BOOL;
                            The_Wparam : Win32.WPARAM := Wparam;
                            The_Lparam : Win32.LPARAM := Lparam;
@@ -4540,12 +4647,12 @@ package body Gui_2 is
   end Register_Class;
 
 
-  function Create_Window (The_Name           : Wide_String;
-                          Window_Width       : Win32.INT;
-                          Window_Height      : Win32.INT;
-                          Window_X_Position  : Win32.INT;
-                          Window_Y_Position  : Win32.INT;
-                          Always_Topmost     : Boolean) return Win32.Windef.HWND is
+  function Create_Window (The_Name          : Wide_String;
+                          Window_Width      : Win32.INT;
+                          Window_Height     : Win32.INT;
+                          Window_X_Position : Win32.INT;
+                          Window_Y_Position : Win32.INT;
+                          Always_Topmost    : Boolean) return Win32.Windef.HWND is
                           The_Extended_Style : Win32.DWORD := 0;
   begin
     if Always_Topmost then
@@ -4884,9 +4991,9 @@ package body Gui_2 is
   The_Key_Handling_Is_Enabled : Boolean := False;
 
 
-  function Keyboard_Handler (Code             : Win32.INT;
-                             Wparam           : Win32.WPARAM;
-                             Lparam           : Win32.LPARAM) return Win32.LRESULT is
+  function Keyboard_Handler (Code   : Win32.INT;
+                             Wparam : Win32.WPARAM;
+                             Lparam : Win32.LPARAM) return Win32.LRESULT is
                              Prev_Key_State   : constant Win32.UINT := 16#4000_0000#;
                              Transition_State : constant Win32.UINT := 16#8000_0000#;
     function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, Information);
@@ -4951,13 +5058,13 @@ package body Gui_2 is
   end Instigate_Callback;
 
 
-  procedure Install_Key_Handler (The_Key_Handler : Key_Handler) is
+  procedure Install_Key_Handler (Handler : Key_Handler) is
     use type Win32.Windef.HHOOK;
   begin
     if Main_Thread = 0 or else The_Keyboard_Hook /= System.Null_Address then
       raise Sequence_Error;
     else
-      The_Key_Handling_Rountine := The_Key_Handler;
+      The_Key_Handling_Rountine := Handler;
       The_Keyboard_Hook := Win32.Winuser.SetWindowsHookEx (Win32.Winuser.WH_KEYBOARD,
                                                            Keyboard_Handler'access,
                                                            Our_Instance,
@@ -4978,13 +5085,13 @@ package body Gui_2 is
   end Enable_Key_Handler;
 
 
-  procedure Install_Mouse_Handler (The_Mouse_Handler : Mouse_Handler) is
+  procedure Install_Mouse_Handler (Handler : Mouse_Handler) is
     use type Win32.Windef.HHOOK;
   begin
     if Main_Thread = 0 or else The_Mouse_Hook /= System.Null_Address then
       raise Sequence_Error;
     else
-      The_Mouse_Handling_Rountine := The_Mouse_Handler;
+      The_Mouse_Handling_Rountine := Handler;
       The_Mouse_Hook := Win32.Winuser.SetWindowsHookEx (Win32.Winuser.WH_MOUSE,
                                                         Mouse_Handling'access,
                                                         Our_Instance,
@@ -4993,21 +5100,21 @@ package body Gui_2 is
   end Install_Mouse_Handler;
 
 
-  function Add_Menu (The_Text : String) return Menu is
+  function Add_Menu (Input_Text : String) return Menu is
     function Convert is new Ada.Unchecked_Conversion (Win32.Windef.HMENU, Win32.UINT_PTR);
     The_Menu : constant Menu := new Menu_Information'(The_Handle   => Win32.Winuser.CreateMenu,
                                                       The_Kind     => Plain,
                                                       The_Callback => null,
                                                       Radio_Item   => null);
     Unused : Win32.BOOL;
-    Text   : aliased constant Wide_String := To_Wide (The_Text) & Wide_Nul;
+    Text   : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
     use type Win32.UINT;
   begin
     Unused := Win32.Winuser.AppendMenuW (The_Menu_Bar, Win32.Winuser.MF_POPUP, Convert(The_Menu.The_Handle),
                                          Win32.Addr (Text));
     First_Menu_Bar_Item := new Menu_Bar_Item'(Handle      => The_Menu.The_Handle,
                                              Position    => Menu_Bar_Count,
-                                             Text        => Ada.Strings.Unbounded.To_Unbounded_String (The_Text),
+                                             Text        => Ada.Strings.Unbounded.To_Unbounded_String (Input_Text),
                                              Owner_Drawn => False,
                                              Next        => First_Menu_Bar_Item);
     Menu_Bar_Count := Menu_Bar_Count + 1;
@@ -5020,15 +5127,15 @@ package body Gui_2 is
   end Add_Menu;
 
 
-  function Add_Menu (The_Text : String;
-                     To_Menu  : Menu) return Menu is
+  function Add_Menu (Input_Text : String;
+                     To_Menu    : Menu) return Menu is
     function Convert is new Ada.Unchecked_Conversion (Win32.Windef.HMENU, Win32.UINT_PTR);
     The_Menu : constant Menu := new Menu_Information'(The_Handle   => Win32.Winuser.CreateMenu,
                                                       The_Kind     => Plain,
                                                       The_Callback => null,
                                                       Radio_Item   => null);
     Unused : Win32.BOOL;
-    Text   : aliased constant Wide_String := To_Wide (The_Text) & Wide_Nul;
+    Text   : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
   begin
     Unused := Win32.Winuser.AppendMenuW (To_Menu.The_Handle,
                                          Win32.Winuser.MF_POPUP, Convert(The_Menu.The_Handle),
@@ -5103,48 +5210,48 @@ package body Gui_2 is
   end Menu_Item_Access_Of;
 
 
-  function Add_Menu_Item (The_Text         : String;
-                          To_Menu          : Menu;
-                          The_Menu_Handler : access procedure (Item : Information);
-                          The_Information  : Information := No_Information) return Plain_Menu_Item is
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu;
+                          Handler : access procedure (Item : Information);
+                          Data    : Information := No_Information) return Plain_Menu_Item is
   begin
     To_Menu.The_Kind := Plain;
-    return Plain_Menu_Item'(The_Menu_Item => Menu_Item_Access_Of (The_Text         => The_Text,
+    return Plain_Menu_Item'(The_Menu_Item => Menu_Item_Access_Of (The_Text         => Text,
                                                                   To_Menu          => To_Menu,
-                                                                  The_Menu_Handler => The_Menu_Handler,
-                                                                  The_Information  => The_Information));
+                                                                  The_Menu_Handler => Handler,
+                                                                  The_Information  => Data));
   end Add_Menu_Item;
 
 
-  function Add_Menu_Item (The_Text         : String;
-                          To_Menu          : Menu;
-                          The_Menu_Handler : access procedure (Item : Information);
-                          The_Information  : Information := No_Information) return Checked_Menu_Item is
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu;
+                          Handler : access procedure (Item : Information);
+                          Data    : Information := No_Information) return Checked_Menu_Item is
   begin
     To_Menu.The_Kind := Checked;
-    return Checked_Menu_Item'(The_Menu_Item => Menu_Item_Access_Of (The_Text         => The_Text,
+    return Checked_Menu_Item'(The_Menu_Item => Menu_Item_Access_Of (The_Text         => Text,
                                                                     To_Menu          => To_Menu,
-                                                                    The_Menu_Handler => The_Menu_Handler,
-                                                                    The_Information  => The_Information));
+                                                                    The_Menu_Handler => Handler,
+                                                                    The_Information  => Data));
   end Add_Menu_Item;
 
 
-  function Add_Menu_Item (The_Text : String;
-                          To_Menu  : Menu) return Checked_Menu_Item is
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu) return Checked_Menu_Item is
   begin
-    return Add_Menu_Item (The_Text, To_Menu, null);
+    return Add_Menu_Item (Text, To_Menu, null);
   end Add_Menu_Item;
 
 
-  function Add_Menu_Item (The_Text         : String;
-                          To_Menu          : Menu;
-                          The_Menu_Handler : access procedure (Item : Information);
-                          The_Information  : Information := No_Information) return Radio_Menu_Item is
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu;
+                          Handler : access procedure (Item : Information);
+                          Data    : Information := No_Information) return Radio_Menu_Item is
 
-    The_Item_Access : constant Menu_Item_Access := Menu_Item_Access_Of (The_Text         => The_Text,
+    The_Item_Access : constant Menu_Item_Access := Menu_Item_Access_Of (The_Text         => Text,
                                                                         To_Menu          => To_Menu,
-                                                                        The_Menu_Handler => The_Menu_Handler,
-                                                                        The_Information  => The_Information);
+                                                                        The_Menu_Handler => Handler,
+                                                                        The_Information  => Data);
 
     The_Menu_Item : constant Radio_Menu_Item := (The_Menu_Item => The_Item_Access);
 
@@ -5158,10 +5265,10 @@ package body Gui_2 is
   end Add_Menu_Item;
 
 
-  function Add_Menu_Item (The_Text : String;
-                          To_Menu  : Menu) return Radio_Menu_Item is
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu) return Radio_Menu_Item is
   begin
-    return Add_Menu_Item (The_Text, To_Menu, null);
+    return Add_Menu_Item (Text, To_Menu, null);
   end Add_Menu_Item;
 
 
@@ -5267,80 +5374,80 @@ package body Gui_2 is
   end Disable_Menubar;
 
 
-  procedure Enable (The_Menu : Menu) is
+  procedure Enable (Menu_Object : Menu) is
   begin
-    Set_Menubar (The_Menu, Win32.Winuser.MF_ENABLED);
+    Set_Menubar (Menu_Object, Win32.Winuser.MF_ENABLED);
   end Enable;
 
 
-  procedure Disable (The_Menu : Menu) is
+  procedure Disable (Menu_Object : Menu) is
   begin
-    Set_Menubar (The_Menu, Win32.Winuser.MF_GRAYED);
+    Set_Menubar (Menu_Object, Win32.Winuser.MF_GRAYED);
   end Disable;
 
 
-  procedure Enable (The_Item : Menu_Item'class) is
+  procedure Enable (Item : Menu_Item'class) is
                     Unused   : Win32.BOOL;
   begin
-    Unused := Win32.Winuser.EnableMenuItem (The_Item.The_Menu_Item.The_Parent_Menu.The_Handle,
-                                            Win32.UINT(The_Item.The_Menu_Item.The_Id),
+    Unused := Win32.Winuser.EnableMenuItem (Item.The_Menu_Item.The_Parent_Menu.The_Handle,
+                                            Win32.UINT(Item.The_Menu_Item.The_Id),
                                             Win32.Winuser.MF_ENABLED);
   end Enable;
 
 
-  procedure Disable (The_Item : Menu_Item'class) is
+  procedure Disable (Item : Menu_Item'class) is
                      Unused   : Win32.BOOL;
   begin
-    Unused := Win32.Winuser.EnableMenuItem (The_Item.The_Menu_Item.The_Parent_Menu.The_Handle,
-                                            Win32.UINT(The_Item.The_Menu_Item.The_Id),
+    Unused := Win32.Winuser.EnableMenuItem (Item.The_Menu_Item.The_Parent_Menu.The_Handle,
+                                            Win32.UINT(Item.The_Menu_Item.The_Id),
                                             Win32.Winuser.MF_GRAYED);
   end Disable;
 
 
-  procedure Set (The_Item : Selection_Menu_Item) is
+  procedure Set (Item : Selection_Menu_Item) is
   begin
-    Set (The_Item.The_Menu_Item);
+    Set (Item.The_Menu_Item);
   end Set;
 
 
-  function Is_Set (The_Item : Selection_Menu_Item) return Boolean is
+  function Is_Set (Item : Selection_Menu_Item) return Boolean is
   begin
-    return Is_Set (The_Item.The_Menu_Item);
+    return Is_Set (Item.The_Menu_Item);
   end Is_Set;
 
 
-  overriding procedure Set (The_Item : Checked_Menu_Item) is
+  overriding procedure Set (Item : Checked_Menu_Item) is
   begin
-    Set (The_Item.The_Menu_Item);
+    Set (Item.The_Menu_Item);
   end Set;
 
 
-  procedure Clear (The_Item : Checked_Menu_Item) is
+  procedure Clear (Item : Checked_Menu_Item) is
   begin
-    Clear (The_Item.The_Menu_Item);
+    Clear (Item.The_Menu_Item);
   end Clear;
 
 
-  overriding procedure Set (The_Item : Radio_Menu_Item) is
+  overriding procedure Set (Item : Radio_Menu_Item) is
   begin
-    Set_New (The_Item.The_Menu_Item);
-    The_Item.The_Menu_Item.The_Parent_Menu.The_Callback (The_Item.The_Menu_Item.The_Information);
+    Set_New (Item.The_Menu_Item);
+    Item.The_Menu_Item.The_Parent_Menu.The_Callback (Item.The_Menu_Item.The_Information);
   end Set;
 
 
-  function Setting (The_Menu : Menu) return Natural is
+  function Setting (Menu_Object : Menu) return Natural is
   begin
-    if The_Menu.The_Kind = Radio then
-      return The_Menu.Radio_Item.The_Id;
+    if Menu_Object.The_Kind = Radio then
+      return Menu_Object.Radio_Item.The_Id;
     else
       return 0;
     end if;
   end Setting;
 
 
-  procedure Add_Page (The_Page  : Page;
-                      The_Title : String) is
-                      Title     : aliased constant String := The_Title & Nul;
+  procedure Add_Page (Page_Item   : Page;
+                      Input_Title : String) is
+                      Title     : aliased constant String := Input_Title & Nul;
                       Tab_Info  : Win32.Comctl.Tc_Item;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
     function Convert is new Ada.Unchecked_Conversion (Page, Win32.LPARAM);
@@ -5348,13 +5455,13 @@ package body Gui_2 is
   begin
     Nr_Of_Pages := Nr_Of_Pages + 1;
     if Nr_Of_Pages = 1 then -- First page
-      Current_Page := The_Page;
+      Current_Page := Page_Item;
     elsif Nr_Of_Pages = 2 then -- Need tab control to switch between pages
       Redraw_Main_Window; -- So redraw window so that it gets shown
     end if;
     Tab_Info.Mask := Win32.Comctl.Tcif_Text + Win32.Comctl.Tcif_Param;
     Tab_Info.Text := Win32.Addr(Title);
-    Tab_Info.Lparam := Convert(The_Page);
+    Tab_Info.Lparam := Convert(Page_Item);
     Send_Message (Win32.Windef.HWND(The_Tabs),
                   Win32.Comctl.Tcm_Insertitem,
                   Win32.WPARAM(Nr_Of_Pages),
@@ -5362,21 +5469,21 @@ package body Gui_2 is
   end Add_Page;
 
 
-  function Add_Page (The_Title            : String;
-                     The_Style            : Page_Style     := Default_Page_Style;
-                     The_Action           : Action_Routine := null;
+  function Add_Page (Title                : String;
+                     Style                : Page_Style     := Default_Page_Style;
+                     Handler              : Action_Routine := null;
                      Minimum_Button_Width : Natural        := Default_Button_Width) return Page is
                      The_Page             : constant Page := new Page_Information;
   begin
-    The_Page.The_Style := The_Style;
-    The_Page.The_Action := The_Action;
+    The_Page.The_Style := Style;
+    The_Page.The_Action := Handler;
     The_Page.Minimum_Button_Width := Win32.INT(Minimum_Button_Width);
-    Add_Page (The_Page, The_Title);
+    Add_Page (The_Page, Title);
     return The_Page;
   end Add_Page;
 
 
-  procedure Remove_Page (The_Page  : Page) is
+  procedure Remove_Page (Page_Item  : Page) is
                          Next_Page : Natural;
                          Tab_Info  : aliased Win32.Comctl.Tc_Item;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
@@ -5391,7 +5498,7 @@ package body Gui_2 is
                       Win32.Comctl.Tcm_Getitem,
                       Win32.WPARAM(Page_Number),
                       Convert(Tab_Info'address));
-        if The_Page = Page(Page_Conversion.To_Pointer (Convert (Tab_Info.Lparam))) then -- found it
+        if Page_Item = Page(Page_Conversion.To_Pointer (Convert (Tab_Info.Lparam))) then -- found it
           Send_Message (Win32.Windef.HWND(The_Tabs),
                         Win32.Comctl.Tcm_Deleteitem,
                         Win32.WPARAM(Page_Number), 0);
@@ -5404,7 +5511,7 @@ package body Gui_2 is
         end if;
       end loop;
     end if;
-    if Current_Page = The_Page then
+    if Current_Page = Page_Item then
       Make_Invisible (Current_Page);
       if Nr_Of_Pages = 0 then
         Current_Page := null;
@@ -5459,15 +5566,15 @@ package body Gui_2 is
   end Pop_Up_Button;
 
 
-  function Create (The_Style   : Page_Style := Default_Page_Style;
-                   The_Routine : Pop_Up_Termination;
+  function Create (Style       : Page_Style := Default_Page_Style;
+                   Handler     : Pop_Up_Termination;
                    Cancel_Text : String := "";
                    Ok_Text     : String := "") return Page is
                    The_Page    : constant Page := new Page_Information;
                    Unused      : Button;
   begin
-    The_Page.The_Style := The_Style;
-    The_Page.Termination_Routine := The_Routine;
+    The_Page.The_Style := Style;
+    The_Page.Termination_Routine := Handler;
     if Cancel_Text /= "" then
       Unused := Create_Button (The_Page, Cancel_Text, Pop_Up_Button'access, Default_Button_Width, False, Stop_Symbol);
       The_Page.Has_Cancel_Button := True;
@@ -5479,12 +5586,12 @@ package body Gui_2 is
   end Create;
 
 
-  function Create (The_Style  : Page_Style     := Default_Page_Style;
-                   The_Action : Action_Routine := null ) return Page is
+  function Create (Style   : Page_Style     := Default_Page_Style;
+                   Handler : Action_Routine := null ) return Page is
                    The_Page   : constant Page := new Page_Information;
   begin
-    The_Page.The_Style := The_Style;
-    The_Page.The_Action := The_Action;
+    The_Page.The_Style := Style;
+    The_Page.The_Action := Handler;
     return The_Page;
   end Create;
 
@@ -5518,18 +5625,18 @@ package body Gui_2 is
   end Buddy_For;
 
 
-  function Create (Parent             : Group;
-                   The_Action_Routine : Action_Routine := null;
-                   Minimum_Width      : Positive := 160) return Track_Bar is
+  function Create (Parent        : Group;
+                   Handler       : Action_Routine := null;
+                   Minimum_Width : Positive := 160) return Track_Bar is
   begin
-    return Create (Parent, Horizontal, The_Action_Routine, Minimum_Width);
+    return Create (Parent, Horizontal, Handler, Minimum_Width);
   end Create;
 
 
-  function Create (Parent             : Group;
-                   Direction          : Orientation;
-                   The_Action_Routine : Action_Routine := null;
-                   Minimum_Length     : Positive := 160) return Track_Bar is
+  function Create (Parent         : Group;
+                   Direction      : Orientation;
+                   Handler        : Action_Routine := null;
+                   Minimum_Length : Positive := 160) return Track_Bar is
     Result : constant Track_Bar := (Ptr => new Child_Information);
   begin
     if Layout_Complete then
@@ -5537,7 +5644,7 @@ package body Gui_2 is
     end if;
     Result.Ptr.The_Window_Id := Next_Child_Id;
     Result.Ptr.The_Kind := Track_Bar_Child;
-    Result.Ptr.The_Action_Routine := The_Action_Routine;
+    Result.Ptr.The_Action_Routine := Handler;
     Result.Ptr.Track_Direction := Direction;
     Create (Result.Ptr, Parent.Owner);
     case Direction is
@@ -5551,38 +5658,38 @@ package body Gui_2 is
   end Create;
 
 
-  procedure Define_Range (The_Track_Bar : Track_Bar;
-                          The_Extent    : Positive) is
+  procedure Define_Range (Bar    : Track_Bar;
+                          Extent : Positive) is
   begin
-    The_Track_Bar.Ptr.Track_Extent := The_Extent;
-    The_Track_Bar.Ptr.Track_Minimum := 0;
-    The_Track_Bar.Ptr.Track_Maximum := The_Extent;
-    Send_Message (The_Track_Bar.Ptr.The_Handle,
+    Bar.Ptr.Track_Extent := Extent;
+    Bar.Ptr.Track_Minimum := 0;
+    Bar.Ptr.Track_Maximum := Extent;
+    Send_Message (Bar.Ptr.The_Handle,
                   Win32.Comctl.Tbm_Settangemax,
                   Win32.TRUE,
-                  Win32.LPARAM(The_Extent));
+                  Win32.LPARAM(Extent));
   end Define_Range;
 
 
-  procedure Define_Limits (The_Track_Bar : Track_Bar;
-                           Minimum       : Natural;
-                           Maximum       : Natural) is
+  procedure Define_Limits (Bar     : Track_Bar;
+                           Minimum : Natural;
+                           Maximum : Natural) is
                            Position      : Natural;
   begin
-    pragma Assert (Minimum <= Maximum and Maximum <= The_Track_Bar.Ptr.Track_Extent);
-    The_Track_Bar.Ptr.Track_Minimum := Minimum;
-    The_Track_Bar.Ptr.Track_Maximum := Maximum;
-    Position := Get_Position (The_Track_Bar);
-    Set_Position (The_Track_Bar, Position);
+    pragma Assert (Minimum <= Maximum and Maximum <= Bar.Ptr.Track_Extent);
+    Bar.Ptr.Track_Minimum := Minimum;
+    Bar.Ptr.Track_Maximum := Maximum;
+    Position := Get_Position (Bar);
+    Set_Position (Bar, Position);
   end Define_Limits;
 
 
-  procedure Define_Tic_Frequency (The_Track_Bar : Track_Bar;
-                                  The_Frequency : Natural) is
+  procedure Define_Tic_Frequency (Bar       : Track_Bar;
+                                  Frequency : Natural) is
   begin
-    Send_Message (The_Track_Bar.Ptr.The_Handle,
+    Send_Message (Bar.Ptr.The_Handle,
                   Win32.Comctl.Tbm_Setticfreq,
-                  Win32.WPARAM(The_Frequency), 0);
+                  Win32.WPARAM(Frequency), 0);
   end Define_Tic_Frequency;
 
 
@@ -5597,23 +5704,23 @@ package body Gui_2 is
   end Track_Position;
 
 
-  procedure Set_Position (The_Track_Bar : Track_Bar;
-                          The_Position  : Natural) is
-    Position : constant Natural := Natural'max (The_Track_Bar.Ptr.Track_Minimum,
-                                   Natural'min (The_Position, The_Track_Bar.Ptr.Track_Maximum));
+  procedure Set_Position (Bar            : Track_Bar;
+                          Input_Position : Natural) is
+    Position : constant Natural := Natural'max (Bar.Ptr.Track_Minimum,
+                                   Natural'min (Input_Position, Bar.Ptr.Track_Maximum));
   begin
-    Send_Message (The_Track_Bar.Ptr.The_Handle,
+    Send_Message (Bar.Ptr.The_Handle,
                   Win32.Comctl.Tbm_Setpos,
                   Win32.TRUE,
-                  Win32.LPARAM(Track_Position (The_Track_Bar, Position)));
+                  Win32.LPARAM(Track_Position (Bar, Position)));
   end Set_Position;
 
 
-  function Get_Position (The_Track_Bar : Track_Bar) return Natural is
-    Position : constant Win32.LRESULT := Send_Message (The_Track_Bar.Ptr.The_Handle,
+  function Get_Position (Bar : Track_Bar) return Natural is
+    Position : constant Win32.LRESULT := Send_Message (Bar.Ptr.The_Handle,
                                                        Win32.Comctl.Tbm_Getpos, 0, 0);
   begin
-    return Track_Position (The_Track_Bar, Natural(Position));
+    return Track_Position (Bar, Natural(Position));
   end Get_Position;
 
 
@@ -5672,13 +5779,13 @@ package body Gui_2 is
   end Create_Frame;
 
 
-  function Create (Parent       : Page;
-                   Arrangement  : Orientation;
-                   Expand       : Expansion    := Normal;
-                   Equal_Cells  : Boolean      := False;
-                   Ratio        : Aspect_Ratio := Unrestricted;
-                   Frame        : Boolean      := False;
-                   Title        : String       := "") return Group is
+  function Create (Parent      : Page;
+                   Arrangement : Orientation;
+                   Expand      : Expansion    := Fixed;
+                   Equal_Cells : Boolean      := True;
+                   Ratio       : Aspect_Ratio := Unrestricted;
+                   Frame       : Boolean      := False;
+                   Title       : String       := "") return Group is
 
     Margin        : constant Natural := Frame_Margin (Frame, Title);
     Minimum_Width : constant Natural := (if Title = "" then 0
@@ -5707,13 +5814,13 @@ package body Gui_2 is
   end Create;
 
 
-  function Create (Parent       : Group;
-                   Arrangement  : Orientation;
-                   Expand       : Expansion    := Normal;
-                   Equal_Cells  : Boolean      := False;
-                   Ratio        : Aspect_Ratio := Unrestricted;
-                   Frame        : Boolean      := False;
-                   Title        : String       := "") return Group is
+  function Create (Parent      : Group;
+                   Arrangement : Orientation;
+                   Expand      : Expansion    := Fixed;
+                   Equal_Cells : Boolean      := True;
+                   Ratio       : Aspect_Ratio := Unrestricted;
+                   Frame       : Boolean      := False;
+                   Title       : String       := "") return Group is
 
     Margin        : constant Natural := Frame_Margin (Frame, Title);
     Minimum_Width : constant Natural := (if Title = "" then 0
@@ -5781,11 +5888,9 @@ package body Gui_2 is
   end Button_Width;
 
 
-  procedure Create_Label (Parent : Group; The_Text : String) is
+  procedure Create_Label (Parent : Group; Input_Text : String) is
 
-    function To_Font is new Ada.Unchecked_Conversion (Win32.LRESULT, Win32.Windef.HGDIOBJ);
-
-    Text : aliased constant Wide_String := To_Wide (The_Text) & Wide_Nul;
+    Text : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
     Item : constant Child_Information_Ptr := new Child_Information;
   begin
     if Layout_Complete then
@@ -5797,8 +5902,7 @@ package body Gui_2 is
     Item.Initial_Title := Win32.Addr(Text);
     Create (Item, Parent.Owner);
     declare
-      Font  : constant Win32.Windef.HGDIOBJ := To_Font (Send_Message (The_Status_Line, Win32.Winuser.WM_GETFONT, 0, 0));
-      Width : constant Natural := Button_Width (The_Text, 0, Padding => 4, Font => Font);
+      Width : constant Natural := Button_Width (Input_Text, 0, Padding => 4, Font => The_Title_Font);
     begin
       Item.Layout_Node := Layout.Control ((Width, 24), Weight => 0);
     end;
@@ -5812,61 +5916,61 @@ package body Gui_2 is
     if Title = "" then
       return Parent;
     end if;
-    Row := Create (Parent, Horizontal, Expand => Fixed);
+    Row := Create (Parent, Horizontal, Equal_Cells => False);
     Create_Label (Row, Title);
     Layout.Align_Title (Row.Node);
     return Row;
   end Titled_Parent;
 
 
-  function Create (Parent             : Group;
-                   The_Text           : String;
-                   The_Action_Routine : Action_Routine := null;
-                   Expand             : Boolean := False;
-                   The_Button_Size    : Natural := Default_Button_Width) return Button is
-                   Result             : Button;
-                   Width              : Natural;
+  function Create (Parent        : Group;
+                   Initial_Value : String := "";
+                   Handler       : Action_Routine := null;
+                   Expand        : Boolean := False;
+                   Button_Size   : Natural := Default_Button_Width) return Button is
+    Result : Button;
+    Width  : Natural;
   begin
     if Layout_Complete then
       raise Sequence_Error;
     end if;
-    Width := Button_Width (The_Text, The_Button_Size);
-    Result := Create_Button (Parent.Owner, The_Text, The_Action_Routine, Width, False, Stop_Symbol);
+    Width := Button_Width (Initial_Value, Button_Size);
+    Result := Create_Button (Parent.Owner, Initial_Value, Handler, Width, False, Stop_Symbol);
     Result.Ptr.Layout_Node := Layout.Control ((Width, 30), Weight => (if Expand then 1 else 0));
     Layout.Append (Parent.Node, Result.Ptr.Layout_Node);
     return Result;
   end Create;
 
 
-  function Create (Parent             : Group;
-                   Symbol             : Button_Symbol;
-                   The_Action_Routine : Action_Routine := null;
-                   Expand             : Boolean := False;
-                   The_Button_Size    : Natural := Default_Symbol_Button_Size) return Button is
-                   Result             : Button;
+  function Create (Parent      : Group;
+                   Symbol      : Button_Symbol;
+                   Handler     : Action_Routine := null;
+                   Expand      : Boolean := False;
+                   Button_Size : Natural := Default_Symbol_Button_Size) return Button is
+    Result : Button;
   begin
     if Layout_Complete then
       raise Sequence_Error;
     end if;
-    Result := Create_Button (Parent.Owner, "", The_Action_Routine, The_Button_Size, True, Symbol);
-    Result.Ptr.Layout_Node := Layout.Control ((The_Button_Size, The_Button_Size), Weight => (if Expand then 1 else 0));
+    Result := Create_Button (Parent.Owner, "", Handler, Button_Size, True, Symbol);
+    Result.Ptr.Layout_Node := Layout.Control ((Button_Size, Button_Size), Weight => (if Expand then 1 else 0));
     Layout.Append (Parent.Node, Result.Ptr.Layout_Node);
     return Result;
   end Create;
 
 
-  function Create (Parent          : Group;
-                   Symbol          : Button_Symbol;
-                   Handler         : not null Button_Event_Handler;
-                   Expand          : Boolean := False;
-                   The_Button_Size : Natural := Default_Symbol_Button_Size) return Button is
-                   Result          : Button;
+  function Create (Parent      : Group;
+                   Symbol      : Button_Symbol;
+                   Handler     : not null Button_Event_Handler;
+                   Expand      : Boolean := False;
+                   Button_Size : Natural := Default_Symbol_Button_Size) return Button is
+    Result : Button;
   begin
     if Layout_Complete then
       raise Sequence_Error;
     end if;
-    Result := Create_Button (Parent.Owner, "", null, The_Button_Size, True, Symbol, Handler);
-    Result.Ptr.Layout_Node := Layout.Control ((The_Button_Size, The_Button_Size), Weight => (if Expand then 1 else 0));
+    Result := Create_Button (Parent.Owner, "", null, Button_Size, True, Symbol, Handler);
+    Result.Ptr.Layout_Node := Layout.Control ((Button_Size, Button_Size), Weight => (if Expand then 1 else 0));
     Layout.Append (Parent.Node, Result.Ptr.Layout_Node);
     return Result;
   end Create;
@@ -5925,12 +6029,12 @@ package body Gui_2 is
   end Finish_Layout;
 
 
-  procedure Set_Text (The_Button : Button;
-                      The_Text   : String) is
-                      Text       : aliased constant Wide_String := To_Wide (The_Text) & Wide_Nul;
+  procedure Set_Text (Control    : Button;
+                      Input_Text : String) is
+                      Text       : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
                       Unused     : Win32.BOOL;
   begin
-    Unused := Win32.Winuser.SetWindowTextW (The_Button.Ptr.The_Handle,
+    Unused := Win32.Winuser.SetWindowTextW (Control.Ptr.The_Handle,
                                             Win32.Addr(Text));
   end Set_Text;
 
@@ -5956,12 +6060,12 @@ package body Gui_2 is
   end Create_Value;
 
 
-  procedure Set_Text (The_Value_Box : Value_Box;
-                      The_Text      : String) is
-                      Text          : aliased constant Wide_String := To_Wide (The_Text) & Wide_Nul;
+  procedure Set_Text (Box        : Value_Box;
+                      Input_Text : String) is
+                      Text          : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
                       Unused        : Win32.BOOL with Unreferenced;
   begin
-    Unused := Win32.Winuser.SetWindowTextW (The_Value_Box.Ptr.The_Handle, Win32.Addr(Text));
+    Unused := Win32.Winuser.SetWindowTextW (Box.Ptr.The_Handle, Win32.Addr(Text));
   end Set_Text;
 
 
@@ -5982,47 +6086,47 @@ package body Gui_2 is
   end Create;
 
 
-  procedure Define_Range (The_Progress_Bar : Progress_Bar;
-                          The_Extent       : Positive;
-                          The_Step         : Positive := 1) is
+  procedure Define_Range (Bar    : Progress_Bar;
+                          Extent : Positive;
+                          Step   : Positive := 1) is
   begin
-    Send_Message (The_Progress_Bar.Ptr.The_Handle,
+    Send_Message (Bar.Ptr.The_Handle,
                   Win32.Comctl.Pbm_Setrange,
                   Win32.WPARAM(0),
-                  Make_Long(The_Extent));
-    Send_Message (The_Progress_Bar.Ptr.The_Handle,
+                  Make_Long(Extent));
+    Send_Message (Bar.Ptr.The_Handle,
                   Win32.Comctl.Pbm_Setstep,
-                  Win32.WPARAM(The_Step),
+                  Win32.WPARAM(Step),
                   Win32.LPARAM(0));
   end Define_Range;
 
 
-  procedure Report_Progress (The_Progress_Bar : Progress_Bar;
-                             The_Extent       : Natural) is
+  procedure Report_Progress (Bar    : Progress_Bar;
+                             Extent : Natural) is
   begin
-    Send_Message (The_Progress_Bar.Ptr.The_Handle,
+    Send_Message (Bar.Ptr.The_Handle,
                   Win32.Comctl.Pbm_Setpos,
-                  Win32.WPARAM(The_Extent),
+                  Win32.WPARAM(Extent),
                   Win32.LPARAM(0));
   end Report_Progress;
 
 
-  procedure Increment_Progress (The_Progress_Bar : Progress_Bar) is
+  procedure Increment_Progress (Bar : Progress_Bar) is
   begin
-    Send_Message (The_Progress_Bar.Ptr.The_Handle,
+    Send_Message (Bar.Ptr.The_Handle,
                   Win32.Comctl.Pbm_Stepit, 0, 0);
   end Increment_Progress;
 
 
-  procedure Set_Color (The_Progress_Bar : Progress_Bar;
-                       The_Color        : Color) is
+  procedure Set_Color (Bar        : Progress_Bar;
+                       Text_Color : Color) is
   begin
-    The_Progress_Bar.Ptr.Progress_Color := The_Color;
+    Bar.Ptr.Progress_Color := Text_Color;
     if The_Color_Mode = Normal then
-      Send_Message (The_Progress_Bar.Ptr.The_Handle,
+      Send_Message (Bar.Ptr.The_Handle,
                     Win32.Comctl.Pbm_Setbarcolor,
                     Win32.WPARAM(0),
-                    Win32.LPARAM(The_Color));
+                    Win32.LPARAM(Text_Color));
     end if;
   end Set_Color;
 
@@ -6040,9 +6144,9 @@ package body Gui_2 is
   end Enable;
 
 
-  procedure Enable (The_Child : Child'class) is
+  procedure Enable (Control : Child'class) is
   begin
-    Enable (The_Child.Ptr);
+    Enable (Control.Ptr);
   end Enable;
 
 
@@ -6059,16 +6163,16 @@ package body Gui_2 is
   end Disable;
 
 
-  procedure Disable (The_Child : Child'class) is
+  procedure Disable (Control : Child'class) is
   begin
-    Disable (The_Child.Ptr);
+    Disable (Control.Ptr);
   end Disable;
 
 
-  function Is_Enabled (The_Child : Child'class) return Boolean is
+  function Is_Enabled (Control : Child'class) return Boolean is
     use type Win32.BOOL;
   begin
-    return Win32.Winuser.IsWindowEnabled (The_Child.Ptr.The_Handle) = Win32.TRUE;
+    return Win32.Winuser.IsWindowEnabled (Control.Ptr.The_Handle) = Win32.TRUE;
   exception
   when others =>
     return False;
@@ -6095,9 +6199,9 @@ package body Gui_2 is
   end Hide;
 
 
-  procedure Hide (The_Child : Child'class) is
+  procedure Hide (Control : Child'class) is
   begin
-    Hide (The_Child.Ptr);
+    Hide (Control.Ptr);
     Redraw_Main_Window;
   end Hide;
 
@@ -6126,16 +6230,16 @@ package body Gui_2 is
   end Show;
 
 
-  procedure Show (The_Child : Child'class) is
+  procedure Show (Control : Child'class) is
   begin
-    Show (The_Child.Ptr);
+    Show (Control.Ptr);
     Redraw_Main_Window;
   end Show;
 
 
-  function Is_Hidden (The_Child : Child'class) return Boolean is
+  function Is_Hidden (Control : Child'class) return Boolean is
   begin
-    return The_Child.Ptr.Is_Hidden;
+    return Control.Ptr.Is_Hidden;
   end Is_Hidden;
 
 
@@ -6150,28 +6254,28 @@ package body Gui_2 is
   end Set_Focus;
 
 
-  procedure Set_Focus (The_Child : Child'class) is
+  procedure Set_Focus (Control : Child'class) is
   begin
-    Set_Focus (The_Child.Ptr);
+    Set_Focus (Control.Ptr);
   end Set_Focus;
 
 
-  procedure Set_Action (The_Child          : Child'class;
-                        The_Action_Routine : Action_Routine) is
+  procedure Set_Action (Control : Child'class;
+                        Handler : Action_Routine) is
   begin
-    The_Child.Ptr.The_Action_Routine := The_Action_Routine;
+    Control.Ptr.The_Action_Routine := Handler;
   end Set_Action;
 
 
-  procedure Set_Qualified_Action (The_Child          : Child'class;
-                                  The_Action_Routine : access procedure (Item : Information);
-                                  The_Information    : Information) is
+  procedure Set_Qualified_Action (Control : Child'class;
+                                  Handler : access procedure (Item : Information);
+                                  Data    : Information) is
   begin
-    if The_Child.Ptr.The_Action_Routine /= null then
+    if Control.Ptr.The_Action_Routine /= null then
       raise Action_Routine_Is_Defined;
     end if;
-    The_Child.Ptr.Qualified_Action_Routine := Convert(The_Action_Routine);
-    The_Child.Ptr.User_Information := The_Information;
+    Control.Ptr.Qualified_Action_Routine := Convert(Handler);
+    Control.Ptr.User_Information := Data;
   end Set_Qualified_Action;
 
 
@@ -6187,12 +6291,12 @@ package body Gui_2 is
 
 
   function Create (Parent                : Group;
-                   The_Text_Handler      : access function (For_Column       : Natural;
+                   Get_Text              : access function (For_Column       : Natural;
                    With_Information      : Information) return String;
-                   The_Color_Handler     : Color_Handler := null;
-                   The_Sort_Routine      : Sort_Routine := null;
-                   The_Click_Routine     : access procedure (Item : Information) := null;
-                   The_Click_Kind        : Click_Kind := Double_Click;
+                   Get_Color             : Color_Handler := null;
+                   Compare               : Sort_Routine := null;
+                   Click_Handler         : access procedure (Item : Information) := null;
+                   Click                 : Click_Kind := Double_Click;
                    Use_Proportional_Font : Boolean := True;
                    Color_Background      : Boolean := False;
                    Minimum_Width         : Positive := 240;
@@ -6205,11 +6309,11 @@ package body Gui_2 is
     end if;
     The_List_View.Ptr.The_Window_Id := Next_Child_Id;
     The_List_View.Ptr.The_Kind := List_View_Child;
-    The_List_View.Ptr.The_Action_Routine := Convert(The_Text_Handler);
-    The_List_View.Ptr.The_Color_Routine := The_Color_Handler;
-    The_List_View.Ptr.The_Sort_Routine := The_Sort_Routine;
-    The_List_View.Ptr.The_Click_Routine := Convert(The_Click_Routine);
-    The_List_View.Ptr.The_Click_Kind := Click_Kind_Of (The_Click_Kind);
+    The_List_View.Ptr.The_Action_Routine := Convert(Get_Text);
+    The_List_View.Ptr.The_Color_Routine := Get_Color;
+    The_List_View.Ptr.The_Sort_Routine := Compare;
+    The_List_View.Ptr.The_Click_Routine := Convert(Click_Handler);
+    The_List_View.Ptr.The_Click_Kind := Click_Kind_Of (Click);
     The_List_View.Ptr.Use_Proportional_Font := Use_Proportional_Font;
     The_List_View.Ptr.Color_Background := Color_Background;
     Create (The_List_View.Ptr, Parent.Owner);
@@ -6219,31 +6323,31 @@ package body Gui_2 is
   end Create;
 
 
-  procedure Add_Gridlines (The_List_View : List_View) is
+  procedure Add_Gridlines (View : List_View) is
   begin
     if Is_Active then
-      The_List_View.Ptr.Gridlines := True;
-      Set_List_Gridlines (The_List_View.Ptr);
+      View.Ptr.Gridlines := True;
+      Set_List_Gridlines (View.Ptr);
     end if;
   end Add_Gridlines;
 
 
-  procedure Remove_Gridlines (The_List_View : List_View) is
+  procedure Remove_Gridlines (View : List_View) is
   begin
     if Is_Active then
-      The_List_View.Ptr.Gridlines := False;
-      Set_List_Gridlines (The_List_View.Ptr);
+      View.Ptr.Gridlines := False;
+      Set_List_Gridlines (View.Ptr);
     end if;
   end Remove_Gridlines;
 
 
-  function Add_Column (The_List_View     : List_View;
-                       The_Title         : String;
-                       The_Width         : Natural := Automatic;
-                       The_Justification : Justification := Left) return Column is
+  function Add_Column (View        : List_View;
+                       Input_Title : String;
+                       Width       : Natural := Automatic;
+                       Alignment   : Justification := Left) return Column is
 
-    Title        : aliased constant Wide_String := To_Wide (The_Title) & Wide_Nul;
-    Column_Index : constant Win32.WPARAM := Win32.WPARAM(The_List_View.Ptr.Number_Of_Columns);
+    Title        : aliased constant Wide_String := To_Wide (Input_Title) & Wide_Nul;
+    Column_Index : constant Win32.WPARAM := Win32.WPARAM(View.Ptr.Number_Of_Columns);
     Column_Info  : aliased Win32.Comctl.Lv_Column_Wide;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
     use type Win32.UINT;
@@ -6252,57 +6356,57 @@ package body Gui_2 is
     Column_Info.Mask := Win32.Comctl.Lvcf_Fmt +
                         Win32.Comctl.Lvcf_Width +
                         Win32.Comctl.Lvcf_Text;
-    case The_Justification is
+    case Alignment is
       when Left   => Column_Info.Fmt := Win32.Comctl.Lvcfmt_Left;
       when Center => Column_Info.Fmt := Win32.Comctl.Lvcfmt_Center;
       when Right  => Column_Info.Fmt := Win32.Comctl.Lvcfmt_Right;
     end case;
-    Column_Info.Width := Win32.INT(The_Width);
+    Column_Info.Width := Win32.INT(Width);
     Column_Info.Text := Win32.Addr(Title);
-    Send_Message_Wide (The_List_View.Ptr.The_Handle,
+    Send_Message_Wide (View.Ptr.The_Handle,
                        Win32.Comctl.Lvm_Insertcolumn_Wide,
                        Column_Index,
                        Convert(Column_Info'address));
-    The_List_View.Ptr.Column_Titles.Append (The_Title);
-    The_List_View.Ptr.Number_Of_Columns := The_List_View.Ptr.Number_Of_Columns + 1;
-    The_List_View.Ptr.Last_Header_Width := Button_Width (The_Title, 0);
-    The_List_View.Ptr.Columns_Sized := False;
-    return Column'(Position => The_List_View.Ptr.Number_Of_Columns,
-                   List     => The_List_View);
+    View.Ptr.Column_Titles.Append (Input_Title);
+    View.Ptr.Number_Of_Columns := View.Ptr.Number_Of_Columns + 1;
+    View.Ptr.Last_Header_Width := Button_Width (Input_Title, 0);
+    View.Ptr.Columns_Sized := False;
+    return Column'(Position => View.Ptr.Number_Of_Columns,
+                   List     => View);
   end Add_Column;
 
 
-  procedure Set_Title (The_Column  : Column;
-                       The_Title   : String) is
-                       Title       : aliased constant Wide_String := To_Wide (The_Title) & Wide_Nul;
+  procedure Set_Title (Column_Item : Column;
+                       Input_Title : String) is
+                       Title       : aliased constant Wide_String := To_Wide (Input_Title) & Wide_Nul;
                        Column_Info : Win32.Comctl.Lv_Column_Wide;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
   begin
     Column_Info.Mask := Win32.Comctl.Lvcf_Text;
     Column_Info.Text := Win32.Addr(Title);
-    Send_Message (The_Column.List.Ptr.The_Handle,
+    Send_Message (Column_Item.List.Ptr.The_Handle,
                   Win32.Comctl.Lvm_Setcolumn_Wide,
-                  Win32.WPARAM(The_Column.Position - Positive'first),
+                  Win32.WPARAM(Column_Item.Position - Positive'first),
                   Convert(Column_Info'address));
   end Set_Title;
 
 
-  procedure Set_Width (The_Column    : Column;
-                       The_New_Width : Natural) is
+  procedure Set_Width (Column_Item : Column;
+                       Width       : Natural) is
   begin
-    Set_Column_Width (The_Column.List.Ptr,
-                      The_Column.Position - Positive'first,
-                      Win32.LPARAM(The_New_Width));
+    Set_Column_Width (Column_Item.List.Ptr,
+                      Column_Item.Position - Positive'first,
+                      Win32.LPARAM(Width));
   end Set_Width;
 
 
-  function Width_Of (The_Column : Column) return Natural is
+  function Width_Of (Column_Item : Column) return Natural is
                      The_Width  : Win32.LRESULT;
     use type Win32.LRESULT;
   begin
-    The_Width := Send_Message (The_Column.List.Ptr.The_Handle,
+    The_Width := Send_Message (Column_Item.List.Ptr.The_Handle,
                                Win32.Comctl.Lvm_Getcolumnwidth,
-                               Win32.WPARAM(The_Column.Position - Positive'first),
+                               Win32.WPARAM(Column_Item.Position - Positive'first),
                                0);
     if The_Width > 0 then
       return Natural(The_Width);
@@ -6312,31 +6416,31 @@ package body Gui_2 is
   end Width_Of;
 
 
-  procedure Remove_Last_Column (The_List_View : List_View) is
+  procedure Remove_Last_Column (View : List_View) is
     use type Win32.LRESULT;
   begin
-    if Is_Active and (The_List_View.Ptr.Number_Of_Columns > 0) then
-      if Send_Message (The_List_View.Ptr.The_Handle,
+    if Is_Active and (View.Ptr.Number_Of_Columns > 0) then
+      if Send_Message (View.Ptr.The_Handle,
                        Win32.Comctl.Lvm_Deletecolumn,
-                       Win32.WPARAM(The_List_View.Ptr.Number_Of_Columns - 1), 0) = Win32.TRUE
+                       Win32.WPARAM(View.Ptr.Number_Of_Columns - 1), 0) = Win32.TRUE
       then
-        The_List_View.Ptr.Column_Titles.Delete_Last;
-        The_List_View.Ptr.Number_Of_Columns := The_List_View.Ptr.Number_Of_Columns - 1;
-        The_List_View.Ptr.Columns_Sized := False;
+        View.Ptr.Column_Titles.Delete_Last;
+        View.Ptr.Number_Of_Columns := View.Ptr.Number_Of_Columns - 1;
+        View.Ptr.Columns_Sized := False;
       end if;
     end if;
   end Remove_Last_Column;
 
 
-  function Number_Of_Columns_Of (The_List_View : List_View) return Natural is
+  function Number_Of_Columns_Of (View : List_View) return Natural is
   begin
-    return The_List_View.Ptr.Number_Of_Columns;
+    return View.Ptr.Number_Of_Columns;
   end Number_Of_Columns_Of;
 
 
-  procedure Add_To (The_List_View   : List_View;
-                    Item_Ordinal    : Positive := 1;
-                    The_Information : Information) is
+  procedure Add_To (View         : List_View;
+                    Item_Ordinal : Positive := 1;
+                    Data         : Information) is
     function Convert is new Ada.Unchecked_Conversion (Information, Win32.LPWSTR);
     The_Info_Item : Win32.Comctl.Lv_Item_Wide;
     Text_Callback : constant Win32.LPWSTR := Convert(-1);
@@ -6348,82 +6452,82 @@ package body Gui_2 is
     The_Info_Item.Item := Win32.INT(Item_Ordinal - 1);
     The_Info_Item.Subitem := 0;
     The_Info_Item.Text := Text_Callback;
-    The_Info_Item.Lparam := Convert(The_Information);
-    Send_Message_Wide (The_List_View.Ptr.The_Handle,
+    The_Info_Item.Lparam := Convert(Data);
+    Send_Message_Wide (View.Ptr.The_Handle,
                        Win32.Comctl.Lvm_Insertitem_Wide,
                        0,
                        Convert(The_Info_Item'address));
     -- Note there is no need to Set the text items to callback as this is the default
-    The_List_View.Ptr.Number_Of_Rows := The_List_View.Ptr.Number_Of_Rows + 1;
+    View.Ptr.Number_Of_Rows := View.Ptr.Number_Of_Rows + 1;
   end Add_To;
 
 
-  procedure Add_Data (The_List_View   : List_View;
-                      The_Information : Information) is
+  procedure Add_Data (View : List_View;
+                      Data : Information) is
   begin
-    Add_To (The_List_View, The_List_View.Ptr.Number_Of_Rows + 1, The_Information);
+    Add_To (View, View.Ptr.Number_Of_Rows + 1, Data);
   end Add_Data;
 
 
-  procedure Notify_Item_Update (The_List_View : List_View;
-                                Item_Ordinal  : Positive) is
+  procedure Notify_Item_Update (View         : List_View;
+                                Item_Ordinal : Positive) is
   begin
-    Send_Message (The_List_View.Ptr.The_Handle,
+    Send_Message (View.Ptr.The_Handle,
                   Win32.Comctl.Lvm_Update,
                   Win32.WPARAM(Item_Ordinal - 1),
                   0);
   end Notify_Item_Update;
 
 
-  procedure Remove_From (The_List_View : List_View;
-                         Item_Ordinal  : Positive := 1) is
+  procedure Remove_From (View         : List_View;
+                         Item_Ordinal : Positive := 1) is
   begin
-    if Item_Ordinal <= The_List_View.Ptr.Number_Of_Rows then
-      Send_Message (The_List_View.Ptr.The_Handle,
+    if Item_Ordinal <= View.Ptr.Number_Of_Rows then
+      Send_Message (View.Ptr.The_Handle,
                     Win32.Comctl.Lvm_Deleteitem,
                     Win32.WPARAM(Item_Ordinal - 1),
                     0);
-      The_List_View.Ptr.Number_Of_Rows := The_List_View.Ptr.Number_Of_Rows - 1;
+      View.Ptr.Number_Of_Rows := View.Ptr.Number_Of_Rows - 1;
     end if;
   end Remove_From;
 
 
-  procedure Remove_Data (The_List_View   : List_View;
-                         The_Information : Information) is
+  procedure Remove_Data (View : List_View;
+                         Data : Information) is
     function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, Information);
   begin
-    for Index in 1 .. The_List_View.Ptr.Number_Of_Rows loop
-      if Convert(Lparam_Of (The_List_View.Ptr.The_Handle, Win32.INT(Index - 1))) = The_Information then
-        Remove_From (The_List_View, Index);
+    for Index in 1 .. View.Ptr.Number_Of_Rows loop
+      if Convert(Lparam_Of (View.Ptr.The_Handle, Win32.INT(Index - 1))) = Data then
+        Remove_From (View, Index);
         return;
       end if;
     end loop;
   end Remove_Data;
 
 
-  procedure Remove_All_From (The_List_View : List_View) is
+  procedure Remove_All_From (View : List_View) is
   begin
-    Send_Message (The_List_View.Ptr.The_Handle,
+    Send_Message (View.Ptr.The_Handle,
                   Win32.Comctl.Lvm_Deleteallitems,
                   0, 0);
-    The_List_View.Ptr.Number_Of_Rows := 0;
+    View.Ptr.Number_Of_Rows := 0;
   end Remove_All_From;
 
 
-  procedure Sort (The_Column    : Column;
-                  The_Direction : Sort_Direction) is
-                  The_View      : constant Child_Information_Ptr := The_Column.List.Ptr;
+  procedure Sort (Column_Item : Column;
+                  Direction   : Sort_Direction) is
+                  The_View      : constant Child_Information_Ptr := Column_Item.List.Ptr;
     function Convert is new Ada.Unchecked_Conversion (Child_Information_Ptr, Win32.WPARAM);
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
   begin
     if The_View.The_Sort_Routine /= null then
-      The_View.The_Sort_Column := Natural(The_Column.Position - Positive'first);
-      The_View.The_Sort_Direction := The_Direction;
+      The_View.The_Sort_Column := Natural(Column_Item.Position - Positive'first);
+      The_View.The_Sort_Direction := Direction;
       Send_Message (The_View.The_Handle,
                     Win32.Comctl.Lvm_Sortitems,
                     Convert(The_View),
                     Convert(Listview_Sort_Routine'address));
-      if The_Direction = Forward then
+      if Direction = Forward then
         The_View.The_Sort_Direction := Backward;
       else
         The_View.The_Sort_Direction := Forward;
@@ -6432,20 +6536,20 @@ package body Gui_2 is
   end Sort;
 
 
-  procedure Reserve_Space_For (The_List_View : List_View;
-                               Amount        : Positive) is
+  procedure Reserve_Space_For (View   : List_View;
+                               Amount : Positive) is
   begin
-   Send_Message (The_List_View.Ptr.The_Handle,
+   Send_Message (View.Ptr.The_Handle,
                  Win32.Comctl.Lvm_Setitemcount,
                  Win32.WPARAM(Amount), 0);
   end Reserve_Space_For;
 
 
-  function Visible_Region_Of (The_List_View : List_View) return Natural is
+  function Visible_Region_Of (View : List_View) return Natural is
                               The_Region    : Win32.LRESULT;
     use type Win32.LRESULT;
   begin
-    The_Region :=  Send_Message (The_List_View.Ptr.The_Handle,
+    The_Region :=  Send_Message (View.Ptr.The_Handle,
                                  Win32.Comctl.Lvm_Getcountperpage,
                                  0, 0);
     if The_Region > 0 then
@@ -6456,21 +6560,21 @@ package body Gui_2 is
   end Visible_Region_Of;
 
 
-  procedure Make_Visible_In (The_List_View : List_View;
-                             Item_Ordinal  : Positive := 1) is
+  procedure Make_Visible_In (View         : List_View;
+                             Item_Ordinal : Positive := 1) is
   begin
-    if The_List_View.Ptr.Number_Of_Rows >= Item_Ordinal then
-      Send_Message (The_List_View.Ptr.The_Handle,
+    if View.Ptr.Number_Of_Rows >= Item_Ordinal then
+      Send_Message (View.Ptr.The_Handle,
                     Win32.Comctl.Lvm_Ensurevisible,
                     Win32.WPARAM(Item_Ordinal - 1), 0);
     end if;
   end Make_Visible_In;
 
 
-  procedure Make_Last_Visible_In (The_List_View : List_View) is
+  procedure Make_Last_Visible_In (View : List_View) is
   begin
-    if The_List_View.Ptr.Number_Of_Rows > 0 then
-      Make_Visible_In (The_List_View, The_List_View.Ptr.Number_Of_Rows);
+    if View.Ptr.Number_Of_Rows > 0 then
+      Make_Visible_In (View, View.Ptr.Number_Of_Rows);
     end if;
   end Make_Last_Visible_In;
 
@@ -6483,8 +6587,8 @@ package body Gui_2 is
   end Get_Selection_Count;
 
 
-  function Selected_Information_From (The_List_View : List_View) return Information_Array is
-    Count : constant Natural := Get_Selection_Count (The_List_View.Ptr.The_Handle);
+  function Selected_Information_From (View : List_View) return Information_Array is
+    Count : constant Natural := Get_Selection_Count (View.Ptr.The_Handle);
     function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, Information);
     function Convert is new Ada.Unchecked_Conversion (Win32.LRESULT, Win32.WPARAM);
     use type Win32.LRESULT;
@@ -6495,27 +6599,27 @@ package body Gui_2 is
       The_Item        : Win32.LRESULT := No_Item;
     begin
       for Index in The_Information'range loop
-        The_Item := Send_Message (Hwnd   => The_List_View.Ptr.The_Handle,
+        The_Item := Send_Message (Hwnd   => View.Ptr.The_Handle,
                                   Msg    => Win32.Comctl.Lvm_Getnextitem,
                                   Wparam => Convert(The_Item),
                                   Lparam => Win32.Comctl.Lvni_Selected);
         if The_Item = No_Item then
           return Empty_Information;
         end if;
-        The_Information (Index) := Convert(Lparam_Of (The_List_View.Ptr.The_Handle, Win32.INT(The_Item)));
+        The_Information (Index) := Convert(Lparam_Of (View.Ptr.The_Handle, Win32.INT(The_Item)));
       end loop;
       return The_Information;
     end;
   end Selected_Information_From;
 
 
-  procedure Freeze (The_List_View : List_View) is
+  procedure Freeze (View : List_View) is
   begin
     null;
   end Freeze;
 
 
-  procedure Thaw (The_List_View : List_View) is
+  procedure Thaw (View : List_View) is
   begin
     null;
   end Thaw;
@@ -6581,28 +6685,28 @@ package body Gui_2 is
   end Append_Wide_To;
 
 
-  procedure Append_To (The_Rich_Edit  : Text_View;
-                       The_Text       : String;
-                       The_Color      : Color := Black;
+  procedure Append_To (View           : Text_View;
+                       Text           : String;
+                       Text_Color     : Color := Black;
                        Ensure_Visible : Boolean := True) is
   begin
-    Append_Wide_To (The_Rich_Edit, To_Wide (The_Text), The_Color, Ensure_Visible);
+    Append_Wide_To (View, To_Wide (Text), Text_Color, Ensure_Visible);
   end Append_To;
 
 
-  procedure Append_Line_To (The_Rich_Edit  : Text_View;
-                            The_Text       : String;
-                            The_Color      : Color := Black;
+  procedure Append_Line_To (View           : Text_View;
+                            Text           : String;
+                            Text_Color     : Color := Black;
                             Ensure_Visible : Boolean := True) is
   begin
-    Append_Wide_To (The_Rich_Edit, To_Wide (The_Text) & Wide_Character'val(10), The_Color, Ensure_Visible);
+    Append_Wide_To (View, To_Wide (Text) & Wide_Character'val(10), Text_Color, Ensure_Visible);
   end Append_Line_To;
 
 
-  procedure Clear (The_Rich_Edit : Text_View) is
+  procedure Clear (View : Text_View) is
   begin
-    The_Rich_Edit.Ptr.Message_Colors.Clear;
-    Send_Message (The_Rich_Edit.Ptr.The_Handle,
+    View.Ptr.Message_Colors.Clear;
+    Send_Message (View.Ptr.The_Handle,
                   Win32.Winuser.WM_SETTEXT,
                   Win32.WPARAM(0),
                   Win32.LPARAM(0));
@@ -6610,7 +6714,7 @@ package body Gui_2 is
 
 
   function Create (Parent        : Group;
-                   Initial_Text  : String;
+                   Initial_Text  : String := "";
                    Is_Modifiable : Boolean := False;
                    Minimum_Width : Positive := 90;
                    Title         : String := "") return Plain_Edit_Box is
@@ -6632,29 +6736,29 @@ package body Gui_2 is
   end Create;
 
 
-  function Text_Size_Of (The_Text : String) return Natural is
-                         Text     : constant Wide_String := To_Wide (The_Text);
+  function Text_Size_Of (Input_Text : String) return Natural is
+                         Text     : constant Wide_String := To_Wide (Input_Text);
   begin
     return Text'length * Character_Width;
   end Text_Size_Of;
 
 
-  procedure Set_Text (The_Edit_Box : Edit_Box'class;
-                      The_Text     : String) is
-                      Text         : aliased constant Wide_String := To_Wide (The_Text) & Wide_Nul;
+  procedure Set_Text (Box        : Edit_Box'class;
+                      Input_Text : String) is
+                      Text         : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
                       Unused       : Win32.BOOL;
   begin
-    Unused := Win32.Winuser.SetWindowTextW (The_Edit_Box.Ptr.The_Handle, Win32.Addr(Text));
+    Unused := Win32.Winuser.SetWindowTextW (Box.Ptr.The_Handle, Win32.Addr(Text));
   end Set_Text;
 
 
-  function Contents_Of (The_Edit_Box  : Edit_Box'class) return String is
+  function Contents_Of (Box  : Edit_Box'class) return String is
                         Max_Text_Size : constant := 250;
                         Text_Length   : Win32.INT;
                         The_Text      : aliased Wide_String (1 .. Max_Text_Size);
     pragma Warnings (Off, The_Text);
   begin
-    Text_Length := Win32.Winuser.GetWindowTextW (The_Edit_Box.Ptr.The_Handle,
+    Text_Length := Win32.Winuser.GetWindowTextW (Box.Ptr.The_Handle,
                                                  Win32.Addr(The_Text),
                                                  Max_Text_Size);
     return To_Utf8 (The_Text (1..Integer(Text_Length)));
@@ -6687,10 +6791,10 @@ package body Gui_2 is
   end Clear;
 
 
-  function Create (Parent             : Group;
-                   The_Title          : String;
-                   The_Action_Routine : Action_Routine := null) return Check_Box is
-                   Title              : aliased constant Wide_String := To_Wide (The_Title) & Wide_Nul;
+  function Create (Parent      : Group;
+                   Input_Title : String;
+                   Handler     : Action_Routine := null) return Check_Box is
+                   Title              : aliased constant Wide_String := To_Wide (Input_Title) & Wide_Nul;
                    The_Check_Box      : constant Check_Box := Check_Box'(Ptr => new Child_Information);
   begin
     if Layout_Complete then
@@ -6699,58 +6803,58 @@ package body Gui_2 is
     The_Check_Box.Ptr.The_Window_Id := Next_Child_Id;
     The_Check_Box.Ptr.The_Kind := Check_Box_Child;
     The_Check_Box.Ptr.Initial_Title := Win32.Addr(Title);
-    The_Check_Box.Ptr.The_Action_Routine := The_Action_Routine;
+    The_Check_Box.Ptr.The_Action_Routine := Handler;
     Create (The_Check_Box.Ptr, Parent.Owner);
-    The_Check_Box.Ptr.Layout_Node := Layout.Control ((Button_Width (The_Title, 0, Padding => 28), 30),
+    The_Check_Box.Ptr.Layout_Node := Layout.Control ((Button_Width (Input_Title, 0, Padding => 28), 30),
                                                       Weight => 0);
     Layout.Append (Parent.Node, The_Check_Box.Ptr.Layout_Node);
     return The_Check_Box;
   end Create;
 
 
-  function Is_Checked (The_Check_Box : Check_Box) return Boolean is
+  function Is_Checked (Box : Check_Box) return Boolean is
   begin
-    return Is_Checked (The_Check_Box.Ptr);
+    return Is_Checked (Box.Ptr);
   end Is_Checked;
 
 
-  procedure Set (The_Check_Box : Check_Box) is
+  procedure Set (Box : Check_Box) is
   begin
-    Set (The_Check_Box.Ptr);
+    Set (Box.Ptr);
   end Set;
 
 
-  procedure Clear (The_Check_Box : Check_Box) is
+  procedure Clear (Box : Check_Box) is
   begin
-    Clear (The_Check_Box.Ptr);
+    Clear (Box.Ptr);
   end Clear;
 
 
-  function Create  (Parent_Page        : Page;
-                    The_Title          : String;
-                    Initial_Text       : String;
-                    The_Action_Routine : Action_Routine := null;
-                    Is_Password        : Boolean := False;
-                    Is_Modifiable      : Boolean := True;
-                    The_Size           : Natural := Automatic;
-                    The_Title_Size     : Natural := Automatic) return Checked_Edit_Box is
+  function Create  (Parent_Page   : Page;
+                    Title         : String;
+                    Initial_Text  : String;
+                    Handler       : Action_Routine := null;
+                    Is_Password   : Boolean := False;
+                    Is_Modifiable : Boolean := True;
+                    Size          : Natural := Automatic;
+                    Title_Size    : Natural := Automatic) return Checked_Edit_Box is
                     Text               : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
                     The_Edit_Box       : constant Checked_Edit_Box := Checked_Edit_Box'(Ptr => new Child_Information);
   begin
-    The_Edit_Box.Ptr.Buddy_Child := Buddy_For (The_Text      => To_Wide (The_Title),
-                                               The_Text_Size => The_Title_Size,
-                                               Is_Automatic  => (The_Size = Automatic) and (The_Title_Size = Automatic),
+    The_Edit_Box.Ptr.Buddy_Child := Buddy_For (The_Text      => To_Wide (Title),
+                                               The_Text_Size => Title_Size,
+                                               Is_Automatic  => (Size = Automatic) and (Title_Size = Automatic),
                                                The_Kind      => Check_Box_Child,
                                                Parent_Page   => Parent_Page);
-    if (The_Size = Automatic) and (The_Title_Size = Automatic) then
+    if (Size = Automatic) and (Title_Size = Automatic) then
       The_Edit_Box.Ptr.Buddy_Child.The_Title_Size := 0;
     end if;
-    The_Edit_Box.Ptr.Buddy_Child.The_Action_Routine := The_Action_Routine;
+    The_Edit_Box.Ptr.Buddy_Child.The_Action_Routine := Handler;
     The_Edit_Box.Ptr.The_Window_Id := Next_Child_Id;
     The_Edit_Box.Ptr.The_Kind := Edit_Box_Child;
     The_Edit_Box.Ptr.Initial_Title := Win32.Addr(Text);
-    The_Edit_Box.Ptr.The_Title_Size := Win32.INT(The_Size);
-    The_Edit_Box.Ptr.The_Action_Routine := The_Action_Routine;
+    The_Edit_Box.Ptr.The_Title_Size := Win32.INT(Size);
+    The_Edit_Box.Ptr.The_Action_Routine := Handler;
     The_Edit_Box.Ptr.Is_Password := Is_Password;
     The_Edit_Box.Ptr.Is_Modifiable := Is_Modifiable;
     Create (The_Edit_Box.Ptr, Parent_Page);
@@ -6758,28 +6862,28 @@ package body Gui_2 is
   end Create;
 
 
-  function Is_Checked (The_Checked_Edit_Box : Checked_Edit_Box) return Boolean is
+  function Is_Checked (Box : Checked_Edit_Box) return Boolean is
   begin
-    return Is_Checked (The_Checked_Edit_Box.Ptr.Buddy_Child);
+    return Is_Checked (Box.Ptr.Buddy_Child);
   end Is_Checked;
 
 
-  procedure Set (The_Checked_Edit_Box : Checked_Edit_Box) is
+  procedure Set (Box : Checked_Edit_Box) is
   begin
-    Set (The_Checked_Edit_Box.Ptr.Buddy_Child);
+    Set (Box.Ptr.Buddy_Child);
   end Set;
 
 
-  procedure Clear (The_Checked_Edit_Box : Checked_Edit_Box) is
+  procedure Clear (Box : Checked_Edit_Box) is
   begin
-    Clear (The_Checked_Edit_Box.Ptr.Buddy_Child);
+    Clear (Box.Ptr.Buddy_Child);
   end Clear;
 
 
-  function Create (Parent             : Group;
-                   The_Action_Routine : Action_Routine := null;
-                   The_Style          : Combo_Style := Default_Combo_Style;
-                   Minimum_Width      : Positive := 100;
+  function Create (Parent        : Group;
+                   Handler       : Action_Routine := null;
+                   Style         : Combo_Style := Default_Combo_Style;
+                   Minimum_Width : Positive := 100;
                    Title         : String := "") return Plain_Combo_Box is
                    Result             : constant Plain_Combo_Box := (Ptr => new Child_Information);
                    Content : constant Group := Titled_Parent (Parent, Title);
@@ -6789,9 +6893,9 @@ package body Gui_2 is
     end if;
     Result.Ptr.The_Window_Id := Next_Child_Id;
     Result.Ptr.The_Kind := Combo_Box_Child;
-    Result.Ptr.Is_Modifiable := The_Style (Modifiable);
-    Result.Ptr.Is_Sorted := The_Style (Sorted);
-    Result.Ptr.The_Action_Routine := The_Action_Routine;
+    Result.Ptr.Is_Modifiable := Style (Modifiable);
+    Result.Ptr.Is_Sorted := Style (Sorted);
+    Result.Ptr.The_Action_Routine := Handler;
     Create (Result.Ptr, Content.Owner);
     Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => (if Title = "" then 0 else 1));
     Layout.Append (Content.Node, Result.Ptr.Layout_Node);
@@ -6799,86 +6903,86 @@ package body Gui_2 is
   end Create;
 
 
-  procedure Add_Text (The_Combo_Box : Combo_Box'class;
-                      The_Text      : String) is
-                      Text          : aliased constant String := The_Text & Nul;
+  procedure Add_Text (Box        : Combo_Box'class;
+                      Input_Text : String) is
+                      Text          : aliased constant String := Input_Text & Nul;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
   begin
-    Send_Message (The_Combo_Box.Ptr.The_Handle,
+    Send_Message (Box.Ptr.The_Handle,
                   Win32.Winuser.CB_ADDSTRING,
                   Win32.WPARAM(0),
                   Convert(Text(Text'first)'address));
   end Add_Text;
 
 
-  procedure Insert_Text (The_Combo_Box : Combo_Box'class;
-                         At_Index      : Natural;
-                         The_Text      : String) is
-                         Text          : aliased constant String := The_Text & Nul;
+  procedure Insert_Text (Box        : Combo_Box'class;
+                         At_Index   : Natural;
+                         Input_Text : String) is
+                         Text          : aliased constant String := Input_Text & Nul;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
   begin
-    Send_Message (The_Combo_Box.Ptr.The_Handle,
+    Send_Message (Box.Ptr.The_Handle,
                   Win32.Winuser.CB_INSERTSTRING,
                   Win32.WPARAM(At_Index),
                   Convert(Text(Text'first)'address));
   end Insert_Text;
 
 
-  procedure Remove_Text (The_Combo_Box : Combo_Box'class;
-                         The_Text      : String) is
-                         Text          : aliased constant String := The_Text & Nul;
+  procedure Remove_Text (Box        : Combo_Box'class;
+                         Input_Text : String) is
+                         Text          : aliased constant String := Input_Text & Nul;
                          Entire_List   : constant Win32.WPARAM := 16#FFFFFFFF#;
                          The_Index     : aliased Win32.LRESULT;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
   begin
-    The_Index := Send_Message (The_Combo_Box.Ptr.The_Handle,
+    The_Index := Send_Message (Box.Ptr.The_Handle,
                                Win32.Winuser.CB_SELECTSTRING,
                                Entire_List,
                                Convert(Text(Text'first)'address));
-    Send_Message (The_Combo_Box.Ptr.The_Handle,
+    Send_Message (Box.Ptr.The_Handle,
                   Win32.Winuser.CB_DELETESTRING,
                   Win32.WPARAM(The_Index),
                   0);
   end Remove_Text;
 
 
-  procedure Clear_Contents_Of (The_Combo_Box : Combo_Box'class) is
+  procedure Clear_Contents_Of (Box : Combo_Box'class) is
   begin
-    Send_Message (The_Combo_Box.Ptr.The_Handle,
+    Send_Message (Box.Ptr.The_Handle,
                   Win32.Winuser.CB_RESETCONTENT,
                   Win32.WPARAM(0), Win32.LPARAM(0));
   end Clear_Contents_Of;
 
 
-  procedure Select_Text (The_Combo_Box : Combo_Box'class;
-                         The_Text      : String) is
-                         Text          : aliased constant String := The_Text & Nul;
+  procedure Select_Text (Box        : Combo_Box'class;
+                         Input_Text : String) is
+                         Text          : aliased constant String := Input_Text & Nul;
                          Entire_List   : constant Win32.WPARAM := 16#FFFFFFFF#;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
   begin
-    Send_Message (The_Combo_Box.Ptr.The_Handle,
+    Send_Message (Box.Ptr.The_Handle,
                   Win32.Winuser.CB_SELECTSTRING,
                   Entire_List,
                   Convert(Text(Text'first)'address));
   end Select_Text;
 
 
-  procedure Select_First (The_Combo_Box : Combo_Box'class) is
+  procedure Select_First (Box : Combo_Box'class) is
   begin
-    Send_Message (The_Combo_Box.Ptr.The_Handle,
+    Send_Message (Box.Ptr.The_Handle,
                   Win32.Winuser.CB_SETCURSEL, 0, 0);
   end Select_First;
 
 
-  procedure Deselect (The_Combo_Box : Combo_Box'class) is
+  procedure Deselect (Box : Combo_Box'class) is
                       Nothing       : constant Win32.WPARAM := 16#FFFFFFFF#;
   begin
-    Send_Message (The_Combo_Box.Ptr.The_Handle,
+    Send_Message (Box.Ptr.The_Handle,
                   Win32.Winuser.CB_SETCURSEL, Nothing, 0);
   end Deselect;
 
 
-  function Contents_Of (The_Combo_Box : Combo_Box'class) return String is
+  function Contents_Of (Box : Combo_Box'class) return String is
                         The_Index     : Win32.LRESULT;
                         The_Size      : Win32.LRESULT;
                         Unused        : Win32.INT;
@@ -6889,25 +6993,25 @@ package body Gui_2 is
     use type Win32.LRESULT;
   begin
     if Is_Active then
-      The_Index := Send_Message_Wide (The_Combo_Box.Ptr.The_Handle,
+      The_Index := Send_Message_Wide (Box.Ptr.The_Handle,
                                       Win32.Winuser.CB_GETCURSEL, 0, 0);
       if The_Index < 0 then  -- nothing selected
-        The_Size := Win32.LRESULT(Win32.Winuser.GetWindowTextLengthW (The_Combo_Box.Ptr.The_Handle));
+        The_Size := Win32.LRESULT(Win32.Winuser.GetWindowTextLengthW (Box.Ptr.The_Handle));
         if The_Size <= 0 then -- Nothing typed
           return "";
         else
-          Unused := Win32.Winuser.GetWindowTextW (The_Combo_Box.Ptr.The_Handle,
+          Unused := Win32.Winuser.GetWindowTextW (Box.Ptr.The_Handle,
                                                   Win32.Addr(The_Text),
                                                   Max_Text_Size);
         end if;
       else
-        The_Size := Send_Message_Wide (The_Combo_Box.Ptr.The_Handle,
+        The_Size := Send_Message_Wide (Box.Ptr.The_Handle,
                                        Win32.Winuser.CB_GETLBTEXTLEN,
                                        Win32.WPARAM(The_Index), 0);
         if (The_Size <= 0) or (The_Size > Max_Text_Size) then
           return "";
         else
-          Send_Message_Wide (The_Combo_Box.Ptr.The_Handle,
+          Send_Message_Wide (Box.Ptr.The_Handle,
                              Win32.Winuser.CB_GETLBTEXT,
                              Win32.WPARAM(The_Index),
                              Convert(Win32.Addr(The_Text)));
@@ -6920,58 +7024,58 @@ package body Gui_2 is
   end Contents_Of;
 
 
-  function Create  (Parent_Page        : Page;
-                    The_Title          : String;
-                    The_Action_Routine : Action_Routine := null;
-                    The_Style          : Combo_Style := Default_Combo_Style;
-                    The_Size           : Natural := Automatic;
-                    The_Title_Size     : Natural := Automatic) return Checked_Combo_Box is
+  function Create  (Parent_Page : Page;
+                    Title       : String;
+                    Handler     : Action_Routine := null;
+                    Style       : Combo_Style := Default_Combo_Style;
+                    Size        : Natural := Automatic;
+                    Title_Size  : Natural := Automatic) return Checked_Combo_Box is
     The_Checked_Combo_Box : constant Checked_Combo_Box := Checked_Combo_Box'(Ptr => new Child_Information);
   begin
     The_Checked_Combo_Box.Ptr.Buddy_Child
-      := Buddy_For (The_Text      => To_Wide (The_Title),
-                    The_Text_Size => The_Title_Size,
-                    Is_Automatic  => (The_Size = Automatic) and (The_Title_Size = Automatic),
+      := Buddy_For (The_Text      => To_Wide (Title),
+                    The_Text_Size => Title_Size,
+                    Is_Automatic  => (Size = Automatic) and (Title_Size = Automatic),
                     The_Kind      => Check_Box_Child,
                     Parent_Page   => Parent_Page);
-    The_Checked_Combo_Box.Ptr.Buddy_Child.The_Action_Routine := The_Action_Routine;
+    The_Checked_Combo_Box.Ptr.Buddy_Child.The_Action_Routine := Handler;
     The_Checked_Combo_Box.Ptr.The_Window_Id := Next_Child_Id;
     The_Checked_Combo_Box.Ptr.The_Kind := Combo_Box_Child;
-    The_Checked_Combo_Box.Ptr.Is_Modifiable := The_Style (Modifiable);
-    The_Checked_Combo_Box.Ptr.Is_Sorted := The_Style (Sorted);
-    The_Checked_Combo_Box.Ptr.The_Title_Size := Win32.INT(The_Size);
-    The_Checked_Combo_Box.Ptr.The_Action_Routine := The_Action_Routine;
+    The_Checked_Combo_Box.Ptr.Is_Modifiable := Style (Modifiable);
+    The_Checked_Combo_Box.Ptr.Is_Sorted := Style (Sorted);
+    The_Checked_Combo_Box.Ptr.The_Title_Size := Win32.INT(Size);
+    The_Checked_Combo_Box.Ptr.The_Action_Routine := Handler;
     Create (The_Checked_Combo_Box.Ptr, Parent_Page);
     return The_Checked_Combo_Box;
   end Create;
 
 
-  function Is_Checked (The_Checked_Combo_Box : Checked_Combo_Box) return Boolean is
+  function Is_Checked (Box : Checked_Combo_Box) return Boolean is
   begin
-    return Is_Checked (The_Checked_Combo_Box.Ptr.Buddy_Child);
+    return Is_Checked (Box.Ptr.Buddy_Child);
   end Is_Checked;
 
 
-  procedure Set (The_Checked_Combo_Box : Checked_Combo_Box) is
+  procedure Set (Box : Checked_Combo_Box) is
   begin
-    Set (The_Checked_Combo_Box.Ptr.Buddy_Child);
+    Set (Box.Ptr.Buddy_Child);
   end Set;
 
 
-  procedure Clear (The_Checked_Combo_Box : Checked_Combo_Box) is
+  procedure Clear (Box : Checked_Combo_Box) is
   begin
-    Clear (The_Checked_Combo_Box.Ptr.Buddy_Child);
+    Clear (Box.Ptr.Buddy_Child);
   end Clear;
 
 
-  procedure Pop_Up (The_Page : Page) is
+  procedure Pop_Up (Page_Item : Page) is
   begin
-    The_Page.Parent := Current_Page;
+    Page_Item.Parent := Current_Page;
     if Current_Page /= null then
       Make_Invisible (Current_Page);
       Make_Invisible (The_Tabs);
     end if;
-    Current_Page := The_Page;
+    Current_Page := Page_Item;
     Make_Visible (Current_Page);
     Redraw_Main_Window;
   end Pop_Up;
@@ -7134,9 +7238,9 @@ package body Gui_2 is
                    Metrics : Window_Metrics := Default_Metrics) return Detached_Window renames Persistent.Create;
 
 
-  function Create (Title      : String;
-                   Metrics    : Window_Metrics := Default_Metrics;
-                   On_Close   : Detached_Close_Callback := null) return Detached_Window is
+  function Create (Title    : String;
+                   Metrics  : Window_Metrics := Default_Metrics;
+                   On_Close : Detached_Close_Callback := null) return Detached_Window is
                    Wide_Title : aliased constant Wide_String := To_Wide (Title) & Wide_Nul;
                    Request    : aliased Detached_Create_Request :=
       (Title      => Win32.Addr (Wide_Title),
@@ -7161,18 +7265,18 @@ package body Gui_2 is
   end Create;
 
 
-  procedure Show (The_Window : Detached_Window;
-                  Data       : Ada.Streams.Stream_Element_Array) is
+  procedure Show (Window : Detached_Window;
+                  Data   : Ada.Streams.Stream_Element_Array) is
                   Request    : aliased Detached_Show_Request;
                   Unused     : Win32.LRESULT;
     use type Ada.Streams.Stream_Element_Offset;
   begin
-    if not Is_Active or else The_Window = null or else Data'length = 0 or else
+    if not Is_Active or else Window = null or else Data'length = 0 or else
        Long_Long_Integer (Data'length) > Long_Long_Integer (Win32.UINT'last)
     then
       raise Sequence_Error;
     end if;
-    Request := (Hwnd    => The_Window.The_Handle,
+    Request := (Hwnd    => Window.The_Handle,
                 Address => Data (Data'first)'address,
                 Length  => Win32.UINT(Data'length),
                 Success => False);
