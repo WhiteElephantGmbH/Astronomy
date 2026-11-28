@@ -1,4 +1,4 @@
-package body Gui.Layout is
+package body Gui_2.Layout is
 
   function Group (Arrangement : Direction;
                   Gap         : Natural := 0;
@@ -233,4 +233,4 @@ package body Gui.Layout is
 
   function Bounds (Item : Element) return Rectangle is (Item.Area);
 
-end Gui.Layout;
+end Gui_2.Layout;

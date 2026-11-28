@@ -17,7 +17,7 @@ pragma Style_Astronomy;
 
 with Win32.Winuser;
 
-package Gui.Key_Codes is
+package Gui_2.Key_Codes is
 
   KP_Add      : constant Key_Code := Win32.Winuser.VK_ADD;
   KP_Divide   : constant Key_Code := Win32.Winuser.VK_DIVIDE;
@@ -58,4 +58,4 @@ package Gui.Key_Codes is
   K_Right : constant Key_Code := Key_Code'last - 3; -- not used
   K_Up    : constant Key_Code := Key_Code'last - 4; -- not used
 
-end Gui.Key_Codes;
+end Gui_2.Key_Codes;

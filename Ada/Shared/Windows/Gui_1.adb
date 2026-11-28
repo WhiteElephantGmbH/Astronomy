@@ -28,7 +28,7 @@ with Win32.Winmain; pragma Elaborate_All (Win32.Winmain);
 with Win32.Winnt;
 with System.Address_To_Access_Conversions;
 
-package body Gui_N is
+package body Gui_1 is
 
   function Convert is new Ada.Unchecked_Conversion (Long_Long_Integer, Win32.LPCSTR);
 
@@ -4565,4 +4565,4 @@ package body Gui_N is
 
 begin
   Win32.Commctrl.InitCommonControls;
-end Gui_N;
+end Gui_1;

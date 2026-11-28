@@ -15,7 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-package body Gui.Enumeration_Menu_Of is
+package body Gui_2.Enumeration_Menu_Of is
 
   type Item_Access is access Menu_Item'class;
 
@@ -96,4 +96,4 @@ package body Gui.Enumeration_Menu_Of is
     end loop;
   end Create;
 
-end Gui.Enumeration_Menu_Of;
+end Gui_2.Enumeration_Menu_Of;

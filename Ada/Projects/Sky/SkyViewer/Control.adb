@@ -29,12 +29,16 @@ with Os.Application;
 with Os.Process;
 with Rt;
 with Siril;
+with Siril_Interface;
 with Traces;
 with User;
 
 package body Control is
 
   package Log is new Traces ("Control");
+
+  package SI is new Siril_Interface ("processor");
+  package Session is new Siril (SI);
 
   package SIO renames Ada.Streams.Stream_IO;
 
@@ -127,12 +131,12 @@ package body Control is
 
 
   procedure Progress (Command  : String;
-                      Progress : Siril.Percent) is
-    use type Siril.Percent;
+                      Progress : Session.Percent) is
+    use type Session.Percent;
   begin
-    if Progress = Siril.Start then
+    if Progress = Session.Start then
       Log.Write (Command & " Started");
-    elsif Progress = Siril.Complete then
+    elsif Progress = Session.Complete then
       Log.Write (Command & " complete");
     else
       null;
@@ -163,19 +167,19 @@ package body Control is
     procedure Generate_Jpeg is
     begin
       Delete (Image.Jpeg_Filename);
-      Siril.Open (Progress'unrestricted_access);
-      Siril.Change_Directory (Image.Work_Directory);
-      Siril.Load (Image.Fits_Filename);
-      Siril.Transfer (User.Tones);
-      Siril.Set (User.Saturation);
-      Siril.Save_Jpeg (Image.Picture_Name);
-      Siril.Close;
+      Session.Open (Progress'unrestricted_access);
+      Session.Change_Directory (Image.Work_Directory);
+      Session.Load (Image.Fits_Filename);
+      Session.Transfer (User.Tones);
+      Session.Set (User.Saturation);
+      Session.Save_Jpeg (Image.Picture_Name);
+      Session.Close;
       Log.Write ("Generated new picture");
       User.Show_Picture (Image.Jpeg_Filename);
     exception
     when others =>
       Log.Error ("Generate picture failed");
-      Siril.Close;
+      Session.Close;
       raise;
     end Generate_Jpeg;
 

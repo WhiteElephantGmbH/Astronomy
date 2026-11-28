@@ -1,4 +1,4 @@
-private package Gui.Layout is
+private package Gui_2.Layout is
 
   type Direction is (Horizontal, Vertical);
 
@@ -49,4 +49,4 @@ private
     Next        : Element;
   end record;
 
-end Gui.Layout;
+end Gui_2.Layout;

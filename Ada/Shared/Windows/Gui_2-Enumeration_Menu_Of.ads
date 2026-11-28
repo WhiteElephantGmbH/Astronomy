@@ -19,7 +19,7 @@ generic
   type Element is (<>);
   The_Kind : Menu_Kind;
   with function Image_Of (The_Element : Element) return String;
-package Gui_N.Enumeration_Menu_Of is
+package Gui_2.Enumeration_Menu_Of is
 
   type Handler is access procedure (The_Element : Element);
 
@@ -40,4 +40,4 @@ package Gui_N.Enumeration_Menu_Of is
   procedure Clear (The_Element : Element);
   -- Precondition: The_Kind must be Gui.Checked
 
-end Gui_N.Enumeration_Menu_Of;
+end Gui_2.Enumeration_Menu_Of;

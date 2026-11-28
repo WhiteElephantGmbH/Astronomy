@@ -18,7 +18,7 @@ pragma Style_Astronomy;
 with Ada.Containers.Indefinite_Ordered_Maps;
 with Persistent;
 
-package body Gui.Persistent is
+package body Gui_2.Persistent is
 
   package Persistent_Color_Mode is new Standard.Persistent (Color_Mode, "Color_Mode");
 
@@ -91,10 +91,10 @@ package body Gui.Persistent is
       The_Metrics := Initial_Metrics;
     end if;
     The_Termination_Routine := Termination_Routine;
-    Gui.Create (Title,
-                Termination'access,
-                The_Metrics,
-                Always_Topmost);
+    Gui_2.Create (Title,
+                  Termination'access,
+                  The_Metrics,
+                  Always_Topmost);
   end Create;
 
 
@@ -147,4 +147,4 @@ begin
   if Persistent_Detached_Metrics.Storage_Is_Empty then
     The_Detached_Metrics := Default_Metrics;
   end if;
-end Gui.Persistent;
+end Gui_2.Persistent;

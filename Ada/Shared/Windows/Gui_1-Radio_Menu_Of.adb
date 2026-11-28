@@ -17,7 +17,7 @@ pragma Style_Astronomy;
 
 with Ada.Unchecked_Deallocation;
 
-package body Gui.Radio_Menu_Of is
+package body Gui_1.Radio_Menu_Of is
 
   type Item_Access is access Radio_Menu_Item;
 
@@ -110,4 +110,4 @@ package body Gui.Radio_Menu_Of is
     Disable (The_Menu);
   end Disable;
 
-end Gui.Radio_Menu_Of;
+end Gui_1.Radio_Menu_Of;

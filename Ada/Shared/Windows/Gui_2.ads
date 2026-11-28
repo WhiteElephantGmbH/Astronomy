@@ -16,23 +16,28 @@
 pragma Style_Astronomy;
 
 with Ada.Streams;
-with Win32.Comctl;
 with Win32.Windef;
 with Win32.Wingdi; pragma Elaborate (Win32.Wingdi);
 with Win32.Winuser;
 
-package Gui_N is
+package Gui_2 is
 
   Action_Routine_Is_Defined    : exception;
   Main_Window_Creation_Failure : exception;
   Sequence_Error               : exception;
   Status_Line_Creation_Failure : exception;
   Tab_Creation_Failure         : exception;
-  Tree_Item_Is_Root            : exception;
 
   Automatic : constant Natural := 0;
 
-  Default_Button_Width : constant := 100;
+  Default_Button_Width       : constant := 100;
+  Default_Symbol_Button_Size : constant := 30;
+
+  type Color_Mode is (Normal, Astronomy);
+
+  procedure Set_Color_Mode (Mode : Color_Mode);
+
+  function Get_Color_Mode return Color_Mode;
 
   subtype Color is Win32.Windef.COLORREF;
 
@@ -86,12 +91,54 @@ package Gui_N is
   type Checked_Menu_Item is new Selection_Menu_Item with private;
   type Radio_Menu_Item is new Selection_Menu_Item with private;
 
+  type Orientation is (Horizontal, Vertical);
+
+  type Expansion is (Fixed, Normal, Double, Triple);
+
+  type Aspect_Ratio is delta 0.001 range 0.0 .. 100.0;
+
+  Unrestricted : constant Aspect_Ratio := 0.0;
+  Square       : constant Aspect_Ratio := 1.0;
+
+  type Group is private;
   type Page is private;
+
+  -- Arrangement : Direction in which the elements are arranged.
+  -- Expand      : Relative share of extra space along the parent's arrangement.
+  --               Fixed retains the minimum size; Normal, Double and Triple have weights 1, 2 and 3.
+  -- Equal_Cells : All elements receive equally sized cells.
+  -- Ratio       : Width divided by height of the group interior. Unrestricted disables the constraint.
+  -- Frame       : Display a frame around the group.
+  -- Title       : Optional frame title. A nonempty title implies Frame.
+  -- These parameters apply to both group creation functions.
+
+  function Create (Parent       : Page;
+                   Arrangement  : Orientation;
+                   Expand       : Expansion    := Normal;
+                   Equal_Cells  : Boolean      := False;
+                   Ratio        : Aspect_Ratio := Unrestricted;
+                   Frame        : Boolean      := False;
+                   Title        : String       := "") return Group;
+
+  function Create (Parent       : Group;
+                   Arrangement  : Orientation;
+                   Expand       : Expansion    := Normal;
+                   Equal_Cells  : Boolean      := False;
+                   Ratio        : Aspect_Ratio := Unrestricted;
+                   Frame        : Boolean      := False;
+                   Title        : String       := "") return Group;
+
+  procedure Space (Parent : Group);
+
+  procedure Create_Label (Parent : Group; The_Text : String);
+
+  procedure Finish_Layout;
+
   type Child is abstract tagged private;
   type Button is new Child with private;
+  type Value_Box is new Child with private;
   type Progress_Bar is new Child with private;
   type List_View is new Child with private;
-  type Tree_View is new Child with private;
   type Text_View is new Child with private;
   type Track_Bar is new Child with private;
   type Edit_Box is abstract new Child with private;
@@ -150,30 +197,15 @@ package Gui_N is
   procedure Shell_Open (The_File       : String;
                         The_Parameters : String := "");
 
-  procedure Create (Application_Name    : String;
-                    Termination_Routine : Action_Routine;
-                    Window_Width        : Natural := 0;
-                    Window_Height       : Natural := 0;
-                    Window_X_Position   : Integer := Default_Position;
-                    Window_Y_Position   : Integer := Default_Position;
-                    Always_Topmost      : Boolean := False);
-  -- Creates the main window for the application.
-
-
-  procedure Create (Application_Name    : String;
-                    Termination_Routine : Action_Routine;
-                    The_Metrics         : Window_Metrics;
-                    Always_Topmost      : Boolean := False);
-  -- Creates the main window for the application.
-
   procedure Execute (Application_Name    : String;
+                     Version             : String := "";
                      Startup_Routine     : not null access procedure;
                      Termination_Routine : access procedure := null;
-                     Initial_Metrics     : Window_Metrics;
+                     Initial_Metrics     : Window_Metrics := Default_Metrics;
                      Always_Topmost      : Boolean := False);
   -- Creates the main window for the application.
-  -- Note that this should be called from the main process under OSX and that it does not return until the
-  -- Gui is closed either by the user or calling the procedure Close.
+  -- Metrics are stored persistently.
+  -- Note that it does not return until either the main window is closed or the user calling the procedure Close.
   -- Code to setup the GUI interface should be placed into the Startup_Routine
   -- Code to extract the contents of Gui objects immediately before the gui is closed may be placed in the
   -- optional Termination routine
@@ -238,10 +270,8 @@ package Gui_N is
   -- This routine adds the page to the window and can then be accessed by the user via a tab control
 
   procedure Select_Page (The_Page : Page);
-  --
   -- Causes the specified page to become the current (displayed) page
   -- (same effect as if the user had selected the page using the tab control
-  --
 
   procedure Remove_Page (The_Page : Page);
   -- Removes the first occurrence of the page from the window.
@@ -263,11 +293,9 @@ package Gui_N is
                                 Initial_Filename      : String := "";
                                 Default_Directory     : String := "") return String;
 
-  ---------------------------------------
-  --
-  -- Keyboard handling
-  --
-  ---------------------------------------
+  -----------------------
+  -- Keyboard handling --
+  -----------------------
 
   type Key_Event is (Key_Pressed, Key_Released);
 
@@ -284,16 +312,12 @@ package Gui_N is
   procedure Enable_Key_Handler;
 
 
-  ---------------------------------------
-  --
-  -- Functions available for all controls
-  --
-  ---------------------------------------
+  ------------------------------------------
+  -- Functions available for all controls --
+  ------------------------------------------
 
   function Is_Defined (The_Child : Child'class) return Boolean;
-  --
-  --  Function that returns True if the specified child has been created
-  --
+  -- Returns True if the specified child has been created
 
   procedure Hide (The_Child : Child'class);
 
@@ -316,13 +340,9 @@ package Gui_N is
 
   procedure Set_Focus (The_Child : Child'class);
 
-  function Parent_Page_Of (The_Child : Child'class) return Page;
-
-  ---------------------------------------
-  --
-  -- Menu handling
-  --
-  ---------------------------------------
+  -------------------
+  -- Menu handling --
+  -------------------
 
   function Add_Menu (The_Text : String) return Menu;
 
@@ -378,25 +398,51 @@ package Gui_N is
   --
   -- If this procedure is not used, the first radio item of the menu is set by default
 
-  -------------------
-  --
-  -- Button functions
-  --
-  -------------------
-  function Create (Parent_Page        : Page;
+  ----------------------
+  -- Button functions --
+  ----------------------
+  function Create (Parent             : Group;
                    The_Text           : String;
                    The_Action_Routine : Action_Routine := null;
+                   Expand             : Boolean := False;
                    The_Button_Size    : Natural := Default_Button_Width) return Button;
+
+  type Button_Symbol is (Arrow_Up, Arrow_Down, Arrow_Left, Arrow_Right, Stop_Symbol, Cross_Symbol);
+
+  function Create (Parent             : Group;
+                   Symbol             : Button_Symbol;
+                   The_Action_Routine : Action_Routine := null;
+                   Expand             : Boolean := False;
+                   The_Button_Size    : Natural := Default_Symbol_Button_Size) return Button;
+
+  type Button_Event is (Pressed, Released);
+
+  type Button_Event_Handler is access procedure (Event : Button_Event);
+
+  function Create (Parent          : Group;
+                   Symbol          : Button_Symbol;
+                   Handler         : not null Button_Event_Handler;
+                   Expand          : Boolean := False;
+                   The_Button_Size : Natural := Default_Symbol_Button_Size) return Button;
 
   procedure Set_Text (The_Button : Button;
                       The_Text   : String);
 
   -------------------------
-  --
-  -- Progress Bar functions
-  --
+  -- Value Box functions --
   -------------------------
-  function Create (Parent_Page : Page) return Progress_Bar;
+  function Create_Value (Parent        : Group;
+                         Initial_Text  : String;
+                         Minimum_Width : Positive := 90;
+                         Expand        : Boolean := True) return Value_Box;
+
+  procedure Set_Text (The_Value_Box : Value_Box;
+                      The_Text      : String);
+
+  ----------------------------
+  -- Progress Bar functions --
+  ----------------------------
+  function Create (Parent : Group) return Progress_Bar;
   -- Creates a progress bar with a range 0..100 incrementing in steps of 10
 
   procedure Define_Range (The_Progress_Bar : Progress_Bar;
@@ -412,26 +458,26 @@ package Gui_N is
   procedure Set_Color (The_Progress_Bar : Progress_Bar;
                        The_Color        : Color);
 
-  ----------------------
-  --
-  -- List View functions
-  --
-  ----------------------
+  -------------------------
+  -- List View functions --
+  -------------------------
 
   type Column is record
     Position : Positive;
     List     : List_View;
   end record;
 
-  function Create (Parent_Page           : Page;
+  function Create (Parent                : Group;
                    The_Text_Handler      : access function (For_Column       : Natural;
-                                                            With_Information : Information) return String;
+                   With_Information      : Information) return String;
                    The_Color_Handler     : Color_Handler := null;
                    The_Sort_Routine      : Sort_Routine := null;
                    The_Click_Routine     : access procedure (Item : Information) := null;
                    The_Click_Kind        : Click_Kind := Double_Click;
                    Use_Proportional_Font : Boolean := True;
-                   Color_Background      : Boolean := False) return List_View;
+                   Color_Background      : Boolean := False;
+                   Minimum_Width         : Positive := 240;
+                   Minimum_Height        : Positive := 120) return List_View;
 
   procedure Add_Gridlines (The_List_View : List_View);
 
@@ -470,13 +516,16 @@ package Gui_N is
   procedure Remove_From (The_List_View : List_View;
                          Item_Ordinal  : Positive := 1);
 
+  procedure Remove_Data (The_List_View   : List_View;
+                         The_Information : Information);
+
   procedure Remove_All_From (The_List_View : List_View);
 
   procedure Reserve_Space_For (The_List_View : List_View;
                                Amount        : Positive);
 
   function Visible_Region_Of (The_List_View : List_View) return Natural;
-  -- returns how many items can be seen in the list view.
+  -- Returns how many items can be seen in the list view.
 
   procedure Make_Visible_In (The_List_View : List_View;
                              Item_Ordinal  : Positive := 1);
@@ -489,70 +538,13 @@ package Gui_N is
 
   procedure Thaw (The_List_View : List_View);
 
-  ----------------------
-  --
-  -- Tree View functions
-  --
-  ----------------------
-  subtype Tree_Item is Win32.Comctl.Htreeitem;
-
-  Root_Item : constant Tree_Item := Win32.Comctl.Tvi_First;
-
-  type Item_Position is (First, Last, Sorted);
-
-  function Create (Parent_Page       : Page;
-                   The_Click_Routine : access procedure (Item : Information) := null;
-                   The_Color_Handler : Color_Handler := null) return Tree_View;
---
--- Note: If a colour handler is supplied then it is called to define the colour
---       of each tree item. The background colour is fixed to be always white
---       Ie Selected items no longer have a blue background but retain the enclosing frame
---       (so it is still possible to identify which item is selected)
---
-
-  function Add_Item (The_Tree_View   : Tree_View;
-                     The_Title       : String;
-                     The_Parent      : Tree_Item := Root_Item;
-                     The_Position    : Item_Position := Sorted;
-                     The_Information : Information := No_Information) return Tree_Item;
-
-  function Add_Item (The_Tree_View   : Tree_View;
-                     The_Title       : String;
-                     The_Parent      : Tree_Item := Root_Item;
-                     After_Item      : Tree_Item;
-                     The_Information : Information := No_Information) return Tree_Item;
-
-  function Get_Parent (The_Tree_View : Tree_View;
-                       The_Item      : Tree_Item) return Tree_Item;
-  --
-  -- Exception Tree_Item_Is_Root raised if The_Item is Root_Item (as this has no parent)
-  --
-
-  procedure Rename_Item (The_Tree_View : Tree_View;
-                         The_Item      : Tree_Item;
-                         New_Title     : String);
-
-  procedure Delete_Item (The_Tree_View : Tree_View;
-                         The_Item      : Tree_Item);
-
-  procedure Delete_All_Items (The_Tree_View : Tree_View);
-
-  procedure Expand_Item (The_Tree_View : Tree_View;
-                         The_Item      : Tree_Item);
-
-  procedure Ensure_Item_Visible (The_Tree_View : Tree_View;
-                                 The_Item      : Tree_Item);
-  --
-  -- Expands all ancestor nodes and scrolls Tree_view so that the item is visible
-  --
-
-  ----------------------
-  --
-  -- Text View functions
-  --
-  ----------------------
-  function Create (Parent_Page   : Page;
-                   Word_Wrapping : Boolean := False) return Text_View;
+  -------------------------
+  -- Text View functions --
+  -------------------------
+  function Create (Parent         : Group;
+                   Word_Wrapping  : Boolean := False;
+                   Minimum_Width  : Positive := 240;
+                   Minimum_Height : Positive := 120) return Text_View;
 
   procedure Append_To (The_Rich_Edit  : Text_View;
                        The_Text       : String;
@@ -566,15 +558,17 @@ package Gui_N is
 
   procedure Clear (The_Rich_Edit : Text_View);
 
-  ----------------------
-  --
-  -- Track Bar functions
-  --
-  ----------------------
-  function Create (Parent_Page        : Page;
-                   The_Title          : String := "";
+  -------------------------
+  -- Track Bar functions --
+  -------------------------
+  function Create (Parent             : Group;
                    The_Action_Routine : Action_Routine := null;
-                   The_Title_Size     : Natural := Automatic) return Track_Bar;
+                   Minimum_Width      : Positive := 160) return Track_Bar;
+
+  function Create (Parent             : Group;
+                   Direction          : Orientation;
+                   The_Action_Routine : Action_Routine := null;
+                   Minimum_Length     : Positive := 160) return Track_Bar;
 
   procedure Define_Range (The_Track_Bar : Track_Bar;
                           The_Extent    : Positive);
@@ -591,19 +585,13 @@ package Gui_N is
 
   function Get_Position (The_Track_Bar : Track_Bar) return Natural;
 
-  ---------------------
-  --
-  -- Edit Box functions
-  --
-  ---------------------
-  function Create (Parent_Page        : Page;
-                   The_Title          : String;
-                   Initial_Text       : String;
-                   The_Action_Routine : Action_Routine := null;
-                   Is_Password        : Boolean := False;
-                   Is_Modifiable      : Boolean := True;
-                   The_Size           : Natural := Automatic;
-                   The_Title_Size     : Natural := Automatic) return Plain_Edit_Box;
+  ------------------------
+  -- Edit Box functions --
+  ------------------------
+  function Create (Parent        : Group;
+                   Initial_Text  : String;
+                   Is_Modifiable : Boolean := False;
+                   Minimum_Width : Positive := 90) return Plain_Edit_Box;
 
   procedure Set_Text (The_Edit_Box : Edit_Box'class;
                       The_Text     : String);
@@ -627,12 +615,10 @@ package Gui_N is
 
   procedure Clear (The_Checked_Edit_Box : Checked_Edit_Box);
 
-  ----------------------
-  --
-  -- Check Box functions
-  --
-  ----------------------
-  function Create (Parent_Page        : Page;
+  -------------------------
+  -- Check Box functions --
+  -------------------------
+  function Create (Parent             : Group;
                    The_Title          : String;
                    The_Action_Routine : Action_Routine := null) return Check_Box;
 
@@ -642,11 +628,9 @@ package Gui_N is
 
   procedure Clear (The_Check_Box : Check_Box);
 
-  ----------------------
-  --
-  -- Combo Box functions
-  --
-  ----------------------
+  -------------------------
+  -- Combo Box functions --
+  -------------------------
   type Combo_Styles is (Sorted,
                         Modifiable);
 
@@ -654,12 +638,11 @@ package Gui_N is
 
   Default_Combo_Style : constant Combo_Style := [Sorted => True, others => False];
 
-  function Create  (Parent_Page        : Page;
-                    The_Title          : String;
-                    The_Action_Routine : Action_Routine := null;
-                    The_Style          : Combo_Style := Default_Combo_Style;
-                    The_Size           : Natural := Automatic;
-                    The_Title_Size     : Natural := Automatic) return Plain_Combo_Box;
+  -- Minimum_Width reserves space for the longest expected entry.
+  function Create (Parent             : Group;
+                   The_Action_Routine : Action_Routine := null;
+                   The_Style          : Combo_Style := Default_Combo_Style;
+                   Minimum_Width      : Positive := 100) return Plain_Combo_Box;
 
   procedure Add_Text (The_Combo_Box : Combo_Box'class;
                       The_Text      : String);
@@ -695,11 +678,9 @@ package Gui_N is
 
   procedure Clear (The_Checked_Combo_Box : Checked_Combo_Box);
 
-  -------------------
-  --
-  -- Detached Window
-  --
-  -------------------
+  ---------------------
+  -- Detached Window --
+  ---------------------
 
   type Detached_Window is private;
 
@@ -707,14 +688,18 @@ package Gui_N is
 
   type Detached_Close_Callback is access procedure (Metrics : Window_Metrics);
 
-  function Create (Title    : String;
-                   Metrics  : Window_Metrics := Default_Metrics;
-                   On_Close : Detached_Close_Callback := null) return Detached_Window;
+  function Create (Title   : String;
+                   Metrics : Window_Metrics := Default_Metrics) return Detached_Window;
 
   procedure Show (The_Window : Detached_Window;
                   Data       : Ada.Streams.Stream_Element_Array);
 
 private
+  subtype Color_Intensity is Natural range 0 .. 255;
+
+  procedure Set_Text_Intensity (Intensity : Color_Intensity);
+  -- Defines the Astronomy text intensity before Execute.
+
   type Menu_Information;
   type Menu is access all Menu_Information;
 
@@ -733,6 +718,9 @@ private
 
   type Radio_Menu_Item is new Selection_Menu_Item with null record;
 
+  type Group_Information;
+  type Group is access Group_Information;
+
   type Page_Information;
   type Page is access all Page_Information;
 
@@ -744,9 +732,9 @@ private
   end record;
 
   type Button is new Child with null record;
+  type Value_Box is new Child with null record;
   type Progress_Bar is new Child with null record;
   type List_View is new Child with null record;
-  type Tree_View is new Child with null record;
   type Text_View is new Child with null record;
   type Track_Bar is new Child with null record;
   type Edit_Box is abstract new Child with null record;
@@ -763,7 +751,19 @@ private
 
   procedure Dispose_Menu_Item (Item : in out Radio_Menu_Item);
 
+  procedure Create (Title               : String;
+                    Termination_Routine : Action_Routine;
+                    Metrics             : Window_Metrics;
+                    Always_Topmost      : Boolean);
+  -- Creates the main window for the application.
+
+  function Get_Persistent_Window_Metrics return Window_Metrics;
+
   type Detached_Window_Information;
   type Detached_Window is access all Detached_Window_Information;
 
-end Gui_N;
+  function Create (Title    : String;
+                   Metrics  : Window_Metrics := Default_Metrics;
+                   On_Close : Detached_Close_Callback := null) return Detached_Window;
+
+end Gui_2;

@@ -21,8 +21,8 @@ with Ada.Strings.UTF_Encoding.Wide_Strings;
 with Ada.Unchecked_Conversion;
 with Ada.Unchecked_Deallocation;
 with Log;
-with Gui.Layout;
-with Gui.Persistent;
+with Gui_2.Layout;
+with Gui_2.Persistent;
 with Semaphore;
 with Win32.Comctl;
 with Win32.Commctrl;
@@ -34,7 +34,7 @@ with Win32.Winnt;
 with System.Address_To_Access_Conversions;
 with System.Storage_Elements;
 
-package body Gui is
+package body Gui_2 is
 
   function Convert is new Ada.Unchecked_Conversion (Long_Long_Integer, Win32.LPCSTR);
 
@@ -1514,7 +1514,7 @@ package body Gui is
     Swp_Nocopybits : constant Win32.UINT := 16#0100#;
     use type Win32.LONG;
     use type Win32.UINT;
-    use type Gui.Layout.Element;
+    use type Gui_2.Layout.Element;
 
     procedure Position_Frames (Child       : Child_Information_Ptr) is
                                Hwnd_Bottom : constant Win32.Windef.HWND := System.Storage_Elements.To_Address (1);
@@ -1646,7 +1646,7 @@ package body Gui is
     The_Min_Object_Width  : Win32.INT;
 
   function Convert is new Ada.Unchecked_Conversion (Win32.Windef.LPRECT, Win32.LPARAM);
-    use type Gui.Layout.Element;
+    use type Gui_2.Layout.Element;
   begin
     if not Is_Active then
       return;
@@ -4858,7 +4858,7 @@ package body Gui is
                      Termination_Routine : access procedure := null;
                      Initial_Metrics     : Window_Metrics := Default_Metrics;
                      Always_Topmost      : Boolean := False) is
-    use type Gui.Layout.Element;
+    use type Gui_2.Layout.Element;
   begin
     The_Color_Mode := Persistent.Stored_Color_Mode;
     Astronomy_Brush := Win32.Wingdi.CreateSolidBrush (Astronomy_Background);
@@ -5691,7 +5691,7 @@ package body Gui is
                                                     Margin        => Margin,
                                                     Minimum_Width => Minimum_Width,
                                                     Aspect_Ratio  => Float(Ratio));
-    use type Gui.Layout.Element;
+    use type Gui_2.Layout.Element;
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -5869,7 +5869,7 @@ package body Gui is
     function To_Address is new Ada.Unchecked_Conversion (Win32.LPARAM, System.Address);
     Unused         : Win32.BOOL;
     use type Win32.LONG;
-    use type Gui.Layout.Element;
+    use type Gui_2.Layout.Element;
   begin
     if Layout_Complete or else Current_Page = null or else Current_Page.Layout_Root = null then
       raise Sequence_Error;
@@ -7168,4 +7168,4 @@ package body Gui is
 
 begin
   Win32.Commctrl.InitCommonControls;
-end Gui;
+end Gui_2;

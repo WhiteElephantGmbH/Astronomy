@@ -15,7 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-package Gui_N.Registered is
+package Gui_1.Registered is
 
   procedure Execute (The_Application_Name    : String;
                      The_Version             : String := "";
@@ -27,4 +27,4 @@ package Gui_N.Registered is
   function Create (Title           : String;
                    Initial_Metrics : Window_Metrics := Default_Metrics) return Detached_Window;
 
-end Gui_N.Registered;
+end Gui_1.Registered;
