@@ -30,8 +30,6 @@ with Lexicon;
 with Lx200;
 with Name.Catalog;
 with Objects;
-with Os;
-with Persistent;
 with Refraction;
 with Site;
 with Sky.Catalog;
@@ -49,8 +47,6 @@ package body User is
   Command_Key : constant String := "Command";
 
   Control_Page   : Gui.Page;
-  Control_Group  : Gui.Group;
-  Button_Group   : Gui.Group;
   Action_Button  : Gui.Button;
   Control_Button : Gui.Button;
   Target         : Gui.Plain_Edit_Box;
@@ -234,8 +230,8 @@ package body User is
       Is_Focusing := False;
     end case;
   exception
-  when others =>
-    Log.Error ("Perform_Setup_Command");
+  when Occurrance: others =>
+    Log.Termination (Occurrance);
   end Perform_Setup_Command;
 
 
@@ -261,8 +257,6 @@ package body User is
   Perform_Setup_Action : Procedure_Access := No_Operation'access;
 
   Perform_Setup_Control : Procedure_Access := No_Operation'access;
-
-  The_Actual_Direction : Earth.Direction; -- used for Skyline
 
 
   function Image_Of (The_Value : Refraction.Hectopascal) return String is
@@ -568,11 +562,12 @@ package body User is
       Gui.Set_Text (Actual_Alt, "");
       Gui.Set_Text (Actual_Az, "");
       Gui.Set_Text (Pier_Side, "");
-      The_Actual_Direction := Earth.Unknown_Direction;
     end Clear_Actual_Values;
 
     use type Time.Ut;
     use type Telescope.Time_Offset;
+
+    The_Actual_Direction : Earth.Direction;
 
   begin -- Show
     if (The_Status /= Information.Status)
@@ -595,13 +590,6 @@ package body User is
       Gui.Set_Status_Line (Information.Status'img & (
                            if The_Mode = Normal then "" else " [" & Text.Legible_Of (The_Mode'image) & ']'));
     end if;
-    if Space.Direction_Is_Known (Information.Actual_Direction) then
-      if Site.Is_Defined then
-        The_Actual_Direction := Objects.Direction_Of (Information.Actual_Direction, Time.Lmst);
-      else
-        The_Actual_Direction := Earth.Unknown_Direction;
-      end if;
-    end if;
     case The_Page is
     when Is_Control =>
       null;
@@ -613,9 +601,10 @@ package body User is
         Gui.Set_Text (Target_Dec, "");
         Gui.Set_Text (Target_Ra, "");
       end if;
-      if Space.Direction_Is_Known (Information.Actual_Direction) then
+      if Space.Direction_Is_Known (Information.Actual_Direction) and Site.Is_Defined then
         Gui.Set_Text (Actual_Dec, Space.Dec_Image_Of (Information.Actual_Direction));
         Gui.Set_Text (Actual_Ra, Space.Ra_Image_Of (Information.Actual_Direction));
+        The_Actual_Direction := Objects.Direction_Of (Information.Actual_Direction, Time.Lmst);
         Gui.Set_Text (Actual_Alt, Earth.Alt_Image_Of (The_Actual_Direction));
         Gui.Set_Text (Actual_Az, Earth.Az_Image_Of (The_Actual_Direction));
         Gui.Set_Text (Pier_Side, [Information.Mount_Pier_Side]);
@@ -830,18 +819,7 @@ package body User is
   end Select_Target;
 
 
-  type Display_Data is record
-    Width : Natural;
-  end record;
-
-  package Persistent_Display is new Persistent (Display_Data, "Display");
-
-  The_Persistent_Display_Data : Persistent_Display.Data;
-
-  The_Display_Data : Display_Data renames The_Persistent_Display_Data.Storage;
-
   The_Targets_Column : Gui.Column;
-
 
   procedure Define_Signal is
   begin
@@ -882,13 +860,16 @@ package body User is
 
     Windows_Width  : constant Natural := 260;
     Windows_Height : constant Natural := 800;
-    --Minimum_Width  : constant Natural := 200;
-    Separation     : constant Natural := (if Os.Is_Osx then 8 else 6);
 
     procedure Create_Interface is
 
       procedure Define_Control_Page is
+
+        Control_Group : Gui.Group;
+        Button_Group  : Gui.Group;
+
         Title : constant String := Lexicon.Image_Of (Lexicon.Target);
+
       begin
         Control_Page := Gui.Add_Page (Title   => "Control",
                                       Handler => Enter_Control_Page'access,
@@ -910,22 +891,13 @@ package body User is
                                Click_Handler => Select_Target'access,
                                Click         => Gui.Single_Click,
                                Use_Proportional_Font => True);
-        --if Persistent_Display.Storage_Is_Empty then
-        --  The_Display_Data := (Width => Windows_Width - 35);
-        --end if;
-        --if The_Display_Data.Width < Minimum_Width then
-        --  The_Display_Data.Width := Minimum_Width;
-        --end if;
-        The_Targets_Column := Gui.Add_Column (View  => Display,
-                                              Width => The_Display_Data.Width);
+
+        The_Targets_Column := Gui.Add_Column (Display);
       end Define_Control_Page;
 
 
       procedure Define_Display_Page is
         Display_Group : Gui.Group;
-
-        Text_Size  : constant Natural := Natural'max (Gui.Text_Size_Of ("+360d00'00.0"""),
-                                                      Gui.Text_Size_Of ("20h58m58.58s")) + Separation;
       begin
         Display_Page := Gui.Add_Page (Title   => "Display",
                                       Handler => Enter_Display_Page'access,
@@ -934,41 +906,39 @@ package body User is
 
         Display_Group := Gui.Create (Display_Page, Gui.Vertical, Equal_Cells => False);
 
-        Target_Ra := Gui.Create (Display_Group, Title => "Target RA", Minimum_Width => Text_Size);
-        Target_Dec := Gui.Create (Display_Group, Title => "Target Dec", Minimum_Width => Text_Size);
+        Target_Ra := Gui.Create (Display_Group, Title => "Target RA");
+        Target_Dec := Gui.Create (Display_Group, Title => "Target Dec");
 
-        Actual_Ra := Gui.Create (Display_Group, Title => "Actual RA", Minimum_Width => Text_Size);
-        Actual_Dec := Gui.Create (Display_Group, Title => "Actual DEC", Minimum_Width => Text_Size);
+        Actual_Ra := Gui.Create (Display_Group, Title => "Actual RA");
+        Actual_Dec := Gui.Create (Display_Group, Title => "Actual DEC");
 
-        Actual_Alt := Gui.Create (Display_Group, Title => "Actual Alt", Minimum_Width => Text_Size);
-        Actual_Az := Gui.Create (Display_Group, Title => "Actual Az", Minimum_Width => Text_Size);
+        Actual_Alt := Gui.Create (Display_Group, Title => "Actual Alt");
+        Actual_Az := Gui.Create (Display_Group, Title => "Actual Az");
 
-        Pier_Side := Gui.Create (Display_Group, Title => "Pier Side", Minimum_Width => Text_Size);
+        Pier_Side := Gui.Create (Display_Group, Title => "Pier Side");
 
-        Ra_Axis := Gui.Create (Display_Group, Title => "RA Axis", Minimum_Width => Text_Size);
-        Dec_Axis := Gui.Create (Display_Group, Title => "Dec Axis", Minimum_Width => Text_Size);
+        Ra_Axis := Gui.Create (Display_Group, Title => "RA Axis");
+        Dec_Axis := Gui.Create (Display_Group, Title => "Dec Axis");
 
-        Lmst := Gui.Create (Display_Group, Title => "LMST", Minimum_Width => Text_Size);
+        Lmst := Gui.Create (Display_Group, Title => "LMST");
 
-        Local_Time := Gui.Create (Display_Group, Title => "Local Time", Minimum_Width => Text_Size);
+        Local_Time := Gui.Create (Display_Group, Title => "Local Time");
 
-        Time_Offset := Gui.Create (Display_Group, Title => "Time Δ", Minimum_Width => Text_Size);
+        Time_Offset := Gui.Create (Display_Group, Title => "Time Δ");
 
-        Air_Pressure := Gui.Create (Display_Group, Title => "Air Pressure", Minimum_Width => Text_Size);
-        Temperature := Gui.Create (Display_Group, Title => "Temperature", Minimum_Width => Text_Size);
-        Server_Time := Gui.Create (Display_Group, Title => "Server UTC", Minimum_Width => Text_Size);
-        Clock_State := Gui.Create (Display_Group, Title => "Clock State", Minimum_Width => Text_Size);
-        Clock_Set := Gui.Create (Display_Group, Title => "Clock set", Minimum_Width => Text_Size);
-        Mount_State := Gui.Create (Display_Group, Title => "Mount State", Minimum_Width => Text_Size);
+        Air_Pressure := Gui.Create (Display_Group, Title => "Air Pressure");
+        Temperature := Gui.Create (Display_Group, Title => "Temperature");
+        Server_Time := Gui.Create (Display_Group, Title => "Server UTC");
+        Clock_State := Gui.Create (Display_Group, Title => "Clock State");
+        Clock_Set := Gui.Create (Display_Group, Title => "Clock set");
+        Mount_State := Gui.Create (Display_Group, Title => "Mount State");
       end Define_Display_Page;
 
 
       procedure Define_Setup_Page is
 
-        Setup_Group : Gui.Group;
+        Setup_Group        : Gui.Group;
         Setup_Button_Group : Gui.Group;
-
-        Text_Size  : constant Natural := Gui.Text_Size_Of ("Align Stars v") + Separation;
 
         First_Setup_Command : constant Setup_Command := (if Focuser_Client.Server_Exists then
                                                            Setup_Command'first
@@ -988,9 +958,7 @@ package body User is
         Setup_Control_Button := Gui.Create (Setup_Button_Group, Handler => Handle_Setup_Control'access);
         Gui.Disable (Setup_Control_Button);
 
-        Setup_Command_Box := Gui.Create (Setup_Group, Handle_Setup_Command_Change'access,
-                                         Minimum_Width => Text_Size,
-                                         Title         => Command_Key);
+        Setup_Command_Box := Gui.Create (Setup_Group, Handle_Setup_Command_Change'access, Title => Command_Key);
 
         for Value in First_Setup_Command .. Setup_Command'last  loop
           Gui.Add_Text (Setup_Command_Box, Text.Legible_Of (Value'img));
@@ -998,28 +966,28 @@ package body User is
         The_Setup_Command := First_Setup_Command;
         Gui.Select_Text (Setup_Command_Box, Text.Legible_Of (The_Setup_Command'img));
 
-        Picture_Ra := Gui.Create (Setup_Group, Title => "Picture RA", Minimum_Width => Text_Size);
-        Picture_Dec := Gui.Create (Setup_Group, Title => "Picture DEC", Minimum_Width => Text_Size);
+        Picture_Ra := Gui.Create (Setup_Group, Title => "Picture RA");
+        Picture_Dec := Gui.Create (Setup_Group, Title => "Picture DEC");
 
-        Align_Points := Gui.Create (Setup_Group, "", Title => "Align Points", Minimum_Width => Text_Size);
+        Align_Points := Gui.Create (Setup_Group, "", Title => "Align Points");
 
-        Az_Pole_Box := Gui.Create (Setup_Group, Title => "Az Pole", Minimum_Width => Text_Size);
-        Alt_Pole_Box := Gui.Create (Setup_Group, Title => "Alt Pole", Minimum_Width => Text_Size);
-        Pole_Error_Box := Gui.Create (Setup_Group, Title => "Pole Error", Minimum_Width => Text_Size);
-        Pole_Angle_Box := Gui.Create (Setup_Group, Title => "Pole Angle", Minimum_Width => Text_Size);
-        Ortho_Error_Box := Gui.Create (Setup_Group, Title => "Cone Error", Minimum_Width => Text_Size);
-        Az_Knob_Left_Box := Gui.Create (Setup_Group, Title => "Knob Turns <", Minimum_Width => Text_Size);
-        Alt_Knob_Down_Box := Gui.Create (Setup_Group, Title => "Knob Turns v", Minimum_Width => Text_Size);
-        Modeling_Terms_Box := Gui.Create (Setup_Group, Title => "Model Terms", Minimum_Width => Text_Size);
-        Rms_Error_Box := Gui.Create (Setup_Group, Title => "RMS Error", Minimum_Width => Text_Size);
-        Camera_Model_Box := Gui.Create (Setup_Group, Title => "Camera", Minimum_Width => Text_Size);
-        Camera_State_Box := Gui.Create (Setup_Group, Title => "Camera State", Minimum_Width => Text_Size);
+        Az_Pole_Box := Gui.Create (Setup_Group, Title => "Az Pole");
+        Alt_Pole_Box := Gui.Create (Setup_Group, Title => "Alt Pole");
+        Pole_Error_Box := Gui.Create (Setup_Group, Title => "Pole Error");
+        Pole_Angle_Box := Gui.Create (Setup_Group, Title => "Pole Angle");
+        Ortho_Error_Box := Gui.Create (Setup_Group, Title => "Cone Error");
+        Az_Knob_Left_Box := Gui.Create (Setup_Group, Title => "Knob Turns <");
+        Alt_Knob_Down_Box := Gui.Create (Setup_Group, Title => "Knob Turns v");
+        Modeling_Terms_Box := Gui.Create (Setup_Group, Title => "Model Terms");
+        Rms_Error_Box := Gui.Create (Setup_Group, Title => "RMS Error");
+        Camera_Model_Box := Gui.Create (Setup_Group, Title => "Camera");
+        Camera_State_Box := Gui.Create (Setup_Group, Title => "Camera State");
         if Focuser_Client.Server_Exists then
-          Focuser_Model_Box := Gui.Create (Setup_Group, Title => "Focuser", Minimum_Width => Text_Size);
-          Focus_State_Box := Gui.Create (Setup_Group, Title => "Focus State", Minimum_Width => Text_Size);
-          Half_Flux_Box := Gui.Create (Setup_Group, Title => "Half Flux", Minimum_Width => Text_Size);
-          Focus_HFD_Box := Gui.Create (Setup_Group, Title => "Focus HFD", Minimum_Width => Text_Size);
-          Focus_Position_Box := Gui.Create (Setup_Group, Title => "Auto Focus", Minimum_Width => Text_Size);
+          Focuser_Model_Box := Gui.Create (Setup_Group, Title => "Focuser");
+          Focus_State_Box := Gui.Create (Setup_Group, Title => "Focus State");
+          Half_Flux_Box := Gui.Create (Setup_Group, Title => "Half Flux");
+          Focus_HFD_Box := Gui.Create (Setup_Group, Title => "Focus HFD");
+          Focus_Position_Box := Gui.Create (Setup_Group, Title => "Auto Focus");
         end if;
       end Define_Setup_Page;
 
@@ -1042,7 +1010,6 @@ package body User is
 
     procedure Termination is
     begin
-      The_Display_Data.Width := Gui.Width_Of (The_Targets_Column);
       Signal_Action (Close);
       Log.Write ("Terminating");
       The_Termination_Handler.all;
