@@ -25,7 +25,7 @@ with Earth;
 with Focus;
 with Focuser_Client;
 with Gui.Enumeration_Menu_Of;
-with Gui.Registered;
+with Gui;
 with Lexicon;
 with Lx200;
 with Name.Catalog;
@@ -849,6 +849,43 @@ package body User is
 
     procedure Create_Interface is
 
+    procedure Create_Interface is
+
+      procedure Define_Control_Page is
+        Title : constant String := Lexicon.Image_Of (Lexicon.Target);
+      begin
+        Control_Page := Gui.Add_Page (Title   => "Control",
+                                      Handler => Enter_Control_Page'access,
+                                      Style   => [Gui.Buttons_Fill_Horizontally => True,
+                                                  Gui.Buttons_Fill_Vertically   => False]);
+        Control_Group := Gui.Create (Control_Page, Gui.Vertical, Expand => Gui.Single, Equal_Cells => False);
+
+        Button_Group := Gui.Create (Control_Group, Gui.Horizontal);
+        Action_Button := Gui.Create (Button_Group, Handler => Handle_Action'access);
+        Gui.Disable (Action_Button);
+        Control_Button := Gui.Create (Button_Group, Handler => Handle_Control'access);
+        Gui.Disable (Control_Button);
+
+        Target := Gui.Create (Control_Group, Title => Title);
+        Description := Gui.Create (Control_Group);
+
+        Display := Gui.Create (Parent                => Control_Group,
+                               Get_Text      => Display_Text_Handler'access,
+                               Click_Handler     => Select_Target'access,
+                               Click        => Gui.Single_Click,
+                               Use_Proportional_Font => True);
+        if Persistent_Display.Storage_Is_Empty then
+          The_Display_Data := (Width => Windows_Width - 35);
+        end if;
+        if The_Display_Data.Width < Minimum_Width then
+          The_Display_Data.Width := Minimum_Width;
+        end if;
+        The_Targets_Column := Gui.Add_Column (View     => Display,
+                                              Input_Title         => "",
+                                              Width         => The_Display_Data.Width,
+                                              Alignment => Gui.Left);
+      end Define_Control_Page;
+
       procedure Define_Control_Page is
         Title      : constant String := Lexicon.Image_Of (Lexicon.Target);
         Title_Size : constant Natural := Gui.Text_Size_Of (Title) + Separation;
@@ -1111,12 +1148,12 @@ package body User is
 
   begin -- Execute
     Action_Routine := The_Action_Handler;
-    Gui.Registered.Execute (The_Application_Name    => Application.Title,
-                            The_Startup_Routine     => Create_Interface'access,
-                            The_Termination_Routine => Termination'access,
-                            Initial_Metrics         => (Width  => Windows_Width,
-                                                        Height => Windows_Height,
-                                                        others => <>));
+    Gui.Execute (Application_Name    => Application.Title,
+                 Startup_Routine     => Create_Interface'access,
+                 Termination_Routine => Termination'access,
+                 Initial_Metrics     => (Width  => Windows_Width,
+                                         Height => Windows_Height,
+                                         others => <>));
     Log.Write ("Teminated");
   end Execute;
 

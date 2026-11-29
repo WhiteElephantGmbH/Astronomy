@@ -545,7 +545,7 @@ package Gui_2 is
   procedure Remove_Gridlines (View : List_View);
 
   function Add_Column (View        : List_View;
-                       Input_Title : String;
+                       Input_Title : String := "";
                        Width       : Natural := Automatic;
                        Alignment   : Justification := Left) return Column;
 

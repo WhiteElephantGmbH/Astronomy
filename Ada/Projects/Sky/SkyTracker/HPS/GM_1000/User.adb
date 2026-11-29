@@ -882,13 +882,13 @@ package body User is
 
     Windows_Width  : constant Natural := 260;
     Windows_Height : constant Natural := 800;
-    Minimum_Width  : constant Natural := 200;
+    --Minimum_Width  : constant Natural := 200;
     Separation     : constant Natural := (if Os.Is_Osx then 8 else 6);
 
     procedure Create_Interface is
 
       procedure Define_Control_Page is
-        Title      : constant String := Lexicon.Image_Of (Lexicon.Target);
+        Title : constant String := Lexicon.Image_Of (Lexicon.Target);
       begin
         Control_Page := Gui.Add_Page (Title   => "Control",
                                       Handler => Enter_Control_Page'access,
@@ -905,21 +905,19 @@ package body User is
         Target := Gui.Create (Control_Group, Title => Title);
         Description := Gui.Create (Control_Group);
 
-        Display := Gui.Create (Parent                => Control_Group,
+        Display := Gui.Create (Parent        => Control_Group,
                                Get_Text      => Display_Text_Handler'access,
-                               Click_Handler     => Select_Target'access,
-                               Click        => Gui.Single_Click,
+                               Click_Handler => Select_Target'access,
+                               Click         => Gui.Single_Click,
                                Use_Proportional_Font => True);
-        if Persistent_Display.Storage_Is_Empty then
-          The_Display_Data := (Width => Windows_Width - 35);
-        end if;
-        if The_Display_Data.Width < Minimum_Width then
-          The_Display_Data.Width := Minimum_Width;
-        end if;
-        The_Targets_Column := Gui.Add_Column (View     => Display,
-                                              Input_Title         => "",
-                                              Width         => The_Display_Data.Width,
-                                              Alignment => Gui.Left);
+        --if Persistent_Display.Storage_Is_Empty then
+        --  The_Display_Data := (Width => Windows_Width - 35);
+        --end if;
+        --if The_Display_Data.Width < Minimum_Width then
+        --  The_Display_Data.Width := Minimum_Width;
+        --end if;
+        The_Targets_Column := Gui.Add_Column (View  => Display,
+                                              Width => The_Display_Data.Width);
       end Define_Control_Page;
 
 

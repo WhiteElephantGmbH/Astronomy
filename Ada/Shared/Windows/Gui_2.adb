@@ -2119,9 +2119,6 @@ package body Gui_2 is
 
   package Nm_Listview_Conversion is new System.Address_To_Access_Conversions (Win32.Comctl.Nm_Listview);
 
-  package Customdraw_Info_Conversion is new System.Address_To_Access_Conversions (Win32.Comctl.Nmlv_Customdraw);
-
-
   -- NMCUSTOMDRAW uses a pointer-sized item specification on 64-bit Windows.
   type Track_Custom_Draw is record
     Hdr       : Win32.Comctl.Nm_Hdr;
@@ -2129,11 +2126,21 @@ package body Gui_2 is
     Dc        : Win32.Windef.HDC;
     Bounds    : Win32.Windef.RECT;
     Itemspec  : Win32.DWORD_PTR;
-    Itemstate : Win32.UINT with Unreferenced;
+    Itemstate : Win32.UINT;
     Itemparam : Win32.LPARAM with Unreferenced;
   end record with Convention => C;
 
   package Track_Draw_Pointers is new System.Address_To_Access_Conversions (Track_Custom_Draw);
+
+
+  -- NMLVCUSTOMDRAW starts with the native, pointer-sized NMCUSTOMDRAW.
+  type List_Custom_Draw is record
+    Nmcd       : Track_Custom_Draw;
+    Textcolor  : Color;
+    Bkgndcolor : Color;
+  end record with Convention => C;
+
+  package List_Draw_Pointers is new System.Address_To_Access_Conversions (List_Custom_Draw);
 
 
   procedure Draw_List_Gridlines (Item : Child_Information_Ptr; Dc : Win32.Windef.HDC) is
@@ -2295,7 +2302,7 @@ package body Gui_2 is
                                             Lparam        : Win32.LPARAM) return Win32.LRESULT is
 
     The_Notification     : Win32.Comctl.Lv_Dispinfo_Wide_Ptr;
-    The_Custom_Draw_Info : Win32.Comctl.Customdraw_Info_Ptr;
+    The_Custom_Draw_Info : List_Draw_Pointers.Object_Pointer;
     The_Listview_Info    : Win32.Comctl.Nm_Listview_Ptr;
     The_Child            : Child_Information_Ptr;
 
@@ -2305,7 +2312,7 @@ package body Gui_2 is
     function Convert is new Ada.Unchecked_Conversion (Child_Information_Ptr, Win32.WPARAM);
 
     use type Win32.Comctl.Lv_Dispinfo_Wide_Ptr;
-    use type Win32.Comctl.Customdraw_Info_Ptr;
+    use type List_Draw_Pointers.Object_Pointer;
     use type Win32.Comctl.Nm_Listview_Ptr;
     use type Win32.INT_PTR;
     use type Win32.LONG_PTR;
@@ -2381,7 +2388,7 @@ package body Gui_2 is
               end if;
             elsif The_Notification.Hdr.Code = Win32.Comctl.Nm_Customdraw then
               The_Custom_Draw_Info
-                := Win32.Comctl.Customdraw_Info_Ptr(Customdraw_Info_Conversion.To_Pointer (Convert (Lparam)));
+                := List_Draw_Pointers.To_Pointer (Convert (Lparam));
               if The_Custom_Draw_Info /= null then
                 if The_Custom_Draw_Info.Nmcd.Drawstage = Win32.Comctl.Cdds_Prepaint and then
                    (The_Color_Mode = Astronomy or else The_Child.The_Color_Routine /= null)
@@ -2396,8 +2403,23 @@ package body Gui_2 is
                   end if;
                 elsif The_Custom_Draw_Info.Nmcd.Drawstage = Win32.Comctl.Cdds_Itemprepaint then
                   if The_Color_Mode = Astronomy then
-                    The_Custom_Draw_Info.Textcolor := Text_Color;
-                    The_Custom_Draw_Info.Bkgndcolor := Background_Color;
+                    declare
+                      use type Win32.UINT;
+                      Cdis_Selected     : constant Win32.UINT := 16#0001#;
+                      Cdis_Focus        : constant Win32.UINT := 16#0010#;
+                      Lvis_Selected     : constant Win32.LPARAM := 16#0002#;
+                      Lvm_Get_Item_State : constant Win32.UINT := 16#102C#;
+                      Info : constant Track_Draw_Pointers.Object_Pointer :=
+                        Track_Draw_Pointers.To_Pointer (Convert (Lparam));
+                      Selected : constant Boolean :=
+                        Send_Message (The_Child.The_Handle, Lvm_Get_Item_State,
+                                      Win32.WPARAM(Info.Itemspec), Lvis_Selected) /= 0;
+                    begin
+                      -- Suppress the native selection colors without changing the actual selection.
+                      Info.Itemstate := Info.Itemstate and not (Cdis_Selected or Cdis_Focus);
+                      The_Custom_Draw_Info.Textcolor := Text_Color;
+                      The_Custom_Draw_Info.Bkgndcolor := (if Selected then Button_Color (True) else Background_Color);
+                    end;
                   elsif The_Child.Color_Background then
                     The_Custom_Draw_Info.Bkgndcolor :=
                                          The_Child.The_Color_Routine (Convert(The_Notification.Item.Lparam));
@@ -3208,15 +3230,23 @@ package body Gui_2 is
         Result := Def_Subclass_Proc (Hwnd, Message, Wparam, Lparam);
         Draw_Text_View_Border;
         return Result;
-      elsif Item.Is_Value_Box and then Message = Win32.Winuser.WM_NCPAINT then
+      elsif (Item.Is_Value_Box or Item.The_Kind = Edit_Box_Child or Item.The_Kind = List_View_Child) and then
+        (Message = Win32.Winuser.WM_NCPAINT or else
+         ((Item.Is_Value_Box or Item.The_Kind = Edit_Box_Child) and then
+          (Message = Win32.Winuser.WM_PAINT or Message = Win32.Winuser.WM_SETFOCUS or
+           Message = Win32.Winuser.WM_KILLFOCUS or Message = Win32.Winuser.WM_ENABLE)))
+      then
         Result := Def_Subclass_Proc (Hwnd, Message, Wparam, Lparam);
         declare
           Dc : constant Win32.Windef.HDC := Win32.Winuser.GetWindowDC (Hwnd);
         begin
-          Ignored := Win32.Winuser.GetWindowRect (Hwnd, Bounds'unchecked_access);
-          Bounds := (0, 0, Bounds.right - Bounds.left, Bounds.bottom - Bounds.top);
-          Draw_Border (Dc);
-          Ignored_Int := Win32.Winuser.ReleaseDC (Hwnd, Dc);
+          -- Native edit and static controls can repaint their borders during client painting.
+          if Dc /= System.Null_Address then
+            Ignored := Win32.Winuser.GetWindowRect (Hwnd, Bounds'unchecked_access);
+            Bounds := (0, 0, Bounds.right - Bounds.left, Bounds.bottom - Bounds.top);
+            Draw_Border (Dc);
+            Ignored_Int := Win32.Winuser.ReleaseDC (Hwnd, Dc);
+          end if;
         end;
         return Result;
       end if;
@@ -3235,82 +3265,6 @@ package body Gui_2 is
     end;
     return Def_Subclass_Proc (Hwnd, Message, Wparam, Lparam);
   end Surface_Proc;
-
-
-  function Edit_Box_Proc (Hwnd    : Win32.Windef.HWND;
-                          Message : Win32.UINT;
-                          Wparam  : Win32.WPARAM;
-                          Lparam  : Win32.LPARAM;
-                          Id      : System.Address;
-                          Data    : System.Address) return Win32.LRESULT
-    with Convention => Stdcall;
-
-
-  function Edit_Box_Proc (Hwnd    : Win32.Windef.HWND;
-                          Message : Win32.UINT;
-                          Wparam  : Win32.WPARAM;
-                          Lparam  : Win32.LPARAM;
-                          Id      : System.Address;
-                          Data    : System.Address) return Win32.LRESULT is
-    use type Win32.UINT;
-    use type Win32.LONG;
-    use type System.Address;
-
-    Wm_Nc_Calc_Size : constant Win32.UINT := 16#0083#;
-    Top_Padding     : constant Win32.LONG := 3;
-
-    package Rect_Pointers is new System.Address_To_Access_Conversions (Win32.Windef.RECT);
-
-    function To_Wparam is new Ada.Unchecked_Conversion (Win32.Windef.HDC, Win32.WPARAM);
-    function To_Lparam is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
-    function To_Brush is new Ada.Unchecked_Conversion (Win32.LRESULT, Win32.Windef.HBRUSH);
-
-    Item : constant Child_Information_Ptr :=
-      Child_Information_Ptr(Child_Information_Conversion.To_Pointer (Data));
-    Result  : Win32.LRESULT;
-    Ignored : Win32.BOOL with Unreferenced;
-  begin
-    if Message = Wm_Nc_Destroy then
-      Ignored := Remove_Window_Subclass (Hwnd, Edit_Box_Proc'access, Id);
-      return Def_Subclass_Proc (Hwnd, Message, Wparam, Lparam);
-    end if;
-    Result := Def_Subclass_Proc (Hwnd, Message, Wparam, Lparam);
-    if Message = Wm_Nc_Calc_Size then
-      -- Both forms of WM_NCCALCSIZE start with the proposed client rectangle.
-      declare
-        Bounds : constant Rect_Pointers.Object_Pointer := Rect_Pointers.To_Pointer (To_Address (Lparam));
-      begin
-        if Bounds.bottom - Bounds.top >= 20 + Top_Padding then
-          Bounds.top := Bounds.top + Top_Padding;
-        end if;
-      end;
-    elsif Message = Win32.Winuser.WM_NCPAINT then
-      -- Paint the added non-client padding using the native edit background.
-      declare
-        Dc : constant Win32.Windef.HDC := Win32.Winuser.GetWindowDC (Hwnd);
-        Bounds, Client : aliased Win32.Windef.RECT;
-        Border_X : constant Win32.LONG := Win32.LONG(Win32.Winuser.GetSystemMetrics (Win32.Winuser.SM_CXBORDER));
-        Border_Y : constant Win32.LONG := Win32.LONG(Win32.Winuser.GetSystemMetrics (Win32.Winuser.SM_CYBORDER));
-        Brush : Win32.Windef.HBRUSH;
-        Unused : Win32.INT with Unreferenced;
-      begin
-        if Dc /= System.Null_Address then
-          Ignored := Win32.Winuser.GetWindowRect (Hwnd, Bounds'unchecked_access);
-          Ignored := Win32.Winuser.GetClientRect (Hwnd, Client'unchecked_access);
-          if Bounds.bottom - Bounds.top - Client.bottom - 2 * Border_Y = Top_Padding then
-            Bounds := (Border_X, Border_Y, Bounds.right - Bounds.left - Border_X, Border_Y + Top_Padding);
-            Brush := To_Brush (Win32.Winuser.SendMessageW
-              (Private_Window,
-               (if Item.Is_Modifiable then Win32.Winuser.WM_CTLCOLOREDIT else Win32.Winuser.WM_CTLCOLORSTATIC),
-               To_Wparam (Dc), To_Lparam (Hwnd)));
-            Unused := Win32.Winuser.FillRect (Dc, Bounds'unchecked_access, Brush);
-          end if;
-          Unused := Win32.Winuser.ReleaseDC (Hwnd, Dc);
-        end if;
-      end;
-    end if;
-    return Result;
-  end Edit_Box_Proc;
 
 
   procedure Create_Child (The_Object : Win32.LPARAM;
@@ -3378,15 +3332,20 @@ package body Gui_2 is
           Window_Style := Window_Style + Win32.Comctl.Tbs_Vert;
         end if;
       when Edit_Box_Child =>
-        Class_Name := Wide_Text_Address_Of ("Edit");
-        Window_Style := Window_Style + Win32.Winuser.WS_BORDER +
-                                       Win32.Winuser.ES_LEFT +
-                                       Win32.Winuser.ES_AUTOHSCROLL;
-        if The_Child.Is_Password then
-          Window_Style := Window_Style + Win32.Winuser.ES_PASSWORD;
-        end if;
-        if not The_Child.Is_Modifiable then
-          Window_Style := Window_Style + Win32.Winuser.ES_READONLY;
+        if The_Child.Is_Modifiable or The_Child.Is_Password then
+          Class_Name := Wide_Text_Address_Of ("Edit");
+          Window_Style := Window_Style + Win32.Winuser.WS_BORDER +
+                                         Win32.Winuser.ES_LEFT +
+                                         Win32.Winuser.ES_AUTOHSCROLL;
+          if The_Child.Is_Password then
+            Window_Style := Window_Style + Win32.Winuser.ES_PASSWORD;
+          end if;
+          if not The_Child.Is_Modifiable then
+            Window_Style := Window_Style + Win32.Winuser.ES_READONLY;
+          end if;
+        else
+          Class_Name := Wide_Text_Address_Of ("Static");
+          Window_Style := Window_Style + Win32.Winuser.WS_BORDER + Ss_Centerimage + Ss_Noprefix;
         end if;
       when Check_Box_Child =>
         Class_Name := Wide_Text_Address_Of ("Button");
@@ -3429,16 +3388,6 @@ package body Gui_2 is
                                                            Our_Instance,
                                                            System.Null_Address);
     end if;
-    if The_Child.The_Kind = Edit_Box_Child then
-      declare
-        use type Win32.BOOL;
-      begin
-        if Set_Window_Subclass (The_Child.The_Handle, Edit_Box_Proc'access,
-                                System.Null_Address, The_Child.all'address) = Win32.FALSE then
-          raise Program_Error;
-        end if;
-      end;
-    end if;
     if The_Child.Event_Handler /= null then
       declare
         use type Win32.BOOL;
@@ -3461,7 +3410,8 @@ package body Gui_2 is
     end if;
     if The_Child.Is_Frame or The_Child.Is_Value_Box or The_Child.The_Kind = Check_Box_Child or
        The_Child.The_Kind = Combo_Box_Child or The_Child.The_Kind = Text_View_Child or
-       The_Child.The_Kind = Progress_Bar_Child or
+       The_Child.The_Kind = Progress_Bar_Child or The_Child.The_Kind = Edit_Box_Child or
+       The_Child.The_Kind = List_View_Child or
        (The_Child.The_Kind = Button_Child and then not The_Child.Has_Symbol)
     then
       declare
@@ -3849,6 +3799,50 @@ package body Gui_2 is
     with Import, Convention => Stdcall, External_Name => "DeleteObject";
 
 
+  -- Obtain the same font that Windows uses for native menus.
+  type Menu_Log_Font is record
+    Height, Width, Escapement, Orientation, Weight : Win32.LONG with Unreferenced;
+    Attributes : String (1..8) with Unreferenced;
+    Face_Name  : Wide_String (1..32) with Unreferenced;
+  end record with Convention => C;
+
+  type Nonclient_Metrics is record
+    Size : Win32.UINT;
+    Border_Width, Scroll_Width, Scroll_Height, Caption_Width, Caption_Height : Win32.INT with Unreferenced;
+    Caption_Font : Menu_Log_Font with Unreferenced;
+    Small_Caption_Width, Small_Caption_Height : Win32.INT with Unreferenced;
+    Small_Caption_Font : Menu_Log_Font with Unreferenced;
+    Menu_Width, Menu_Height : Win32.INT with Unreferenced;
+    Menu_Font, Status_Font, Message_Font : Menu_Log_Font with Unreferenced;
+    Padded_Border_Width : Win32.INT with Unreferenced;
+  end record with Convention => C;
+
+  function Native_Menu_Font return Win32.Windef.HGDIOBJ is
+    function System_Parameters_Info (Action, Parameter : Win32.UINT; Data : System.Address;
+                                     Flags : Win32.UINT) return Win32.BOOL
+      with Import, Convention => Stdcall, External_Name => "SystemParametersInfoW";
+    function Create_Font_Indirect (Data : System.Address) return Win32.Windef.HGDIOBJ
+      with Import, Convention => Stdcall, External_Name => "CreateFontIndirectW";
+    Metrics : aliased Nonclient_Metrics;
+    use type Win32.BOOL;
+    use type Win32.UINT;
+    use type System.Address;
+    Font : Win32.Windef.HGDIOBJ;
+  begin
+    Metrics.Size := Nonclient_Metrics'size / System.Storage_Unit;
+    if System_Parameters_Info (16#0029#, Metrics.Size, Metrics'address, 0) = Win32.FALSE then
+      raise Program_Error;
+    end if;
+    Font := Create_Font_Indirect (Metrics.Menu_Font'address);
+    if Font = System.Null_Address then
+      raise Program_Error;
+    end if;
+    return Font;
+  end Native_Menu_Font;
+
+  The_Menu_Font : constant Win32.Windef.HGDIOBJ := Native_Menu_Font;
+
+
   function Find_Menu_Item (Id : Win32.UINT) return Menu_Item_Access is
     Item : Menu_Item_Access := Last_Menu_Item;
     use type Win32.UINT;
@@ -4024,16 +4018,35 @@ package body Gui_2 is
     function Measure_Menu return Boolean is
       Bar_Item : constant Menu_Bar_Item_Access := Find_Menu_Bar_Item (Info.Item_Data);
       Item     : constant Menu_Item_Access := Find_Menu_Item (Info.Item_Id);
+      use type Win32.BOOL;
+      use type System.Address;
     begin
-      if Bar_Item /= null then
-        Info.Item_Width := Win32.UINT(Ada.Strings.Unbounded.Length (Bar_Item.Text) * Character_Width + 12);
-        Info.Item_Height := 20;
-      elsif Item /= null then
-        Info.Item_Width := Win32.UINT(Ada.Strings.Unbounded.Length (Item.The_Text) * Character_Width + 36);
-        Info.Item_Height := 24;
-      else
+      if Bar_Item = null and Item = null then
         return False;
       end if;
+      declare
+        Text : aliased constant Wide_String := To_Wide (Ada.Strings.Unbounded.To_String
+          (if Bar_Item /= null then Bar_Item.Text else Item.The_Text)) & Wide_Nul;
+        Dc : constant Win32.Windef.HDC := Win32.Winuser.GetDC (System.Null_Address);
+        Bounds : aliased Win32.Windef.SIZE;
+        Old_Font, Unused_Font : System.Address;
+        Unused_Release : Win32.INT with Unreferenced;
+        Measured : Win32.BOOL;
+      begin
+        if Dc = System.Null_Address then
+          raise Program_Error;
+        end if;
+        Old_Font := Select_Object (Dc, The_Menu_Font);
+        Measured := Win32.Wingdi.GetTextExtentPoint32W (Dc, Win32.Addr(Text),
+                                                       Win32.INT(Text'length - 1), Bounds'unchecked_access);
+        Unused_Font := Select_Object (Dc, Old_Font);
+        Unused_Release := Win32.Winuser.ReleaseDC (System.Null_Address, Dc);
+        if Measured = Win32.FALSE then
+          raise Program_Error;
+        end if;
+        Info.Item_Width := Win32.UINT(Bounds.cx) + (if Bar_Item /= null then 0 else 36);
+        Info.Item_Height := Win32.UINT(Win32.Winuser.GetSystemMetrics (15)); -- SM_CYMENU
+      end;
       return True;
     end Measure_Menu;
 
@@ -4064,7 +4077,7 @@ package body Gui_2 is
       Brush     : constant Win32.Windef.HBRUSH := Win32.Wingdi.CreateSolidBrush (Surface);
       Text      : aliased constant Wide_String := To_Wide (Ada.Strings.Unbounded.To_String (Bar_Item.Text)) & Wide_Nul;
       Bounds    : aliased Win32.Windef.RECT := Info.Bounds;
-      Old_Font  : constant System.Address := Select_Object (Info.Dc, The_Font);
+      Old_Font  : constant System.Address := Select_Object (Info.Dc, The_Menu_Font);
       Ignored   : Win32.INT with Unreferenced;
       Unused    : Win32.BOOL with Unreferenced;
       Previous  : Color with Unreferenced;
@@ -4105,7 +4118,7 @@ package body Gui_2 is
         Text     : aliased constant Wide_String :=
           To_Wide (Ada.Strings.Unbounded.To_String (Item.The_Text)) & Wide_Nul;
         Bounds   : aliased Win32.Windef.RECT := Info.Bounds;
-        Old_Font : constant System.Address := Select_Object (Info.Dc, The_Font);
+        Old_Font : constant System.Address := Select_Object (Info.Dc, The_Menu_Font);
         Ignored  : Win32.INT with Unreferenced;
         Unused   : Win32.BOOL with Unreferenced;
         Previous : Color with Unreferenced;
@@ -4494,7 +4507,7 @@ package body Gui_2 is
                   end;
                 end if;
                 --------------------------------------------------------------------------------------------------
-                
+
               elsif Item.The_Kind = Combo_Box_Child then
                 Send_Message (Item.The_Handle, Wm_Theme_Changed, 0, 0);
               elsif Item.The_Kind = List_View_Child then
@@ -6362,7 +6375,7 @@ package body Gui_2 is
 
 
   function Add_Column (View        : List_View;
-                       Input_Title : String;
+                       Input_Title : String := "";
                        Width       : Natural := Automatic;
                        Alignment   : Justification := Left) return Column is
 
