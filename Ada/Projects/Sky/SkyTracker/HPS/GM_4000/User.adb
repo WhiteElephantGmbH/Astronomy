@@ -30,7 +30,6 @@ with Lexicon;
 with Lx200;
 with Name.Catalog;
 with Objects;
-with Os;
 with Persistent;
 with Refraction;
 with Remote;
@@ -181,6 +180,7 @@ package body User is
       return Lexicon.Image_Of (Lexicon.Finish);
     end case;
   end Image_Of;
+
 
   package Demo_21_Menu is new Gui.Enumeration_Menu_Of (Remote.Command, Gui.Plain, Image_Of);
 
@@ -844,15 +844,17 @@ package body User is
 
     Windows_Width  : constant Natural := 260;
     Windows_Height : constant Natural := 800;
-    Minimum_Width  : constant Natural := 200;
-    Separation     : constant Natural := (if Os.Is_Osx then 8 else 6);
 
-    procedure Create_Interface is
 
     procedure Create_Interface is
 
       procedure Define_Control_Page is
+
+        Control_Group : Gui.Group;
+        Button_Group  : Gui.Group;
+
         Title : constant String := Lexicon.Image_Of (Lexicon.Target);
+
       begin
         Control_Page := Gui.Add_Page (Title   => "Control",
                                       Handler => Enter_Control_Page'access,
@@ -869,164 +871,75 @@ package body User is
         Target := Gui.Create (Control_Group, Title => Title);
         Description := Gui.Create (Control_Group);
 
-        Display := Gui.Create (Parent                => Control_Group,
+        Display := Gui.Create (Parent        => Control_Group,
                                Get_Text      => Display_Text_Handler'access,
-                               Click_Handler     => Select_Target'access,
-                               Click        => Gui.Single_Click,
+                               Click_Handler => Select_Target'access,
+                               Click         => Gui.Single_Click,
                                Use_Proportional_Font => True);
-        if Persistent_Display.Storage_Is_Empty then
-          The_Display_Data := (Width => Windows_Width - 35);
-        end if;
-        if The_Display_Data.Width < Minimum_Width then
-          The_Display_Data.Width := Minimum_Width;
-        end if;
-        The_Targets_Column := Gui.Add_Column (View     => Display,
-                                              Input_Title         => "",
-                                              Width         => The_Display_Data.Width,
-                                              Alignment => Gui.Left);
-      end Define_Control_Page;
 
-      procedure Define_Control_Page is
-        Title      : constant String := Lexicon.Image_Of (Lexicon.Target);
-        Title_Size : constant Natural := Gui.Text_Size_Of (Title) + Separation;
-      begin
-        Control_Page := Gui.Add_Page (The_Title  => "Control",
-                                      The_Action => Enter_Control_Page'access,
-                                      The_Style  => [Gui.Buttons_Fill_Horizontally => True,
-                                                     Gui.Buttons_Fill_Vertically   => False]);
-
-        Action_Button := Gui.Create (Control_Page, "", Handle_Action'access);
-        Gui.Disable (Action_Button);
-        Control_Button := Gui.Create (Control_Page, "", Handle_Control'access);
-        Gui.Disable (Control_Button);
-
-        Target := Gui.Create (Control_Page, Title, "", The_Title_Size => Title_Size, Is_Modifiable  => False);
-        Description := Gui.Create (Control_Page, "", "", Is_Modifiable  => False);
-
-        Display := Gui.Create (Parent_Page           => Control_Page,
-                               The_Text_Handler      => Display_Text_Handler'access,
-                               The_Click_Routine     => Select_Target'access,
-                               The_Click_Kind        => Gui.Single_Click,
-                               Use_Proportional_Font => True);
-        if Persistent_Display.Storage_Is_Empty then
-          The_Display_Data := (Width => Windows_Width - 35);
-        end if;
-        if The_Display_Data.Width < Minimum_Width then
-          The_Display_Data.Width := Minimum_Width;
-        end if;
-        The_Targets_Column := Gui.Add_Column (The_List_View     => Display,
-                                              The_Title         => "",
-                                              The_Width         => The_Display_Data.Width,
-                                              The_Justification => Gui.Left);
+        The_Targets_Column := Gui.Add_Column (Display);
       end Define_Control_Page;
 
 
       procedure Define_Display_Page is
-        -- largest text
-        Air_Pressure_Text : constant String := "Air Pressure";
-
-        Title_Size : constant Natural := Gui.Text_Size_Of (Air_Pressure_Text) + Separation;
-        Text_Size  : constant Natural := Natural'max (Gui.Text_Size_Of ("+360d00'00.0"""),
-                                                      Gui.Text_Size_Of ("20h58m58.58s")) + Separation;
+        Display_Group : Gui.Group;
       begin
-        Display_Page := Gui.Add_Page (The_Title  => "Display",
-                                      The_Action => Enter_Display_Page'access,
-                                      The_Style  => [Gui.Buttons_Fill_Horizontally => True,
-                                                     Gui.Buttons_Fill_Vertically   => False]);
+        Display_Page := Gui.Add_Page (Title   => "Display",
+                                      Handler => Enter_Display_Page'access,
+                                      Style   => [Gui.Buttons_Fill_Horizontally => True,
+                                                  Gui.Buttons_Fill_Vertically   => False]);
 
-        Target_Ra := Gui.Create (Display_Page, "Target RA", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
-        Target_Dec := Gui.Create (Display_Page, "Target Dec", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
+        Display_Group := Gui.Create (Display_Page, Gui.Vertical, Equal_Cells => False);
 
-        Actual_Ra := Gui.Create (Display_Page, "Actual RA", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
-        Actual_Dec := Gui.Create (Display_Page, "Actual DEC", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
+        Target_Ra := Gui.Create (Display_Group, Title => "Target RA");
+        Target_Dec := Gui.Create (Display_Group, Title => "Target Dec");
 
-        Actual_Alt := Gui.Create (Display_Page, "Actual Alt", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
-        Actual_Az := Gui.Create (Display_Page, "Actual Az", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
+        Actual_Ra := Gui.Create (Display_Group, Title => "Actual RA");
+        Actual_Dec := Gui.Create (Display_Group, Title => "Actual DEC");
 
-        Pier_Side := Gui.Create (Display_Page, "Pier Side", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
+        Actual_Alt := Gui.Create (Display_Group, Title => "Actual Alt");
+        Actual_Az := Gui.Create (Display_Group, Title => "Actual Az");
 
-        Ra_Axis := Gui.Create (Display_Page, "RA Axis", "",
-                               Is_Modifiable  => False,
-                               The_Size       => Text_Size,
-                               The_Title_Size => Title_Size);
-        Dec_Axis := Gui.Create (Display_Page, "Dec Axis", "",
-                                Is_Modifiable  => False,
-                                The_Size       => Text_Size,
-                                The_Title_Size => Title_Size);
+        Pier_Side := Gui.Create (Display_Group, Title => "Pier Side");
 
-        Lmst := Gui.Create (Display_Page, "LMST", "",
-                            Is_Modifiable  => False,
-                            The_Size       => Text_Size,
-                            The_Title_Size => Title_Size);
+        Ra_Axis := Gui.Create (Display_Group, Title => "RA Axis");
+        Dec_Axis := Gui.Create (Display_Group, Title => "Dec Axis");
 
-        Local_Time := Gui.Create (Display_Page, "Local Time", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
+        Lmst := Gui.Create (Display_Group, Title => "LMST");
 
-        Time_Offset := Gui.Create (Display_Page, "Time Δ", "",
-                                   Is_Modifiable  => False,
-                                   The_Size       => Text_Size,
-                                   The_Title_Size => Title_Size);
+        Local_Time := Gui.Create (Display_Group, Title => "Local Time");
 
-        Air_Pressure := Gui.Create (Display_Page, Air_Pressure_Text, "",
-                                    Is_Modifiable  => False,
-                                    The_Size       => Text_Size,
-                                    The_Title_Size => Title_Size);
-        Temperature := Gui.Create (Display_Page, "Temperature", "",
-                                   Is_Modifiable  => False,
-                                   The_Size       => Text_Size,
-                                   The_Title_Size => Title_Size);
+        Time_Offset := Gui.Create (Display_Group, Title => "Time Δ");
+
+        Air_Pressure := Gui.Create (Display_Group, Title => "Air Pressure");
+        Temperature := Gui.Create (Display_Group, Title => "Temperature");
       end Define_Display_Page;
 
 
       procedure Define_Setup_Page is
 
-        -- largest text
-        Align_Points_Text : constant String := "Align Points";
-
-        Title_Size : constant Natural := Gui.Text_Size_Of (Align_Points_Text) + Separation;
-        Text_Size  : constant Natural := Gui.Text_Size_Of ("Align Stars v") + Separation;
+        Setup_Group        : Gui.Group;
+        Setup_Button_Group : Gui.Group;
 
         First_Setup_Command : constant Setup_Command := (if Focuser_Client.Server_Exists then
                                                            Setup_Command'first
                                                          else
                                                            Setup_Command_No_Fucuser'first);
       begin
-        Setup_Page := Gui.Add_Page (The_Title  => "Setup",
-                                    The_Action => Enter_Setup_Page'access,
-                                    The_Style  => [Gui.Buttons_Fill_Horizontally => True,
-                                                   Gui.Buttons_Fill_Vertically   => False]);
+        Setup_Page := Gui.Add_Page (Title   => "Setup",
+                                    Handler => Enter_Setup_Page'access,
+                                    Style   => [Gui.Buttons_Fill_Horizontally => True,
+                                                Gui.Buttons_Fill_Vertically   => False]);
 
-        Setup_Action_Button := Gui.Create (Setup_Page, "", Handle_Setup_Action'access);
+        Setup_Group := Gui.Create (Setup_Page, Gui.Vertical, Equal_Cells => False);
+        Setup_Button_Group := Gui.Create (Setup_Group, Gui.Horizontal);
+
+        Setup_Action_Button := Gui.Create (Setup_Button_Group, Handler => Handle_Setup_Action'access);
         Gui.Disable (Setup_Action_Button);
-        Setup_Control_Button := Gui.Create (Setup_Page, "", Handle_Setup_Control'access);
+        Setup_Control_Button := Gui.Create (Setup_Button_Group, Handler => Handle_Setup_Control'access);
         Gui.Disable (Setup_Control_Button);
 
-        Setup_Command_Box := Gui.Create (Setup_Page, Command_Key, Handle_Setup_Command_Change'access,
-                                         The_Size       => Text_Size,
-                                         The_Title_Size => Title_Size);
+        Setup_Command_Box := Gui.Create (Setup_Group, Handle_Setup_Command_Change'access, Title => Command_Key);
 
         for Value in First_Setup_Command .. Setup_Command'last  loop
           Gui.Add_Text (Setup_Command_Box, Text.Legible_Of (Value'img));
@@ -1034,85 +947,28 @@ package body User is
         The_Setup_Command := First_Setup_Command;
         Gui.Select_Text (Setup_Command_Box, Text.Legible_Of (The_Setup_Command'img));
 
-        Picture_Ra := Gui.Create (Setup_Page, "Picture RA", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
-        Picture_Dec := Gui.Create (Setup_Page, "Picture DEC", "",
-                                   Is_Modifiable  => False,
-                                   The_Size       => Text_Size,
-                                   The_Title_Size => Title_Size);
+        Picture_Ra := Gui.Create (Setup_Group, Title => "Picture RA");
+        Picture_Dec := Gui.Create (Setup_Group, Title => "Picture DEC");
 
-        Align_Points := Gui.Create (Setup_Page, "Align Points", "",
-                                    Is_Modifiable  => False,
-                                    The_Size       => Text_Size,
-                                    The_Title_Size => Title_Size);
+        Align_Points := Gui.Create (Setup_Group, "", Title => "Align Points");
 
-        Az_Pole_Box := Gui.Create (Setup_Page, "Az Pole", "",
-                                   Is_Modifiable  => False,
-                                   The_Size       => Text_Size,
-                                   The_Title_Size => Title_Size);
-        Alt_Pole_Box := Gui.Create (Setup_Page, "Alt Pole", "",
-                                    Is_Modifiable  => False,
-                                    The_Size       => Text_Size,
-                                    The_Title_Size => Title_Size);
-        Pole_Error_Box := Gui.Create (Setup_Page, "Pole Error", "",
-                                      Is_Modifiable  => False,
-                                      The_Size       => Text_Size,
-                                      The_Title_Size => Title_Size);
-        Pole_Angle_Box := Gui.Create (Setup_Page, "Pole Angle", "",
-                                      Is_Modifiable  => False,
-                                      The_Size       => Text_Size,
-                                      The_Title_Size => Title_Size);
-        Ortho_Error_Box := Gui.Create (Setup_Page, "Cone Error", "",
-                                       Is_Modifiable  => False,
-                                       The_Size       => Text_Size,
-                                       The_Title_Size => Title_Size);
-        Az_Knob_Left_Box := Gui.Create (Setup_Page, "Knob Turns <", "",
-                                        Is_Modifiable  => False,
-                                        The_Size       => Text_Size,
-                                        The_Title_Size => Title_Size);
-        Alt_Knob_Down_Box := Gui.Create (Setup_Page, "Knob Turns v", "",
-                                         Is_Modifiable  => False,
-                                         The_Size       => Text_Size,
-                                         The_Title_Size => Title_Size);
-        Modeling_Terms_Box := Gui.Create (Setup_Page, "Model Terms", "",
-                                          Is_Modifiable  => False,
-                                          The_Size       => Text_Size,
-                                          The_Title_Size => Title_Size);
-        Rms_Error_Box := Gui.Create (Setup_Page, "RMS Error", "",
-                                     Is_Modifiable  => False,
-                                     The_Size       => Text_Size,
-                                     The_Title_Size => Title_Size);
-        Camera_Model_Box := Gui.Create (Setup_Page, "Camera", "",
-                                        Is_Modifiable  => False,
-                                        The_Size       => Text_Size,
-                                        The_Title_Size => Title_Size);
-        Camera_State_Box := Gui.Create (Setup_Page, "Camera State", "",
-                                        Is_Modifiable  => False,
-                                        The_Size       => Text_Size,
-                                        The_Title_Size => Title_Size);
+        Az_Pole_Box := Gui.Create (Setup_Group, Title => "Az Pole");
+        Alt_Pole_Box := Gui.Create (Setup_Group, Title => "Alt Pole");
+        Pole_Error_Box := Gui.Create (Setup_Group, Title => "Pole Error");
+        Pole_Angle_Box := Gui.Create (Setup_Group, Title => "Pole Angle");
+        Ortho_Error_Box := Gui.Create (Setup_Group, Title => "Cone Error");
+        Az_Knob_Left_Box := Gui.Create (Setup_Group, Title => "Knob Turns <");
+        Alt_Knob_Down_Box := Gui.Create (Setup_Group, Title => "Knob Turns v");
+        Modeling_Terms_Box := Gui.Create (Setup_Group, Title => "Model Terms");
+        Rms_Error_Box := Gui.Create (Setup_Group, Title => "RMS Error");
+        Camera_Model_Box := Gui.Create (Setup_Group, Title => "Camera");
+        Camera_State_Box := Gui.Create (Setup_Group, Title => "Camera State");
         if Focuser_Client.Server_Exists then
-          Focuser_Model_Box := Gui.Create (Setup_Page, "Focuser", "",
-                                           Is_Modifiable  => False,
-                                           The_Size       => Text_Size,
-                                           The_Title_Size => Title_Size);
-          Focus_State_Box := Gui.Create (Setup_Page, "Focus State", "",
-                                         Is_Modifiable  => False,
-                                         The_Size       => Text_Size,
-                                         The_Title_Size => Title_Size);
-          Half_Flux_Box := Gui.Create (Setup_Page, "Half Flux", "",
-                                       Is_Modifiable  => False,
-                                       The_Size       => Text_Size,
-                                       The_Title_Size => Title_Size);
-          Focus_HFD_Box := Gui.Create (Setup_Page, "Focus HFD", "",
-                                       Is_Modifiable  => False,
-                                       The_Size       => Text_Size,
-                                       The_Title_Size => Title_Size);
-          Focus_Position_Box := Gui.Create (Setup_Page, "Auto Focus", "",
-                                            Is_Modifiable  => False,
-                                            The_Size       => Text_Size,
-                                            The_Title_Size => Title_Size);
+          Focuser_Model_Box := Gui.Create (Setup_Group, Title => "Focuser");
+          Focus_State_Box := Gui.Create (Setup_Group, Title => "Focus State");
+          Half_Flux_Box := Gui.Create (Setup_Group, Title => "Half Flux");
+          Focus_HFD_Box := Gui.Create (Setup_Group, Title => "Focus HFD");
+          Focus_Position_Box := Gui.Create (Setup_Group, Title => "Auto Focus");
         end if;
       end Define_Setup_Page;
 

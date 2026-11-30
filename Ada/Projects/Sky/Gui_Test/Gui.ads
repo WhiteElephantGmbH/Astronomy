@@ -15,5 +15,5 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Gui_2;
-package Gui renames Gui_2;
+with Gui;
+package Gui renames Gui;

@@ -20,7 +20,7 @@ with Win32.Windef;
 with Win32.Wingdi; pragma Elaborate (Win32.Wingdi);
 with Win32.Winuser;
 
-package Gui_2 is
+package Gui is
 
   ----------------
   -- Exceptions --
@@ -829,4 +829,4 @@ private
                    Metrics  : Window_Metrics := Default_Metrics;
                    On_Close : Detached_Close_Callback := null) return Detached_Window;
 
-end Gui_2;
+end Gui;

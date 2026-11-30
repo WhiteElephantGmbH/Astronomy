@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                       (c) 2024 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
+-- *                           (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                              *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -15,28 +15,29 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Text;
+private package Gui.Persistent is
 
-generic
-  type Group is (<>);
-package Gui_2.Radio_Menu_Of is
+  procedure Create (Title               : String;
+                    Termination_Routine : Action_Routine;
+                    Initial_Metrics     : Window_Metrics;
+                    Always_Topmost      : Boolean);
 
-  type Element is new Natural;
+  function Create (Title           : String;
+                   Initial_Metrics : Window_Metrics := Default_Metrics) return Detached_Window;
 
-  type Handler is access procedure (From : Group;
-                                    Item : String);
+  function Stored_Color_Mode return Color_Mode;
 
-  type Images is array (Group) of Text.Vector;
+  procedure Save_Color_Mode (Mode : Color_Mode);
 
-  procedure Create (Menu_Name   : String;
-                    Name_Lists  : Images;
-                    The_Handler : Handler);
-  -- Postcondition: Set to first group
+  function Stored_Detached_Fullscreen return Boolean;
 
-  procedure Set (To : Group);
+  procedure Save_Detached_Fullscreen (Fullscreen : Boolean);
 
-  procedure Enable;
+  type Column_Widths is array (Positive range <>) of Natural;
 
-  procedure Disable;
+  function Widths_Of (Id : String) return Column_Widths;
 
-end Gui_2.Radio_Menu_Of;
+  procedure Save_Widths (Id     : String;
+                         Widths : Column_Widths);
+
+end Gui.Persistent;
