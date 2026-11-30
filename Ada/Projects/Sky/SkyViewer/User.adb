@@ -17,7 +17,7 @@ pragma Style_Astronomy;
 
 with Ada.Streams.Stream_IO;
 with Application;
-with Gui.Registered;
+with Gui;
 with Text;
 with Traces;
 
@@ -33,11 +33,11 @@ package body User is
   Amount_Slider     : Gui.Track_Bar;
   Multiplier_Slider : Gui.Track_Bar;
 
-  Shadows_Display    : Gui.Plain_Edit_Box;
-  Midtones_Display   : Gui.Plain_Edit_Box;
-  Highlights_Display : Gui.Plain_Edit_Box;
-  Amount_Display     : Gui.Plain_Edit_Box;
-  Multiplier_Display : Gui.Plain_Edit_Box;
+  Shadows_Display    : Gui.Value_Box;
+  Midtones_Display   : Gui.Value_Box;
+  Highlights_Display : Gui.Value_Box;
+  Amount_Display     : Gui.Value_Box;
+  Multiplier_Display : Gui.Value_Box;
 
   Control_Page   : Gui.Page;
   Action_Routine : Action_Handler;
@@ -303,48 +303,48 @@ package body User is
 
       procedure Define_Control_Page is
 
-        procedure Create (Slider    : out Gui.Track_Bar;
-                          Display   : out Gui.Plain_Edit_Box;
+        Group : constant Gui.Group := Gui.Create (Control_Page, "Control");
+
+        Tones_Group : constant Gui.Group := Gui.Create (Group, Gui.Vertical, Title => "Tones",
+                                                        Expand => Gui.Single, Equal_Cells => False);
+        Tones_Row   : constant Gui.Group := Gui.Create (Tones_Group, Gui.Horizontal, Expand => Gui.Single);
+
+        Saturation_Group : constant Gui.Group := Gui.Create (Group, Gui.Vertical, Title => "Saturation",
+                                                             Expand => Gui.Single, Equal_Cells => False);
+        Saturation_Row   : constant Gui.Group := Gui.Create (Saturation_Group, Gui.Horizontal, Expand => Gui.Single);
+
+        procedure Create (Parent    : Gui.Group;
+                          Slider    : out Gui.Track_Bar;
+                          Display   : out Gui.Value_Box;
                           Name      : String;
                           Changed   : Gui.Action_Routine;
                           Positions : Positive;
                           Frequency : Positive) is
 
-          Id         : constant String := [Name(Name'first)];
-          Id_Size    : constant := 10;
-          Name_Size  : constant := 100;
-          Value_Size : constant := 85;
+          Column : constant Gui.Group := Gui.Create (Parent, Gui.Vertical, Equal_Cells => False);
 
         begin
-          Slider := Gui.Create (Control_Page, Id, Changed, Id_Size);
+          Gui.Create_Label (Column, Name);
+          Slider := Gui.Create (Column, Gui.Vertical, Changed);
+          Display := Gui.Create_Value (Column, "0.00000", Minimum_Width => 1, Expand => False, Compact => True);
           Gui.Define_Range (Slider, Positions);
           Gui.Define_Tic_Frequency (Slider, Frequency);
-          Gui.Set_Position (Slider, 0);
-          Display := Gui.Create (Control_Page, Name,
-                                 Initial_Text   => "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Value_Size,
-                                 The_Title_Size => Name_Size);
         end Create;
 
       begin
-        Control_Page := Gui.Add_Page (The_Title  => "Control",
-                                      The_Style  => [Gui.Buttons_Fill_Horizontally => True,
-                                                     Gui.Buttons_Fill_Vertically   => False]);
-
-        Create (Shadows_Slider, Shadows_Display, "Shadows", Shadows_Changed'access,
+        Create (Tones_Row, Shadows_Slider, Shadows_Display, "Shadows", Shadows_Changed'access,
                 Positions => Shadows_Maximum,
                 Frequency => Shadows_Frequency);
-        Create (Midtones_Slider, Midtones_Display, "Midtones", Midtones_Changed'access,
+        Create (Tones_Row, Midtones_Slider, Midtones_Display, "Midtones", Midtones_Changed'access,
                 Positions => Midtones_Maximum,
                 Frequency => Midtones_Frequency);
-        Create (Highlights_Slider, Highlights_Display, "Highlights", Highlights_Changed'access,
+        Create (Tones_Row, Highlights_Slider, Highlights_Display, "Highlights", Highlights_Changed'access,
                 Positions => Highlights_Maximum,
                 Frequency => Highlights_Frequency);
-        Create (Amount_Slider, Amount_Display, "Amount", Amount_Changed'access,
+        Create (Saturation_Row, Amount_Slider, Amount_Display, "Amount", Amount_Changed'access,
                 Positions => Amount_Maximum,
                 Frequency => Amount_Frequency);
-        Create (Multiplier_Slider, Multiplier_Display, "Multiplier", Multiplier_Changed'access,
+        Create (Saturation_Row, Multiplier_Slider, Multiplier_Display, "Multiplier", Multiplier_Changed'access,
                 Positions => Multiplier_Maximum,
                 Frequency => Multiplier_Frequency);
 
@@ -359,7 +359,7 @@ package body User is
 
       procedure Define_Picture_Display is
       begin
-        Picture_Window := Gui.Registered.Create ("SkyViewer Live");
+        Picture_Window := Gui.Create ("SkyViewer Live");
       end Define_Picture_Display;
 
     begin -- Create_Interface
@@ -384,12 +384,12 @@ package body User is
 
   begin -- Execute
     Action_Routine := The_Action_Handler;
-    Gui.Registered.Execute (The_Application_Name    => Application.Title,
-                            The_Startup_Routine     => Create_Interface'access,
-                            The_Termination_Routine => Termination'access,
-                            Initial_Metrics         => (Width  => Windows_Width,
-                                                        Height => Windows_Height,
-                                                        others => <>));
+    Gui.Execute (Application_Name    => Application.Title,
+                 Startup_Routine     => Create_Interface'access,
+                 Termination_Routine => Termination'access,
+                 Initial_Metrics     => (Width  => Windows_Width,
+                                         Height => Windows_Height,
+                                         others => <>));
     Log.Write ("terminated");
   end Execute;
 

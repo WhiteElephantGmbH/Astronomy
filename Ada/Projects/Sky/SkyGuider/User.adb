@@ -22,10 +22,8 @@ with Application;
 with Earth;
 with Gui.Enumeration_Menu_Of;
 with Gui.Key_Codes;
-with Gui.Registered;
 with Lexicon;
 with Objects;
-with Os;
 with Persistent;
 with Picture;
 with Pole;
@@ -73,8 +71,6 @@ package body User is
   Longitude          : Gui.Plain_Edit_Box;
   Latitude           : Gui.Plain_Edit_Box;
   Elevation          : Gui.Plain_Edit_Box;
-  Air_Pressure       : Gui.Plain_Edit_Box;
-  Temperature        : Gui.Plain_Edit_Box;
   Setup_Control      : Gui.Plain_Combo_Box;
   Cone_Error         : Gui.Plain_Edit_Box;
   Az_Offset          : Gui.Plain_Edit_Box;
@@ -534,62 +530,6 @@ package body User is
 
   The_Targets : Name.Id_List_Access;
 
-
-  function Image_Of (The_Value : Refraction.Hectopascal) return String is
-  begin
-    return Text.Trimmed (The_Value'img) & "hPa";
-  end Image_Of;
-
-
-  procedure Define_Air_Pressure is
-  begin
-    declare
-      Value : constant String := Text.Trimmed (Gui.Contents_Of (Air_Pressure));
-      Last  : Natural := Value'last;
-    begin
-      loop
-        exit when Value(Last) in '0'..'9';
-        Last := Last - 1;
-      end loop;
-      The_Air_Pressure := Refraction.Hectopascal'value(Value(Value'first .. Last));
-      Refraction.Set (The_Air_Pressure);
-    exception
-    when others =>
-      Telescope.Set_Error ("Incorrect Air Pressure: " & Value);
-    end;
-    Gui.Set_Text (Air_Pressure, Image_Of (The_Air_Pressure));
-  exception
-  when others =>
-    Log.Error ("Define_Air_Pressure");
-  end Define_Air_Pressure;
-
-
-  function Image_Of (The_Value : Refraction.Celsius) return String is
-  begin
-    return Text.Trimmed (The_Value'img) & "°C";
-  end Image_Of;
-
-
-  procedure Define_Temperature is
-  begin
-    declare
-      Value : constant String := Text.Trimmed (Gui.Contents_Of (Temperature));
-      Last  : Natural := Value'last;
-    begin
-      loop
-        exit when Value(Last) in '0'..'9';
-        Last := Last - 1;
-      end loop;
-      The_Temperature := Refraction.Celsius'value(Value(Value'first .. Last));
-      Refraction.Set (The_Temperature);
-    exception
-    when others =>
-      Show_Error ("Incorrect Temperature: " & Value);
-    end;
-    Gui.Set_Text (Temperature, Image_Of (The_Temperature));
-  end Define_Temperature;
-
-
   procedure Goto_Pole (Item : Get_Pole) is
   begin
     The_Target_Selection := No_Target;
@@ -825,184 +765,85 @@ package body User is
 
     Windows_Width  : constant Natural := 260;
     Windows_Height : constant Natural := 800;
-    Minimum_Width  : constant Natural := 200;
-    Separation     : constant Natural := (if Os.Is_Osx then 8 else 6);
 
     procedure Create_Interface is
 
       procedure Define_Control_Page is
-        Title      : constant String := Lexicon.Image_Of (Lexicon.Target);
-        Title_Size : constant Natural := Gui.Text_Size_Of (Title) + Separation;
-      begin
-        Control_Page := Gui.Add_Page (The_Title  => "Control",
-                                      The_Action => Enter_Control_Page'access,
-                                      The_Style  => [Gui.Buttons_Fill_Horizontally => True,
-                                                     Gui.Buttons_Fill_Vertically   => False]);
 
-        First_Control_Button := Gui.Create (Control_Page, "Start", Perform_First_Control'access);
+        Control_Group : constant Gui.Group := Gui.Create (Control_Page, "Control", Enter_Control_Page'access);
+        Button_Group  : constant Gui.Group :=  Gui.Create (Control_Group, Gui.Horizontal);
+
+        Title : constant String := Lexicon.Image_Of (Lexicon.Target);
+
+      begin
+        First_Control_Button := Gui.Create (Button_Group, "Start", Perform_First_Control'access);
         Gui.Disable (First_Control_Button);
-        Stop_Or_Synch_Button := Gui.Create (Control_Page, "Stop", Perform_Stop_Or_Synch'access);
+        Stop_Or_Synch_Button := Gui.Create (Button_Group, "Stop", Perform_Stop_Or_Synch'access);
         Gui.Disable (Stop_Or_Synch_Button);
 
-        Target := Gui.Create (Control_Page, Title, "", The_Title_Size => Title_Size, Is_Modifiable  => False);
-        Description := Gui.Create (Control_Page, "", "", Is_Modifiable  => False);
+        Target := Gui.Create (Control_Group, Title);
+        Description := Gui.Create (Control_Group);
 
-        Display := Gui.Create (Parent_Page           => Control_Page,
-                               The_Text_Handler      => Display_Text_Handler'access,
-                               The_Click_Routine     => Select_Target'access,
-                               The_Click_Kind        => Gui.Single_Click,
-                               Use_Proportional_Font => True);
-        if Persistent_Display.Storage_Is_Empty then
-          The_Display_Data := (Width => Windows_Width - 35);
-        end if;
-        if The_Display_Data.Width < Minimum_Width then
-          The_Display_Data.Width := Minimum_Width;
-        end if;
-        The_Targets_Column := Gui.Add_Column (The_List_View     => Display,
-                                              The_Title         => "",
-                                              The_Width         => The_Display_Data.Width,
-                                              The_Justification => Gui.Left);
+        Display := Gui.Create (Parent            => Control_Group,
+                               Get_Text          => Display_Text_Handler'access,
+                               Click_Handler     => Select_Target'access,
+                               Click             => Gui.Single_Click,
+                               Proportional_Font => True);
+
+        The_Targets_Column := Gui.Add_Column (Display);
+
         Gui.Install_Key_Handler (Key_Handler'access);
       end Define_Control_Page;
 
 
       procedure Define_Display_Page is
-        -- largest texts
-        Moving_Rate_Text : constant String := "Moving Rate";
-
-        Title_Size : constant Natural := Gui.Text_Size_Of (Moving_Rate_Text) + Separation;
-        Text_Size  : constant Natural := Natural'max (Gui.Text_Size_Of ("+360d00'00.0"""),
-                                                      Gui.Text_Size_Of ("20h58m58.58s")) + Separation;
+         Display_Group : constant Gui.Group := Gui.Create (Display_Page, "Display", Enter_Display_Page'access);
       begin
-        Display_Page := Gui.Add_Page (The_Title  => "Display",
-                                      The_Action => Enter_Display_Page'access,
-                                      The_Style  => [Gui.Buttons_Fill_Horizontally => True,
-                                                     Gui.Buttons_Fill_Vertically   => False]);
+        Target_Ra := Gui.Create (Display_Group, "Target RA");
+        Target_Dec := Gui.Create (Display_Group, "Target DEC");
 
-        Target_Ra := Gui.Create (Display_Page, "Target RA", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
-        Target_Dec := Gui.Create (Display_Page, "Target DEC", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
+        Ra_Offset := Gui.Create (Display_Group, "RA Offset");
+        Dec_Offset := Gui.Create (Display_Group, "DEC Offset");
 
-        Ra_Offset := Gui.Create (Display_Page, "RA Offset", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
-        Dec_Offset := Gui.Create (Display_Page, "DEC Offset", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
+        Actual_Ra := Gui.Create (Display_Group, "Actual RA");
+        Actual_Dec := Gui.Create (Display_Group, "Actual DEC");
 
-        Actual_Ra := Gui.Create (Display_Page, "Actual RA", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
-        Actual_Dec := Gui.Create (Display_Page, "Actual DEC", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
+        Picture_Ra := Gui.Create (Display_Group, "Picture RA");
+        Picture_Dec := Gui.Create (Display_Group, "Picture DEC");
 
-        Picture_Ra := Gui.Create (Display_Page, "Picture RA", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
-        Picture_Dec := Gui.Create (Display_Page, "Picture DEC", "",
-                                   Is_Modifiable  => False,
-                                   The_Size       => Text_Size,
-                                   The_Title_Size => Title_Size);
+        Actual_Alt := Gui.Create (Display_Group, "Actual Alt");
+        Actual_Az := Gui.Create (Display_Group, "Actual Az");
 
-        Actual_Alt := Gui.Create (Display_Page, "Actual Alt", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
-        Actual_Az := Gui.Create (Display_Page, "Actual Az", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
+        Moving_Rate := Gui.Create (Display_Group, "Moving Rate");
 
-        Moving_Rate := Gui.Create (Display_Page, Moving_Rate_Text, "",
-                                   Is_Modifiable  => False,
-                                   The_Size       => Text_Size,
-                                   The_Title_Size => Title_Size);
+        Lmst := Gui.Create (Display_Group, "LMST");
 
-        Lmst := Gui.Create (Display_Page, "LMST", "",
-                            Is_Modifiable  => False,
-                            The_Size       => Text_Size,
-                            The_Title_Size => Title_Size);
-
-        Local_Time := Gui.Create (Display_Page, "Local Time", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
+        Local_Time := Gui.Create (Display_Group, "Local Time");
       end Define_Display_Page;
 
 
       procedure Define_Setup_Page is
-
-        -- largest texts
-        Air_Pressure_Text : constant String := "Air Pressure";
-
-        Title_Size : constant Natural := Gui.Text_Size_Of ((if Os.Is_Osx then Setup_Object_Key
-                                                                         else Air_Pressure_Text)) + Separation;
-        Text_Size  : constant Natural := Gui.Text_Size_Of ("20h58m58.58s") + Separation;
+        Setup_Group  : constant Gui.Group := Gui.Create (Setup_Page, "Setup", Enter_Setup_Page'access);
+        Button_Group : constant Gui.Group := Gui.Create (Setup_Group, Gui.Horizontal);
       begin
-        Setup_Page := Gui.Add_Page (The_Title  => "Setup",
-                                    The_Action => Enter_Setup_Page'access,
-                                    The_Style  => [Gui.Buttons_Fill_Horizontally => True,
-                                                   Gui.Buttons_Fill_Vertically   => False]);
-
-        First_Setup_Button := Gui.Create (Setup_Page, "", Handle_First_Setup_Button'access);
-        Clear_Button := Gui.Create (Setup_Page, "", Handle_Clear_Button'access);
+        First_Setup_Button := Gui.Create (Button_Group, Handler => Handle_First_Setup_Button'access);
+        Clear_Button := Gui.Create (Button_Group, Handler => Handle_Clear_Button'access);
         Gui.Disable (Clear_Button);
 
-        Longitude := Gui.Create (Setup_Page, "Longitude", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
+        Longitude := Gui.Create (Setup_Group, "Longitude");
+        Latitude := Gui.Create (Setup_Group, "Latitude");
 
-        Latitude := Gui.Create (Setup_Page, "Latitude", "",
-                                Is_Modifiable  => False,
-                                The_Size       => Text_Size,
-                                The_Title_Size => Title_Size);
+        Elevation := Gui.Create (Setup_Group, "Elevation");
 
-        Elevation := Gui.Create (Setup_Page, "Elevation", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
-
-        Air_Pressure := Gui.Create (Setup_Page, Air_Pressure_Text, Image_Of (The_Air_Pressure),
-                                    The_Action_Routine => Define_Air_Pressure'access,
-                                    The_Size           => Text_Size,
-                                    The_Title_Size     => Title_Size);
-        Temperature := Gui.Create (Setup_Page, "Temperature", Image_Of (The_Temperature),
-                                   The_Action_Routine => Define_Temperature'access,
-                                   The_Size           => Text_Size,
-                                   The_Title_Size     => Title_Size);
-
-        Setup_Control := Gui.Create (Setup_Page, Setup_Object_Key,
-                                     The_Action_Routine => Define_Setup_Object'access,
-                                     The_Size           => Text_Size,
-                                     The_Title_Size     => Title_Size);
+        Setup_Control := Gui.Create (Setup_Group, Setup_Object_Key,
+                                     Handler => Define_Setup_Object'access);
         for Value in Setup_Object'range loop
           Gui.Add_Text (Setup_Control, Text.Legible_Of (Value'img));
         end loop;
         Gui.Select_Text (Setup_Control, Text.Legible_Of (The_Setup_Object'img));
-        Cone_Error := Gui.Create (Setup_Page, "Cone Error", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
-        Az_Offset := Gui.Create (Setup_Page, "Az Offset", "",
-                                 Is_Modifiable  => False,
-                                 The_Size       => Text_Size,
-                                 The_Title_Size => Title_Size);
-        Alt_Offset := Gui.Create (Setup_Page, "Alt Offset", "",
-                                  Is_Modifiable  => False,
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
+        Cone_Error := Gui.Create (Setup_Group, "Cone Error");
+        Az_Offset := Gui.Create (Setup_Group, "Az Offset");
+        Alt_Offset := Gui.Create (Setup_Group, "Alt Offset");
       end Define_Setup_Page;
 
     begin -- Create_Interface
@@ -1040,12 +881,12 @@ package body User is
 
   begin -- Execute
     Action_Routine := The_Action_Handler;
-    Gui.Registered.Execute (The_Application_Name    => Application.Title,
-                            The_Startup_Routine     => Create_Interface'access,
-                            The_Termination_Routine => Termination'access,
-                            Initial_Metrics         => (Width  => Windows_Width,
-                                                        Height => Windows_Height,
-                                                        others => <>));
+    Gui.Execute (Application_Name    => Application.Title,
+                 Startup_Routine     => Create_Interface'access,
+                 Termination_Routine => Termination'access,
+                 Initial_Metrics     => (Width  => Windows_Width,
+                                         Height => Windows_Height,
+                                         others => <>));
     Log.Write ("Teminated");
   end Execute;
 

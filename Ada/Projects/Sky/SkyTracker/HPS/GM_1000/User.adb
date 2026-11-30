@@ -44,7 +44,7 @@ package body User is
 
   package Log is new Traces ("User");
 
-  Command_Key : constant String := "Command";
+  Command_Label : constant String := "Command";
 
   Control_Page   : Gui.Page;
   Action_Button  : Gui.Button;
@@ -865,100 +865,77 @@ package body User is
 
       procedure Define_Control_Page is
 
-        Control_Group : Gui.Group;
-        Button_Group  : Gui.Group;
+        Control_Group : constant Gui.Group := Gui.Create (Control_Page, "Control", Enter_Control_Page'access);
+        Button_Group  : constant Gui.Group := Gui.Create (Control_Group, Gui.Horizontal);
 
-        Title : constant String := Lexicon.Image_Of (Lexicon.Target);
+        Target_Label : constant String := Lexicon.Image_Of (Lexicon.Target);
 
       begin
-        Control_Page := Gui.Add_Page (Title   => "Control",
-                                      Handler => Enter_Control_Page'access,
-                                      Style   => [Gui.Buttons_Fill_Horizontally => True,
-                                                  Gui.Buttons_Fill_Vertically   => False]);
-        Control_Group := Gui.Create (Control_Page, Gui.Vertical, Expand => Gui.Single, Equal_Cells => False);
-
-        Button_Group := Gui.Create (Control_Group, Gui.Horizontal);
         Action_Button := Gui.Create (Button_Group, Handler => Handle_Action'access);
         Gui.Disable (Action_Button);
         Control_Button := Gui.Create (Button_Group, Handler => Handle_Control'access);
         Gui.Disable (Control_Button);
 
-        Target := Gui.Create (Control_Group, Title => Title);
+        Target := Gui.Create (Control_Group, Target_Label);
         Description := Gui.Create (Control_Group);
 
         Display := Gui.Create (Parent        => Control_Group,
                                Get_Text      => Display_Text_Handler'access,
                                Click_Handler => Select_Target'access,
                                Click         => Gui.Single_Click,
-                               Use_Proportional_Font => True);
+                               Proportional_Font => True);
 
         The_Targets_Column := Gui.Add_Column (Display);
       end Define_Control_Page;
 
 
       procedure Define_Display_Page is
-        Display_Group : Gui.Group;
+        Display_Group : constant Gui.Group := Gui.Create (Display_Page, "Display", Enter_Display_Page'access);
       begin
-        Display_Page := Gui.Add_Page (Title   => "Display",
-                                      Handler => Enter_Display_Page'access,
-                                      Style   => [Gui.Buttons_Fill_Horizontally => True,
-                                                  Gui.Buttons_Fill_Vertically   => False]);
+        Target_Ra := Gui.Create (Display_Group, "Target RA");
+        Target_Dec := Gui.Create (Display_Group, "Target Dec");
 
-        Display_Group := Gui.Create (Display_Page, Gui.Vertical, Equal_Cells => False);
+        Actual_Ra := Gui.Create (Display_Group, "Actual RA");
+        Actual_Dec := Gui.Create (Display_Group, "Actual DEC");
 
-        Target_Ra := Gui.Create (Display_Group, Title => "Target RA");
-        Target_Dec := Gui.Create (Display_Group, Title => "Target Dec");
+        Actual_Alt := Gui.Create (Display_Group, "Actual Alt");
+        Actual_Az := Gui.Create (Display_Group, "Actual Az");
 
-        Actual_Ra := Gui.Create (Display_Group, Title => "Actual RA");
-        Actual_Dec := Gui.Create (Display_Group, Title => "Actual DEC");
+        Pier_Side := Gui.Create (Display_Group, "Pier Side");
 
-        Actual_Alt := Gui.Create (Display_Group, Title => "Actual Alt");
-        Actual_Az := Gui.Create (Display_Group, Title => "Actual Az");
+        Ra_Axis := Gui.Create (Display_Group, "RA Axis");
+        Dec_Axis := Gui.Create (Display_Group, "Dec Axis");
 
-        Pier_Side := Gui.Create (Display_Group, Title => "Pier Side");
+        Lmst := Gui.Create (Display_Group, "LMST");
 
-        Ra_Axis := Gui.Create (Display_Group, Title => "RA Axis");
-        Dec_Axis := Gui.Create (Display_Group, Title => "Dec Axis");
+        Local_Time := Gui.Create (Display_Group, "Local Time");
 
-        Lmst := Gui.Create (Display_Group, Title => "LMST");
+        Time_Offset := Gui.Create (Display_Group, "Time Δ");
 
-        Local_Time := Gui.Create (Display_Group, Title => "Local Time");
-
-        Time_Offset := Gui.Create (Display_Group, Title => "Time Δ");
-
-        Air_Pressure := Gui.Create (Display_Group, Title => "Air Pressure");
-        Temperature := Gui.Create (Display_Group, Title => "Temperature");
-        Server_Time := Gui.Create (Display_Group, Title => "Server UTC");
-        Clock_State := Gui.Create (Display_Group, Title => "Clock State");
-        Clock_Set := Gui.Create (Display_Group, Title => "Clock set");
-        Mount_State := Gui.Create (Display_Group, Title => "Mount State");
+        Air_Pressure := Gui.Create (Display_Group, "Air Pressure");
+        Temperature := Gui.Create (Display_Group, "Temperature");
+        Server_Time := Gui.Create (Display_Group, "Server UTC");
+        Clock_State := Gui.Create (Display_Group, "Clock State");
+        Clock_Set := Gui.Create (Display_Group, "Clock set");
+        Mount_State := Gui.Create (Display_Group, "Mount State");
       end Define_Display_Page;
 
 
       procedure Define_Setup_Page is
-
-        Setup_Group        : Gui.Group;
-        Setup_Button_Group : Gui.Group;
+        Setup_Group  : constant Gui.Group := Gui.Create (Setup_Page, "Setup", Enter_Setup_Page'access);
+        Button_Group : constant Gui.Group := Gui.Create (Setup_Group, Gui.Horizontal);
 
         First_Setup_Command : constant Setup_Command := (if Focuser_Client.Server_Exists then
                                                            Setup_Command'first
                                                          else
                                                            Setup_Command_No_Fucuser'first);
       begin
-        Setup_Page := Gui.Add_Page (Title   => "Setup",
-                                    Handler => Enter_Setup_Page'access,
-                                    Style   => [Gui.Buttons_Fill_Horizontally => True,
-                                                Gui.Buttons_Fill_Vertically   => False]);
-
-        Setup_Group := Gui.Create (Setup_Page, Gui.Vertical, Equal_Cells => False);
-        Setup_Button_Group := Gui.Create (Setup_Group, Gui.Horizontal);
-
-        Setup_Action_Button := Gui.Create (Setup_Button_Group, Handler => Handle_Setup_Action'access);
+        Setup_Action_Button := Gui.Create (Button_Group, Handler => Handle_Setup_Action'access);
         Gui.Disable (Setup_Action_Button);
-        Setup_Control_Button := Gui.Create (Setup_Button_Group, Handler => Handle_Setup_Control'access);
+        Setup_Control_Button := Gui.Create (Button_Group, Handler => Handle_Setup_Control'access);
         Gui.Disable (Setup_Control_Button);
 
-        Setup_Command_Box := Gui.Create (Setup_Group, Handle_Setup_Command_Change'access, Title => Command_Key);
+        Setup_Command_Box := Gui.Create (Setup_Group, Command_Label, Handle_Setup_Command_Change'access);
 
         for Value in First_Setup_Command .. Setup_Command'last  loop
           Gui.Add_Text (Setup_Command_Box, Text.Legible_Of (Value'img));
@@ -966,28 +943,28 @@ package body User is
         The_Setup_Command := First_Setup_Command;
         Gui.Select_Text (Setup_Command_Box, Text.Legible_Of (The_Setup_Command'img));
 
-        Picture_Ra := Gui.Create (Setup_Group, Title => "Picture RA");
-        Picture_Dec := Gui.Create (Setup_Group, Title => "Picture DEC");
+        Picture_Ra := Gui.Create (Setup_Group, "Picture RA");
+        Picture_Dec := Gui.Create (Setup_Group, "Picture DEC");
 
-        Align_Points := Gui.Create (Setup_Group, "", Title => "Align Points");
+        Align_Points := Gui.Create (Setup_Group, "Align Points");
 
-        Az_Pole_Box := Gui.Create (Setup_Group, Title => "Az Pole");
-        Alt_Pole_Box := Gui.Create (Setup_Group, Title => "Alt Pole");
-        Pole_Error_Box := Gui.Create (Setup_Group, Title => "Pole Error");
-        Pole_Angle_Box := Gui.Create (Setup_Group, Title => "Pole Angle");
-        Ortho_Error_Box := Gui.Create (Setup_Group, Title => "Cone Error");
-        Az_Knob_Left_Box := Gui.Create (Setup_Group, Title => "Knob Turns <");
-        Alt_Knob_Down_Box := Gui.Create (Setup_Group, Title => "Knob Turns v");
-        Modeling_Terms_Box := Gui.Create (Setup_Group, Title => "Model Terms");
-        Rms_Error_Box := Gui.Create (Setup_Group, Title => "RMS Error");
-        Camera_Model_Box := Gui.Create (Setup_Group, Title => "Camera");
-        Camera_State_Box := Gui.Create (Setup_Group, Title => "Camera State");
+        Az_Pole_Box := Gui.Create (Setup_Group, "Az Pole");
+        Alt_Pole_Box := Gui.Create (Setup_Group, "Alt Pole");
+        Pole_Error_Box := Gui.Create (Setup_Group, "Pole Error");
+        Pole_Angle_Box := Gui.Create (Setup_Group, "Pole Angle");
+        Ortho_Error_Box := Gui.Create (Setup_Group, "Cone Error");
+        Az_Knob_Left_Box := Gui.Create (Setup_Group, "Knob Turns <");
+        Alt_Knob_Down_Box := Gui.Create (Setup_Group, "Knob Turns v");
+        Modeling_Terms_Box := Gui.Create (Setup_Group, "Model Terms");
+        Rms_Error_Box := Gui.Create (Setup_Group, "RMS Error");
+        Camera_Model_Box := Gui.Create (Setup_Group, "Camera");
+        Camera_State_Box := Gui.Create (Setup_Group, "Camera State");
         if Focuser_Client.Server_Exists then
-          Focuser_Model_Box := Gui.Create (Setup_Group, Title => "Focuser");
-          Focus_State_Box := Gui.Create (Setup_Group, Title => "Focus State");
-          Half_Flux_Box := Gui.Create (Setup_Group, Title => "Half Flux");
-          Focus_HFD_Box := Gui.Create (Setup_Group, Title => "Focus HFD");
-          Focus_Position_Box := Gui.Create (Setup_Group, Title => "Auto Focus");
+          Focuser_Model_Box := Gui.Create (Setup_Group, "Focuser");
+          Focus_State_Box := Gui.Create (Setup_Group, "Focus State");
+          Half_Flux_Box := Gui.Create (Setup_Group, "Half Flux");
+          Focus_HFD_Box := Gui.Create (Setup_Group, "Focus HFD");
+          Focus_Position_Box := Gui.Create (Setup_Group, "Auto Focus");
         end if;
       end Define_Setup_Page;
 

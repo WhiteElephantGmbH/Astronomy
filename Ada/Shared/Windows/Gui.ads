@@ -220,6 +220,7 @@ package Gui is
   -- Pages --
   -----------
 
+  type Group is private;
   type Page is private;
 
   type Pop_Up_Return is (Cancel, Ok);
@@ -231,31 +232,21 @@ package Gui is
 
   type Page_Style is array (Page_Styles'range) of Boolean;
 
-  Default_Page_Style : constant Page_Style := [others => False];
+  Default_Page_Style : constant Page_Style := [Buttons_Fill_Horizontally => True,
+                                               Buttons_Fill_Vertically   => False];
 
-  function Create (Style   : Page_Style     := Default_Page_Style;
-                   Handler : Action_Routine := null ) return Page;
-  -- Creates a page that can later be added to the window using the procedure Add_Page
-  -- The page action routine will be called whenever it becomes the current page
-
-  function Add_Page (Title                : String;
-                     Style                : Page_Style     := Default_Page_Style;
-                     Handler              : Action_Routine := null;
-                     Minimum_Button_Width : Natural        := Default_Button_Width) return Page;
+  function Create (The_Page             : out Page;
+                   Title                : String;
+                   Handler              : Action_Routine := null;
+                   Style                : Page_Style     := Default_Page_Style;
+                   Minimum_Button_Width : Natural        := Default_Button_Width) return Group;
   -- Adds a page to the window. This page is then accessed by the user via a tab control
-
-  procedure Add_Page (Page_Item   : Page;
-                      Input_Title : String);
-  -- Adds an existing page to the window.
-  -- The page was either created using Create or by Add_Page (but then subsequently removed from the window).
-  -- This routine adds the page to the window and can then be accessed by the user via a tab control
+  -- Returns a vertical group;
 
   procedure Select_Page (Page_Item : Page);
   -- Causes the specified page to become the current (displayed) page
   -- (same effect as if the user had selected the page using the tab control
 
-  procedure Remove_Page (Page_Item : Page);
-  -- Removes the first occurrence of the page from the window.
 
   ------------------
   -- Pop-up pages --
@@ -274,8 +265,6 @@ package Gui is
   -----------------------
   -- Groups and layout --
   -----------------------
-
-  type Group is private;
 
   type Orientation is (Horizontal, Vertical);
 
@@ -297,19 +286,19 @@ package Gui is
 
   function Create (Parent      : Page;
                    Arrangement : Orientation;
+                   Title       : String       := "";
                    Expand      : Expansion    := Fixed;
                    Equal_Cells : Boolean      := True;
                    Ratio       : Aspect_Ratio := Unrestricted;
-                   Frame       : Boolean      := False;
-                   Title       : String       := "") return Group;
+                   Frame       : Boolean      := False) return Group;
 
   function Create (Parent      : Group;
                    Arrangement : Orientation;
+                   Title       : String       := "";
                    Expand      : Expansion    := Fixed;
                    Equal_Cells : Boolean      := True;
                    Ratio       : Aspect_Ratio := Unrestricted;
-                   Frame       : Boolean      := False;
-                   Title       : String       := "") return Group;
+                   Frame       : Boolean      := False) return Group;
 
   procedure Space (Parent : Group);
 
@@ -442,6 +431,7 @@ package Gui is
 
   procedure Set_Focus (Control : Child'class);
 
+
   ----------------------
   -- Button functions --
   ----------------------
@@ -472,16 +462,19 @@ package Gui is
   procedure Set_Text (Control    : Button;
                       Input_Text : String);
 
+
   -------------------------
   -- Value Box functions --
   -------------------------
   function Create_Value (Parent        : Group;
                          Initial_Text  : String;
                          Minimum_Width : Positive := 90;
-                         Expand        : Boolean := True) return Value_Box;
+                         Expand        : Boolean := True;
+                         Compact       : Boolean := False) return Value_Box;
 
   procedure Set_Text (Box        : Value_Box;
                       Input_Text : String);
+
 
   ----------------------------
   -- Progress Bar functions --
@@ -501,6 +494,7 @@ package Gui is
 
   procedure Set_Color (Bar        : Progress_Bar;
                        Text_Color : Color);
+
 
   -------------------------
   -- List View functions --
@@ -528,17 +522,17 @@ package Gui is
     List     : List_View;
   end record;
 
-  function Create (Parent                : Group;
-                   Get_Text              : access function (For_Column       : Natural;
-                   With_Information      : Information) return String;
-                   Get_Color             : Color_Handler := null;
-                   Compare               : Sort_Routine := null;
-                   Click_Handler         : access procedure (Item : Information) := null;
-                   Click                 : Click_Kind := Double_Click;
-                   Use_Proportional_Font : Boolean := True;
-                   Color_Background      : Boolean := False;
-                   Minimum_Width         : Positive := 240;
-                   Minimum_Height        : Positive := 120) return List_View;
+  function Create (Parent            : Group;
+                   Get_Text          : access function (For_Column       : Natural;
+                   With_Information  : Information) return String;
+                   Get_Color         : Color_Handler := null;
+                   Compare           : Sort_Routine := null;
+                   Click_Handler     : access procedure (Item : Information) := null;
+                   Click             : Click_Kind := Double_Click;
+                   Proportional_Font : Boolean := True;
+                   Color_Background  : Boolean := False;
+                   Minimum_Width     : Positive := 240;
+                   Minimum_Height    : Positive := 120) return List_View;
 
   procedure Add_Gridlines (View : List_View);
 
@@ -599,6 +593,7 @@ package Gui is
 
   procedure Thaw (View : List_View);
 
+
   -------------------------
   -- Text View functions --
   -------------------------
@@ -618,6 +613,7 @@ package Gui is
                             Ensure_Visible : Boolean := True);
 
   procedure Clear (View : Text_View);
+
 
   -------------------------
   -- Track Bar functions --
@@ -646,14 +642,15 @@ package Gui is
 
   function Get_Position (Bar : Track_Bar) return Natural;
 
+
   ------------------------
   -- Edit Box functions --
   ------------------------
   function Create (Parent        : Group;
+                   Name          : String := "";
                    Initial_Text  : String := "";
                    Is_Modifiable : Boolean := False;
-                   Minimum_Width : Positive := 90;
-                   Title         : String := "") return Plain_Edit_Box;
+                   Minimum_Width : Positive := 90) return Plain_Edit_Box;
 
   procedure Set_Text (Box        : Edit_Box'class;
                       Input_Text : String);
@@ -663,7 +660,7 @@ package Gui is
   function Contents_Of (Box : Edit_Box'class) return String;
 
   function Create  (Parent_Page   : Page;
-                    Title         : String;
+                    Name          : String;
                     Initial_Text  : String;
                     Handler       : Action_Routine := null;
                     Is_Password   : Boolean := False;
@@ -676,6 +673,7 @@ package Gui is
   procedure Set (Box : Checked_Edit_Box);
 
   procedure Clear (Box : Checked_Edit_Box);
+
 
   -------------------------
   -- Check Box functions --
@@ -690,6 +688,7 @@ package Gui is
 
   procedure Clear (Box : Check_Box);
 
+
   -------------------------
   -- Combo Box functions --
   -------------------------
@@ -702,10 +701,10 @@ package Gui is
 
   -- Minimum_Width reserves space for the longest expected entry.
   function Create (Parent        : Group;
+                   Name          : String := "";
                    Handler       : Action_Routine := null;
                    Style         : Combo_Style := Default_Combo_Style;
-                   Minimum_Width : Positive := 100;
-                   Title         : String := "") return Plain_Combo_Box;
+                   Minimum_Width : Positive := 100) return Plain_Combo_Box;
 
   procedure Add_Text (Box        : Combo_Box'class;
                       Input_Text : String);
@@ -729,7 +728,7 @@ package Gui is
   procedure Deselect (Box : Combo_Box'class);
 
   function Create (Parent_Page : Page;
-                   Title       : String;
+                   Name        : String;
                    Handler     : Action_Routine := null;
                    Style       : Combo_Style := Default_Combo_Style;
                    Size        : Natural := Automatic;
@@ -740,6 +739,7 @@ package Gui is
   procedure Set (Box : Checked_Combo_Box);
 
   procedure Clear (Box : Checked_Combo_Box);
+
 
   ---------------------
   -- Detached Window --

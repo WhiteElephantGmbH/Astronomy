@@ -15,13 +15,14 @@ private package Gui.Layout is
   type Node is private;
   type Element is access Node;
 
-  function Group (Arrangement : Direction;
-                  Gap         : Natural := 0;
-                  Margin      : Natural := 0;
-                  Weight      : Natural := 1;
-                  Equal_Cells : Boolean := False;
-                  Aspect_Ratio : Float := 0.0;
-                  Minimum_Width : Natural := 0) return Element;
+  function Group (Arrangement   : Direction;
+                  Gap           : Natural := 0;
+                  Margin        : Natural := 0;
+                  Weight        : Natural := 1;
+                  Equal_Cells   : Boolean := False;
+                  Aspect_Ratio  : Float := 0.0;
+                  Minimum_Width : Natural := 0;
+                  Top_Margin    : Integer := -1) return Element;
 
   function Control (Minimum : Size;
                     Weight  : Natural := 0) return Element;
@@ -35,20 +36,21 @@ private package Gui.Layout is
 private
 
   type Node is record
-    Is_Group    : Boolean := False;
-    Has_Title   : Boolean := False;
-    Arrangement : Direction := Vertical;
-    Gap         : Natural := 0;
-    Margin      : Natural := 0;
-    Weight      : Natural := 0;
-    Equal_Cells : Boolean := False;
+    Is_Group     : Boolean := False;
+    Has_Title    : Boolean := False;
+    Arrangement  : Direction := Vertical;
+    Gap          : Natural := 0;
+    Margin       : Natural := 0;
+    Top_Margin   : Natural := 0;
+    Weight       : Natural := 0;
+    Equal_Cells  : Boolean := False;
     Aspect_Ratio : Float := 0.0;
-    Required    : Size;
-    Area        : Rectangle;
-    Parent      : Element;
-    First       : Element;
-    Last        : Element;
-    Next        : Element;
+    Required     : Size;
+    Area         : Rectangle;
+    Parent       : Element;
+    First        : Element;
+    Last         : Element;
+    Next         : Element;
   end record;
 
 end Gui.Layout;

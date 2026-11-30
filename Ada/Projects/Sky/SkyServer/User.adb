@@ -16,7 +16,7 @@
 pragma Style_Astronomy;
 
 with Application;
-with Gui.Registered;
+with Gui;
 with Traces;
 
 package body User is
@@ -33,11 +33,11 @@ package body User is
                      The_Termination_Handler : not null access procedure) is
 
     procedure Create_Interface is
+      Group : constant Gui.Group := Gui.Create (Main_Page, "Main");
     begin
-      Main_Page := Gui.Add_Page ("Main");
-      Progress_Bar := Gui.Create (Main_Page);
+      Progress_Bar := Gui.Create (Group);
       Gui.Define_Range (Progress_Bar, 100);
-      Text_View := Gui.Create (Main_Page, Word_Wrapping => True);
+      Text_View := Gui.Create (Group, Word_Wrapping => True);
       The_Startup_Handler.all;
     exception
     when Item: others =>
@@ -55,9 +55,9 @@ package body User is
     end Termination;
 
   begin -- Execute
-    Gui.Registered.Execute (The_Application_Name    => Application.Title,
-                            The_Startup_Routine     => Create_Interface'access,
-                            The_Termination_Routine => Termination'access);
+    Gui.Execute (Application_Name    => Application.Title,
+                 Startup_Routine     => Create_Interface'access,
+                 Termination_Routine => Termination'access);
     Log.Write ("terminated");
   end Execute;
 

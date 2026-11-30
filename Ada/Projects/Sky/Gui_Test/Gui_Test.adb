@@ -118,11 +118,11 @@ procedure Gui_Test is
   end Toggle_Selections;
 
 
+
   procedure Test_Selections is
-    Selection_Page  : constant Gui.Page := Gui.Add_Page ("Selections");
-    Settings        : constant Gui.Group := Gui.Create (Selection_Page, Gui.Vertical,
-                                                        Expand => Gui.Single, Equal_Cells => False);
-    Camera_Group    : constant Gui.Group := Gui.Create (Settings, Gui.Vertical,
+    Dummy        : Gui.Page;
+    Settings     : constant Gui.Group := Gui.Create (Dummy, "Selections");
+    Camera_Group : constant Gui.Group := Gui.Create (Settings, Gui.Vertical,
                                                        Equal_Cells => False, Title => "Camera Settings");
     Exposure_Row    : constant Gui.Group := Gui.Create (Camera_Group, Gui.Horizontal);
     Sensitivity_Row : Gui.Group;
@@ -130,12 +130,16 @@ procedure Gui_Test is
     Reset, Toggle, Change : Gui.Button with Unreferenced;
   begin
     Gui.Create_Label (Exposure_Row, "Exposure");
-    Exposure_Box := Gui.Create (Exposure_Row, Selection_Changed'unrestricted_access,
-                                Style => [others => False]);
+    Exposure_Box := Gui.Create (Exposure_Row,
+                                Name    => "",
+                                Handler => Selection_Changed'unrestricted_access,
+                                Style   => [others => False]);
     Sensitivity_Row := Gui.Create (Camera_Group, Gui.Horizontal);
     Gui.Create_Label (Sensitivity_Row, "Sensitivity");
-    Sensitivity_Box := Gui.Create (Sensitivity_Row, Selection_Changed'unrestricted_access,
-                                   Style => [others => False]);
+    Sensitivity_Box := Gui.Create (Sensitivity_Row,
+                                   Name    => "",
+                                   Handler => Selection_Changed'unrestricted_access,
+                                   Style   => [others => False]);
     Populate_Exposures;
     Gui.Add_Text (Sensitivity_Box, "100");
     Gui.Add_Text (Sensitivity_Box, "400");
@@ -152,20 +156,19 @@ procedure Gui_Test is
 
 
   procedure Test_Titled_Controls is
-    Page    : constant Gui.Page := Gui.Add_Page ("Titles");
-    Content : constant Gui.Group := Gui.Create (Page, Gui.Vertical, Expand => Gui.Single, Equal_Cells => False);
+    Content : constant Gui.Group := Gui.Create (Page, "Titles");
     Nested  : Gui.Group;
     Ra, Dec, Untitled, Other : Gui.Plain_Edit_Box with Unreferenced;
     Camera : Gui.Plain_Combo_Box;
   begin
-    Ra := Gui.Create (Content, "16h 41m 40s", Title => "RA");
-    Dec := Gui.Create (Content, "+36 27 54", Title => "Declination");
-    Camera := Gui.Create (Content, Title => "Camera");
+    Ra := Gui.Create (Content, "RA", "16h 41m 40s");
+    Dec := Gui.Create (Content, "Declination", "+36 27 54");
+    Camera := Gui.Create (Content, "Camera");
     Gui.Add_Text (Camera, "Canon EOS 6D");
     Gui.Select_Text (Camera, "Canon EOS 6D");
-    Untitled := Gui.Create (Content, "Untitled edit box");
+    Untitled := Gui.Create (Content, Initial_Text => "Untitled edit box");
     Nested := Gui.Create (Content, Gui.Vertical, Equal_Cells => False, Title => "Independent group");
-    Other := Gui.Create (Nested, "245 12 30", Title => "Az");
+    Other := Gui.Create (Nested, "Az", "245 12 30");
   end Test_Titled_Controls;
 
 
@@ -420,11 +423,10 @@ procedure Gui_Test is
 
 
   procedure Test_Targets is
-    Target_Page : constant Gui.Page := Gui.Add_Page ("Targets");
-    Content     : constant Gui.Group := Gui.Create (Target_Page, Gui.Vertical,
-                                                    Expand => Gui.Single, Equal_Cells => False);
-    Buttons     : Gui.Group;
-    Name, Kind  : Gui.Column with Unreferenced;
+    Dummy      : Gui.Page;
+    Content    : constant Gui.Group := Gui.Create (Dummy, "Targets");
+    Buttons    : Gui.Group;
+    Name, Kind : Gui.Column with Unreferenced;
     Reset, Clear, Add, Remove : Gui.Button with Unreferenced;
   begin
     Targets := Gui.Create (Content,
@@ -524,9 +526,8 @@ procedure Gui_Test is
 
 
   procedure Test_Progress is
-    Progress_Page : constant Gui.Page := Gui.Add_Page ("Progress");
-    Content       : constant Gui.Group := Gui.Create (Progress_Page, Gui.Vertical,
-                                                      Expand => Gui.Single, Equal_Cells => False);
+    Dummy         : Gui.Page;
+    Content       : constant Gui.Group := Gui.Create (Dummy, "Progress");
     Bars          : constant Gui.Group := Gui.Create (Content, Gui.Vertical, Equal_Cells => False);
     Buttons       : Gui.Group;
     Start, Stop, Reset : Gui.Button with Unreferenced;
@@ -577,14 +578,12 @@ procedure Gui_Test is
 
 
   procedure Test_Options is
-    Options_Page : constant Gui.Page := Gui.Add_Page ("Options");
-    Options      : constant Gui.Group := Gui.Create (Options_Page, Gui.Vertical,
-                                                     Expand => Gui.Single, Equal_Cells => False);
-    Calibration  : constant Gui.Group := Gui.Create (Options, Gui.Vertical, Equal_Cells => False,
-                                                     Title => "Calibration");
-    Buttons      : constant Gui.Group := Gui.Create (Options, Gui.Vertical);
-    Reset        : Gui.Button with Unreferenced;
-    Toggle       : Gui.Button with Unreferenced;
+    Dummy       : Gui.Page;
+    Options     : constant Gui.Group := Gui.Create (Dummy, "Options");
+    Calibration : constant Gui.Group := Gui.Create (Options, Gui.Vertical, "Calibration", Equal_Cells => False);
+    Buttons     : constant Gui.Group := Gui.Create (Options, Gui.Vertical);
+    Reset       : Gui.Button with Unreferenced;
+    Toggle      : Gui.Button with Unreferenced;
   begin
     Use_Darks := Gui.Create (Calibration, "Use darks", Options_Changed'unrestricted_access);
     Use_Flats := Gui.Create (Calibration, "Use flats", Options_Changed'unrestricted_access);
@@ -614,9 +613,8 @@ procedure Gui_Test is
 
 
   procedure Test_Messages is
-    Messages_Page : constant Gui.Page := Gui.Add_Page ("Messages");
-    Content       : constant Gui.Group := Gui.Create (Messages_Page, Gui.Vertical,
-                                                      Expand => Gui.Single, Equal_Cells => False);
+    Dummy         : Gui.Page;
+    Content       : constant Gui.Group := Gui.Create (Dummy, "Messages");
     Buttons       : Gui.Group;
     Append_Button : Gui.Button with Unreferenced;
     Clear_Button  : Gui.Button with Unreferenced;
@@ -668,10 +666,7 @@ procedure Gui_Test is
     if Gui.Get_Color_Mode = Gui.Astronomy then
       Gui.Set (Astronomy_Item);
     end if;
-    Page := Gui.Add_Page ("Handbox");
-    Handbox := Gui.Create (Page, Gui.Vertical,
-                           Equal_Cells => False,
-                           Title  => "Handbox");
+    Handbox := Gui.Create (Page, "Handbox");
     Speed := Gui.Create (Handbox, Gui.Horizontal, Equal_Cells => False, Title => "Speed");
     Slower := Gui.Create (Speed, Gui.Arrow_Left, Decrease_Speed'unrestricted_access,
                           Button_Size => Speed_Button_Size);
@@ -702,8 +697,7 @@ procedure Gui_Test is
                         Move_Down'unrestricted_access,
                         Expand => True);
     Gui.Space (Bottom);
-    Slider_Page := Gui.Add_Page ("Sliders");
-    Sliders := Gui.Create (Slider_Page, Gui.Vertical, Expand => Gui.Single, Equal_Cells => False);
+    Sliders := Gui.Create (Slider_Page, "Sliders");
     Slider_Group := Gui.Create (Sliders, Gui.Vertical, Equal_Cells => False, Title => "Horizontal slider");
     Slider_Row := Gui.Create (Slider_Group, Gui.Horizontal, Equal_Cells => False);
     Slider := Gui.Create (Slider_Row, Slider_Changed'unrestricted_access);

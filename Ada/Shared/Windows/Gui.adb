@@ -617,6 +617,7 @@ package body Gui is
   type Child_Information is record
     Is_Frame                 : Boolean := False;
     Is_Value_Box             : Boolean := False;
+    Is_Compact_Value         : Boolean := False;
     Is_Label                 : Boolean := False;
     Hold_Installed           : Boolean := False;
     Event_Handler            : Button_Event_Handler := null;
@@ -3370,6 +3371,8 @@ package body Gui is
           Class_Name := Wide_Text_Address_Of ("Static");
           if The_Child.Is_Value_Box then
             Window_Style := Window_Style + Win32.Winuser.WS_BORDER + Ss_Center + Ss_Centerimage + Ss_Noprefix;
+          elsif The_Child.Is_Compact_Value then
+            Window_Style := Window_Style + Ss_Center + Ss_Centerimage + Ss_Noprefix;
           elsif The_Child.Is_Label then
             Window_Style := Window_Style + Ss_Centerimage + Ss_Noprefix;
           end if;
@@ -3446,7 +3449,7 @@ package body Gui is
                     Win32.Winuser.WM_SETFONT,
                     To_Wparam (Send_Message (The_Status_Line, Win32.Winuser.WM_GETFONT, 0, 0)),
                     Win32.FALSE);
-    elsif The_Child.Is_Label then
+    elsif The_Child.Is_Label or The_Child.Is_Compact_Value then
       Set_Font_For (The_Child.The_Handle, The_Title_Font);
     else
       Set_Font_For (The_Child.The_Handle);
@@ -5478,10 +5481,10 @@ package body Gui is
   end Setting;
 
 
-  procedure Add_Page (Page_Item   : Page;
-                      Input_Title : String) is
-                      Title     : aliased constant String := Input_Title & Nul;
-                      Tab_Info  : Win32.Comctl.Tc_Item;
+  procedure Add_New_Page (Page_Item   : Page;
+                          Input_Title : String) is
+    Title     : aliased constant String := Input_Title & Nul;
+    Tab_Info  : Win32.Comctl.Tc_Item;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
     function Convert is new Ada.Unchecked_Conversion (Page, Win32.LPARAM);
     use type Win32.UINT;
@@ -5499,73 +5502,25 @@ package body Gui is
                   Win32.Comctl.Tcm_Insertitem,
                   Win32.WPARAM(Nr_Of_Pages),
                   Convert(Tab_Info'address));
-  end Add_Page;
+  end Add_New_Page;
 
 
-  function Add_Page (Title                : String;
-                     Style                : Page_Style     := Default_Page_Style;
-                     Handler              : Action_Routine := null;
-                     Minimum_Button_Width : Natural        := Default_Button_Width) return Page is
-                     The_Page             : constant Page := new Page_Information;
+  function Create (The_Page             : out Page;
+                   Title                : String;
+                   Handler              : Action_Routine := null;
+                   Style                : Page_Style     := Default_Page_Style;
+                   Minimum_Button_Width : Natural        := Default_Button_Width) return Group is
   begin
+    if Layout_Complete then
+      raise Sequence_Error;
+    end if;
+    The_Page := new Page_Information;
     The_Page.The_Style := Style;
     The_Page.The_Action := Handler;
     The_Page.Minimum_Button_Width := Win32.INT(Minimum_Button_Width);
-    Add_Page (The_Page, Title);
-    return The_Page;
-  end Add_Page;
-
-
-  procedure Remove_Page (Page_Item  : Page) is
-                         Next_Page : Natural;
-                         Tab_Info  : aliased Win32.Comctl.Tc_Item;
-    function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
-    function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, System.Address);
-  begin
-    if Nr_Of_Pages = 0 then
-      return;  -- Nothing to do
-    else -- search for it
-      for Page_Number in 0 .. Nr_Of_Pages - 1 loop -- Search for matching page
-        Tab_Info.Mask := Win32.Comctl.Tcif_Param;
-        Send_Message (Win32.Windef.HWND(The_Tabs),
-                      Win32.Comctl.Tcm_Getitem,
-                      Win32.WPARAM(Page_Number),
-                      Convert(Tab_Info'address));
-        if Page_Item = Page(Page_Conversion.To_Pointer (Convert (Tab_Info.Lparam))) then -- found it
-          Send_Message (Win32.Windef.HWND(The_Tabs),
-                        Win32.Comctl.Tcm_Deleteitem,
-                        Win32.WPARAM(Page_Number), 0);
-          Nr_Of_Pages := Nr_Of_Pages - 1;
-          Next_Page := Page_Number;
-          if Next_Page >= Nr_Of_Pages then -- wrap around to first
-            Next_Page := 0;
-          end if;
-          exit;
-        end if;
-      end loop;
-    end if;
-    if Current_Page = Page_Item then
-      Make_Invisible (Current_Page);
-      if Nr_Of_Pages = 0 then
-        Current_Page := null;
-      else -- After removing current page goto next
-        Tab_Info.Mask := Win32.Comctl.Tcif_Param;
-        Send_Message (Win32.Windef.HWND(The_Tabs),
-                      Win32.Comctl.Tcm_Getitem,
-                      Win32.WPARAM(Next_Page),
-                      Convert(Tab_Info'address));
-        Current_Page := Page(Page_Conversion.To_Pointer (Convert (Tab_Info.Lparam)));
-        Make_Visible (Current_Page);
-        Send_Message (Win32.Windef.HWND(The_Tabs),
-                      Win32.Comctl.Tcm_Setcursel,
-                      Win32.WPARAM(Next_Page),0);
-      end if;
-    end if;
-    if Nr_Of_Pages = 1 then -- Remove tabs
-      Make_Invisible (The_Tabs);
-    end if;
-    Redraw_Main_Window;
-  end Remove_Page;
+    Add_New_Page (The_Page, Title);
+    return Create (The_Page, Gui.Vertical, Expand => Gui.Single, Equal_Cells => False);
+  end Create;
 
 
   function Create_Button (Parent_Page        : Page;
@@ -5615,16 +5570,6 @@ package body Gui is
     if Ok_Text /= "" then
       Unused := Create_Button (The_Page, Ok_Text, Pop_Up_Button'access, Default_Button_Width, False, Stop_Symbol);
     end if;
-    return The_Page;
-  end Create;
-
-
-  function Create (Style   : Page_Style     := Default_Page_Style;
-                   Handler : Action_Routine := null ) return Page is
-                   The_Page   : constant Page := new Page_Information;
-  begin
-    The_Page.The_Style := Style;
-    The_Page.The_Action := Handler;
     return The_Page;
   end Create;
 
@@ -5788,9 +5733,7 @@ package body Gui is
 
   function Frame_Margin (Frame : Boolean; Title : String) return Natural is
   begin
-    if Title /= "" then
-      return 16;
-    elsif Frame then
+    if Frame or else Title /= "" then
       return 8;
     end if;
     return 0;
@@ -5814,11 +5757,11 @@ package body Gui is
 
   function Create (Parent      : Page;
                    Arrangement : Orientation;
+                   Title       : String       := "";
                    Expand      : Expansion    := Fixed;
                    Equal_Cells : Boolean      := True;
                    Ratio       : Aspect_Ratio := Unrestricted;
-                   Frame       : Boolean      := False;
-                   Title       : String       := "") return Group is
+                   Frame       : Boolean      := False) return Group is
 
     Margin        : constant Natural := Frame_Margin (Frame, Title);
     Minimum_Width : constant Natural := (if Title = "" then 0
@@ -5829,6 +5772,7 @@ package body Gui is
                                                     Weight        => Expansion'pos (Expand),
                                                     Equal_Cells   => Equal_Cells,
                                                     Margin        => Margin,
+                                                    Top_Margin    => (if Title /= "" then 16 else Margin),
                                                     Minimum_Width => Minimum_Width,
                                                     Aspect_Ratio  => Float(Ratio));
     use type Gui.Layout.Element;
@@ -5849,11 +5793,11 @@ package body Gui is
 
   function Create (Parent      : Group;
                    Arrangement : Orientation;
+                   Title       : String       := "";
                    Expand      : Expansion    := Fixed;
                    Equal_Cells : Boolean      := True;
                    Ratio       : Aspect_Ratio := Unrestricted;
-                   Frame       : Boolean      := False;
-                   Title       : String       := "") return Group is
+                   Frame       : Boolean      := False) return Group is
 
     Margin        : constant Natural := Frame_Margin (Frame, Title);
     Minimum_Width : constant Natural := (if Title = "" then 0
@@ -5864,6 +5808,7 @@ package body Gui is
                                                     Weight        => Expansion'pos (Expand),
                                                     Equal_Cells   => Equal_Cells,
                                                     Margin        => Margin,
+                                                    Top_Margin    => (if Title /= "" then 16 else Margin),
                                                     Minimum_Width => Minimum_Width,
                                                     Aspect_Ratio  => Float(Ratio));
   begin
@@ -6075,19 +6020,29 @@ package body Gui is
   function Create_Value (Parent        : Group;
                          Initial_Text  : String;
                          Minimum_Width : Positive := 90;
-                         Expand        : Boolean := True) return Value_Box is
+                         Expand        : Boolean := True;
+                         Compact       : Boolean := False) return Value_Box is
                          Text          : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
                          Result        : constant Value_Box := (Ptr => new Child_Information);
   begin
     if Layout_Complete then
       raise Sequence_Error;
     end if;
-    Result.Ptr.Is_Value_Box := True;
+    Result.Ptr.Is_Value_Box := not Compact;
+    Result.Ptr.Is_Compact_Value := Compact;
     Result.Ptr.The_Kind := Static_Child;
     Result.Ptr.The_Window_Id := Next_Child_Id;
     Result.Ptr.Initial_Title := Win32.Addr(Text);
     Create (Result.Ptr, Parent.Owner);
-    Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => Boolean'pos (Expand));
+    if Compact then
+      declare
+        Width : constant Natural := Button_Width (Initial_Text, Minimum_Width, Padding => 2, Font => The_Title_Font);
+      begin
+        Result.Ptr.Layout_Node := Layout.Control ((Width, 24), Weight => Boolean'pos (Expand));
+      end;
+    else
+      Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => Boolean'pos (Expand));
+    end if;
     Layout.Append (Parent.Node, Result.Ptr.Layout_Node);
     return Result;
   end Create_Value;
@@ -6323,18 +6278,18 @@ package body Gui is
   end Click_Kind_Of;
 
 
-  function Create (Parent                : Group;
-                   Get_Text              : access function (For_Column       : Natural;
-                   With_Information      : Information) return String;
-                   Get_Color             : Color_Handler := null;
-                   Compare               : Sort_Routine := null;
-                   Click_Handler         : access procedure (Item : Information) := null;
-                   Click                 : Click_Kind := Double_Click;
-                   Use_Proportional_Font : Boolean := True;
-                   Color_Background      : Boolean := False;
-                   Minimum_Width         : Positive := 240;
-                   Minimum_Height        : Positive := 120) return List_View is
-                   The_List_View         : constant List_View := List_View'(Ptr => new Child_Information);
+  function Create (Parent            : Group;
+                   Get_Text          : access function (For_Column       : Natural;
+                   With_Information  : Information) return String;
+                   Get_Color         : Color_Handler := null;
+                   Compare           : Sort_Routine := null;
+                   Click_Handler     : access procedure (Item : Information) := null;
+                   Click             : Click_Kind := Double_Click;
+                   Proportional_Font : Boolean := True;
+                   Color_Background  : Boolean := False;
+                   Minimum_Width     : Positive := 240;
+                   Minimum_Height    : Positive := 120) return List_View is
+                   The_List_View     : constant List_View := List_View'(Ptr => new Child_Information);
     function Convert is new Ada.Unchecked_Conversion (Text_Handler, Action_Routine);
   begin
     if Layout_Complete then
@@ -6347,7 +6302,7 @@ package body Gui is
     The_List_View.Ptr.The_Sort_Routine := Compare;
     The_List_View.Ptr.The_Click_Routine := Convert(Click_Handler);
     The_List_View.Ptr.The_Click_Kind := Click_Kind_Of (Click);
-    The_List_View.Ptr.Use_Proportional_Font := Use_Proportional_Font;
+    The_List_View.Ptr.Use_Proportional_Font := Proportional_Font;
     The_List_View.Ptr.Color_Background := Color_Background;
     Create (The_List_View.Ptr, Parent.Owner);
     The_List_View.Ptr.Layout_Node := Layout.Control ((Minimum_Width, Minimum_Height), Weight => 1);
@@ -6747,13 +6702,13 @@ package body Gui is
 
 
   function Create (Parent        : Group;
+                   Name          : String := "";
                    Initial_Text  : String := "";
                    Is_Modifiable : Boolean := False;
-                   Minimum_Width : Positive := 90;
-                   Title         : String := "") return Plain_Edit_Box is
-                   Text          : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
-                   Result        : constant Plain_Edit_Box := (Ptr => new Child_Information);
-                   Content : constant Group := Titled_Parent (Parent, Title);
+                   Minimum_Width : Positive := 90) return Plain_Edit_Box is
+    Text    : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
+    Result  : constant Plain_Edit_Box := (Ptr => new Child_Information);
+    Content : constant Group := Titled_Parent (Parent, Name);
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -6763,7 +6718,7 @@ package body Gui is
     Result.Ptr.Initial_Title := Win32.Addr(Text);
     Result.Ptr.Is_Modifiable := Is_Modifiable;
     Create (Result.Ptr, Content.Owner);
-    Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => (if Title = "" then 0 else 1));
+    Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => (if Name = "" then 0 else 1));
     Layout.Append (Content.Node, Result.Ptr.Layout_Node);
     return Result;
   end Create;
@@ -6864,7 +6819,7 @@ package body Gui is
 
 
   function Create  (Parent_Page   : Page;
-                    Title         : String;
+                    Name          : String;
                     Initial_Text  : String;
                     Handler       : Action_Routine := null;
                     Is_Password   : Boolean := False;
@@ -6874,7 +6829,7 @@ package body Gui is
                     Text               : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
                     The_Edit_Box       : constant Checked_Edit_Box := Checked_Edit_Box'(Ptr => new Child_Information);
   begin
-    The_Edit_Box.Ptr.Buddy_Child := Buddy_For (The_Text      => To_Wide (Title),
+    The_Edit_Box.Ptr.Buddy_Child := Buddy_For (The_Text      => To_Wide (Name),
                                                The_Text_Size => Title_Size,
                                                Is_Automatic  => (Size = Automatic) and (Title_Size = Automatic),
                                                The_Kind      => Check_Box_Child,
@@ -6914,12 +6869,12 @@ package body Gui is
 
 
   function Create (Parent        : Group;
+                   Name          : String := "";
                    Handler       : Action_Routine := null;
                    Style         : Combo_Style := Default_Combo_Style;
-                   Minimum_Width : Positive := 100;
-                   Title         : String := "") return Plain_Combo_Box is
-                   Result             : constant Plain_Combo_Box := (Ptr => new Child_Information);
-                   Content : constant Group := Titled_Parent (Parent, Title);
+                   Minimum_Width : Positive := 100) return Plain_Combo_Box is
+    Result  : constant Plain_Combo_Box := (Ptr => new Child_Information);
+    Content : constant Group := Titled_Parent (Parent, Name);
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -6930,7 +6885,7 @@ package body Gui is
     Result.Ptr.Is_Sorted := Style (Sorted);
     Result.Ptr.The_Action_Routine := Handler;
     Create (Result.Ptr, Content.Owner);
-    Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => (if Title = "" then 0 else 1));
+    Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => (if Name = "" then 0 else 1));
     Layout.Append (Content.Node, Result.Ptr.Layout_Node);
     return Result;
   end Create;
@@ -7058,7 +7013,7 @@ package body Gui is
 
 
   function Create  (Parent_Page : Page;
-                    Title       : String;
+                    Name        : String;
                     Handler     : Action_Routine := null;
                     Style       : Combo_Style := Default_Combo_Style;
                     Size        : Natural := Automatic;
@@ -7066,7 +7021,7 @@ package body Gui is
     The_Checked_Combo_Box : constant Checked_Combo_Box := Checked_Combo_Box'(Ptr => new Child_Information);
   begin
     The_Checked_Combo_Box.Ptr.Buddy_Child
-      := Buddy_For (The_Text      => To_Wide (Title),
+      := Buddy_For (The_Text      => To_Wide (Name),
                     The_Text_Size => Title_Size,
                     Is_Automatic  => (Size = Automatic) and (Title_Size = Automatic),
                     The_Kind      => Check_Box_Child,

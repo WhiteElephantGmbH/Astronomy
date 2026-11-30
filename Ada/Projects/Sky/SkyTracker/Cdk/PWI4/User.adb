@@ -21,10 +21,8 @@ with Application;
 with Cwe;
 with Gui.Enumeration_Menu_Of;
 with Gui.Radio_Menu_Of;
-with Gui.Registered;
 with Lexicon;
 with Name.Catalog;
-with Persistent;
 with Remote;
 with Sky.Catalog;
 with Targets.Filter;
@@ -543,16 +541,6 @@ package body User is
   end Select_Target;
 
 
-  type Display_Data is record
-    Width : Natural;
-  end record;
-
-  package Persistent_Display is new Persistent (Display_Data, "Display");
-
-  The_Persistent_Display_Data : Persistent_Display.Data;
-
-  The_Display_Data : Display_Data renames The_Persistent_Display_Data.Storage;
-
   The_Targets_Column : Gui.Column;
 
 
@@ -574,44 +562,35 @@ package body User is
 
     Windows_Width  : constant := 310;
     Windows_Height : constant := 800;
-    Minimum_Width  : constant := 200;
-    Separation     : constant := 10;
 
     procedure Create_Interface is
 
       procedure Define_Page is
+
         Target_Image : constant String  := Lexicon.Image_Of (Lexicon.Target);
-        Target_Size  : constant Natural := Gui.Text_Size_Of (Target_Image) + Separation;
-      begin
-        Page := Gui.Add_Page (The_Title  => Lexicon.Image_Of (Lexicon.Ocular),
-                              The_Style  => [Gui.Buttons_Fill_Horizontally => True,
-                                             Gui.Buttons_Fill_Vertically   => False]);
-        Left_Button := Gui.Create (Page, "", Perform_Left'access);
+
+        Page_Group   : constant Gui.Group := Gui.Create (Page, Lexicon.Image_Of (Lexicon.Ocular));
+        Button_Group : constant Gui.Group := Gui.Create (Page_Group, Gui.Horizontal);
+
+       begin
+        Left_Button := Gui.Create (Button_Group, Handler => Perform_Left'access);
         Gui.Disable (Left_Button);
-        Right_Button := Gui.Create (Page, "", Perform_Right'access);
+        Right_Button := Gui.Create (Button_Group, Handler => Perform_Right'access);
         Gui.Disable (Right_Button);
 
-        Progress_Bar := Gui.Create (Page);
+        Progress_Bar := Gui.Create (Page_Group);
         Gui.Define_Range (Progress_Bar, Natural(Percent'last));
 
-        Target := Gui.Create (Page, Target_Image, "", The_Title_Size => Target_Size, Is_Modifiable  => False);
-        Description := Gui.Create (Page, "", "", Is_Modifiable  => False);
+        Target := Gui.Create (Page_Group, Target_Image);
+        Description := Gui.Create (Page_Group);
 
-        Display := Gui.Create (Parent_Page           => Page,
-                               The_Text_Handler      => Display_Text_Handler'access,
-                               The_Click_Routine     => Select_Target'access,
-                               The_Click_Kind        => Gui.Single_Click,
-                               Use_Proportional_Font => True);
-        if Persistent_Display.Storage_Is_Empty then
-          The_Display_Data := (Width => Windows_Width - 35);
-        end if;
-        if The_Display_Data.Width < Minimum_Width then
-          The_Display_Data.Width := Minimum_Width;
-        end if;
-        The_Targets_Column := Gui.Add_Column (The_List_View     => Display,
-                                              The_Title         => "",
-                                              The_Width         => The_Display_Data.Width,
-                                              The_Justification => Gui.Left);
+        Display := Gui.Create (Parent            => Page_Group,
+                               Get_Text          => Display_Text_Handler'access,
+                               Click_Handler     => Select_Target'access,
+                               Click             => Gui.Single_Click,
+                               Proportional_Font => True);
+
+        The_Targets_Column := Gui.Add_Column (Display);
       end Define_Page;
 
     begin -- Create_Interface
@@ -631,7 +610,6 @@ package body User is
 
     procedure Termination is
     begin
-      The_Display_Data.Width := Gui.Width_Of (The_Targets_Column);
       Signal_Action (Close);
       Log.Write ("Teminating");
       The_Termination_Handler.all;
@@ -642,12 +620,12 @@ package body User is
 
   begin -- Execute
     Action_Routine := The_Action_Handler;
-    Gui.Registered.Execute (The_Application_Name    => Application.Title,
-                            The_Startup_Routine     => Create_Interface'access,
-                            The_Termination_Routine => Termination'access,
-                            Initial_Metrics         => (Width  => Windows_Width,
-                                                        Height => Windows_Height,
-                                                        others => <>));
+    Gui.Execute (Application_Name    => Application.Title,
+                 Startup_Routine     => Create_Interface'access,
+                 Termination_Routine => Termination'access,
+                 Initial_Metrics     => (Width  => Windows_Width,
+                                         Height => Windows_Height,
+                                         others => <>));
     Log.Write ("Teminated");
   end Execute;
 
