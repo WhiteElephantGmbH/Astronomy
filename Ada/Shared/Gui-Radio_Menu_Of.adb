@@ -25,14 +25,14 @@ package body Gui.Radio_Menu_Of is
 
   type Item_List_Access is access Item_List;
 
-  type Item_Lists is array (Group) of Item_List_Access;
+  type Item_Lists is array (Menu_Group) of Item_List_Access;
 
   The_Menu   : Menu;
   The_Images : Images;
   The_Lists  : Item_Lists;
 
   Handle_For     : Handler;
-  The_Group      : Group := Group'first;
+  The_Group      : Menu_Group := Menu_Group'first;
   Is_Initialized : Boolean := False;
 
 
@@ -53,7 +53,7 @@ package body Gui.Radio_Menu_Of is
         Name : constant String := String'(The_Images(The_Group)(Positive(The_Index)));
       begin
         if Item /= null then
-          --Gui.Dispose_Menu_Item (Item.all); -- !!! keep for Windows ?
+          Gui.Dispose_Menu_Item (Item.all); -- !!! keep for Windows ?
           Dispose (Item);
         end if;
         Item := new Radio_Menu_Item'(Add_Menu_Item (Name,
@@ -82,14 +82,14 @@ package body Gui.Radio_Menu_Of is
     The_Menu := Add_Menu (Menu_Name);
     The_Images := Name_Lists;
     Handle_For := The_Handler;
-    for The_Group in Group loop
-      The_Lists(The_Group) := new Item_List(0 .. Element(The_Images(The_Group).Length) - 1);
+    for The_Menu_Group in Menu_Group loop
+      The_Lists(The_Menu_Group) := new Item_List(0 .. Element(The_Images(The_Menu_Group).Length) - 1);
     end loop;
     Initialize_Group;
   end Create;
 
 
-  procedure Set (To : Group) is
+  procedure Set (To : Menu_Group) is
   begin
     if Is_Initialized and then To /= The_Group then
       Delete_Group;

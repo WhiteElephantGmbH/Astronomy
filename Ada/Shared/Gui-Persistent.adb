@@ -81,21 +81,39 @@ package body Gui.Persistent is
   end Termination;
 
 
-  procedure Create (Title               : String;
-                    Termination_Routine : Action_Routine;
-                    Initial_Metrics     : Window_Metrics;
-                    Always_Topmost      : Boolean) is
+  procedure Do_Create (Title               : String;
+                       Termination_Routine : Action_Routine;
+                       Initial_Metrics     : Window_Metrics;
+                       Always_Topmost      : Boolean) is
 
   begin
     if Persistent_Metrics.Storage_Is_Empty then
       The_Metrics := Initial_Metrics;
     end if;
     The_Termination_Routine := Termination_Routine;
-    Gui.Create (Title,
-                Termination'access,
-                The_Metrics,
-                Always_Topmost);
-  end Create;
+    Create (Title,
+            Termination'access,
+            The_Metrics,
+            Always_Topmost);
+  end Do_Create;
+
+
+  package Persistent_Detached_Fullscreen is new Standard.Persistent (Boolean, "Detached_Fullscreen");
+
+  The_Detached_Fullscreen_Data : Persistent_Detached_Fullscreen.Data;
+
+
+  function Stored_Detached_Fullscreen return Boolean is
+  begin
+    return The_Detached_Fullscreen_Data.Storage;
+  end Stored_Detached_Fullscreen;
+
+
+  procedure Save_Detached_Fullscreen (Fullscreen : Boolean) is
+  begin
+    The_Detached_Fullscreen_Data.Storage := Fullscreen;
+    Persistent_Detached_Fullscreen.Save (The_Detached_Fullscreen_Data);
+  end Save_Detached_Fullscreen;
 
 
   package Persistent_Detached_Metrics is new Standard.Persistent (Window_Metrics, "Detached_Metrics");
@@ -110,18 +128,21 @@ package body Gui.Persistent is
   end Save_Detached_Metrics;
 
 
-  function Create (Title           : String;
-                   Initial_Metrics : Window_Metrics := Default_Metrics) return Detached_Window is
+  function Do_Create (Title           : String;
+                      Initial_Metrics : Window_Metrics := Default_Metrics) return Detached_Window is
   begin
     if The_Detached_Metrics = Default_Metrics then
       The_Detached_Metrics := Initial_Metrics;
     end if;
     return Create (Title, The_Detached_Metrics, Save_Detached_Metrics'access);
-  end Create;
+  end Do_Create;
 
 begin
   if Persistent_Color_Mode.Storage_Is_Empty then
     The_Color_Mode_Data.Storage := Normal;
+  end if;
+  if Persistent_Detached_Fullscreen.Storage_Is_Empty then
+    The_Detached_Fullscreen_Data.Storage := False;
   end if;
   if Persistent_Detached_Metrics.Storage_Is_Empty then
     The_Detached_Metrics := Default_Metrics;

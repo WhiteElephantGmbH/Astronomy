@@ -18,25 +18,25 @@ pragma Style_Astronomy;
 with Text;
 
 generic
-  type Group is (<>);
-package Gui_N.Radio_Menu_Of is
+  type Menu_Group is (<>);
+package Gui.Radio_Menu_Of is
 
   type Element is new Natural;
 
-  type Handler is access procedure (From : Group;
+  type Handler is access procedure (From : Menu_Group;
                                     Item : String);
 
-  type Images is array (Group) of Text.Vector;
+  type Images is array (Menu_Group) of Text.Vector;
 
   procedure Create (Menu_Name   : String;
                     Name_Lists  : Images;
                     The_Handler : Handler);
   -- Postcondition: Set to first group
 
-  procedure Set (To : Group);
+  procedure Set (To : Menu_Group);
 
   procedure Enable;
 
   procedure Disable;
 
-end Gui_N.Radio_Menu_Of;
+end Gui.Radio_Menu_Of;

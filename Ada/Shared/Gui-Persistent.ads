@@ -17,17 +17,21 @@ pragma Style_Astronomy;
 
 private package Gui.Persistent is
 
-  procedure Create (Title               : String;
-                    Termination_Routine : Action_Routine;
-                    Initial_Metrics     : Window_Metrics;
-                    Always_Topmost      : Boolean);
+  procedure Do_Create (Title               : String;
+                       Termination_Routine : Action_Routine;
+                       Initial_Metrics     : Window_Metrics;
+                       Always_Topmost      : Boolean);
 
-  function Create (Title           : String;
-                   Initial_Metrics : Window_Metrics := Default_Metrics) return Detached_Window;
+  function Do_Create (Title           : String;
+                      Initial_Metrics : Window_Metrics := Default_Metrics) return Detached_Window;
 
   function Stored_Color_Mode return Color_Mode;
 
   procedure Save_Color_Mode (Mode : Color_Mode);
+
+  function Stored_Detached_Fullscreen return Boolean;
+
+  procedure Save_Detached_Fullscreen (Fullscreen : Boolean);
 
   type Column_Widths is array (Positive range <>) of Natural;
 

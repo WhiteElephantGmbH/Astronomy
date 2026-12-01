@@ -140,7 +140,7 @@ package body Telescope is
     function Control_Data return Http_Server.Control_Data is
       ((Window_Minimized => User.Window_Minimized));
 
-    function Mount_Data return Server.Mount_Data is
+    function Server_Mount_Data return Server.Mount_Data is
       (if The_Data.Status > Homing then
         (Exists       => True,
          Axis0        => Server.Degrees(The_Data.Mount.Axis0),
@@ -151,7 +151,7 @@ package body Telescope is
 
     use type Device.Microns;
 
-    function Focuser_Data return Server.Focuser_Data is
+    function Server_Focuser_Data return Server.Focuser_Data is
       ((Exists       => The_Data.Focuser.Exists,
         Moving       => The_Data.Focuser.Moving,
         Max_Position => Natural(The_Data.Focuser.Max_Position),
@@ -159,7 +159,7 @@ package body Telescope is
         Position     => (if The_Data.Focuser.Position > 0.0 then Natural(The_Data.Focuser.Position) else 0),
         Set_Position => Focuser_Goto'access));
 
-    function Rotator_Data return Server.Rotator_Data is
+    function Server_Rotator_Data return Server.Rotator_Data is
      ((Exists             => The_Data.Focuser.Exists,
        Moving             => The_Data.Rotator.Moving,
        Slewing            => The_Data.Rotator.Slewing,
@@ -174,9 +174,9 @@ package body Telescope is
     Server.Set_State (Text.Legible_Of (The_Data.Status'image));
     Server.Set_Moving (Speed => The_Data.Moving_Speed);
     Server.Set (Position => Server.Mirror_Position'val(Device.M3.Position'pos(The_Data.M3.Position)));
-    Server.Set (Mount_Data);
-    Server.Set (Focuser_Data);
-    Server.Set (Rotator_Data);
+    Server.Set (Server_Mount_Data);
+    Server.Set (Server_Focuser_Data);
+    Server.Set (Server_Rotator_Data);
   end Set_Server_Information;
 
 
@@ -488,15 +488,15 @@ package body Telescope is
     end Set_Satellite_Wrap_Position;
 
 
-    procedure Define_Sideral_Speeds (Position : Earth.Direction) is
+    procedure Define_Sideral_Speeds (For_Position : Earth.Direction) is
       use type Time.Ut;
       use type Earth.Direction;
       use type Angle.Signed;
       use type Angle.Degrees;
-      Actual_Direction : constant Space.Direction := Objects.Direction_Of (Position, Time.Universal);
+      Actual_Direction : constant Space.Direction := Objects.Direction_Of (For_Position, Time.Universal);
       One_Second_Later : constant Time.Value := Time.Lmst_Of (Time.Universal + Duration'(1.0));
       New_Position     : constant Earth.Direction := Objects.Direction_Of (Actual_Direction, One_Second_Later);
-      Delta_Position   : constant Earth.Direction := Position - New_Position;
+      Delta_Position   : constant Earth.Direction := For_Position - New_Position;
     begin
       Sideral_Correction_Alt := Device.Speed(Angle.Degrees'(+Angle.Signed'(+Earth.Alt_Of (Delta_Position)))
                                              * Seconds_Per_Hour);
@@ -579,10 +579,10 @@ package body Telescope is
     end Goto_Waiting_Position;
 
 
-    procedure Follow_Neo (Id : Name.Id) is
+    procedure Follow_Neo (Name_Id : Name.Id) is
     begin
       Log.Write ("Follow NEO");
-      Mount.Follow_Tle (Id);
+      Mount.Follow_Tle (Name_Id);
     end Follow_Neo;
 
 
