@@ -334,7 +334,7 @@ procedure Gui_Test is
 
   function Target_Text (For_Column       : Natural;
                         With_Information : Gui.Information) return String is
-    Item : constant Target := Target'val (With_Information);
+    Item : constant Target := Target'val (Gui.Value_Of (With_Information));
   begin
     case For_Column is
     when 0 => return Target'image (Item);
@@ -350,6 +350,26 @@ procedure Gui_Test is
     when others => raise Program_Error;
     end case;
   end Target_Text;
+
+
+  function Target_Color (For_Information : Gui.Information) return Gui.Color is
+    Item : constant Target := Target'val (Gui.Value_Of (For_Information));
+  begin
+    case Item is
+    when M11 | M45 =>
+      return Gui.Blue;
+    when M13 | M3 | M5 | M92 =>
+      return Gui.Green;
+    when M27 | M57 =>
+      return Gui.Magenta;
+    when M31 | M33 | M51 | M63 | M64 | M81 | M82 | M101 | M104 | M110 =>
+      return Gui.Orange;
+    when M1 =>
+      return Gui.Red;
+    when M8 | M16 | M17 | M20 | M42 =>
+      return Gui.Brown;
+    end case;
+  end Target_Color;
 
 
   function Compare_Targets (For_Column         : Natural;
@@ -379,7 +399,7 @@ procedure Gui_Test is
     Gui.Remove_All_From (Targets);
     Present := [others => False];
     for Item in M11 .. M57 loop
-      Gui.Add_Data (Targets, Target'pos (Item));
+      Gui.Add_Data (Targets, Gui.Information_Of (Target'pos (Item)));
       Present(Item) := True;
     end loop;
   end Populate_Targets;
@@ -397,9 +417,9 @@ procedure Gui_Test is
   begin
     for Item in Target loop
       if not Present(Item) then
-        Gui.Add_Data (Targets, Target'pos (Item));
+        Gui.Add_Data (Targets, Gui.Information_Of (Target'pos(Item)));
         Present(Item) := True;
-        Gui.Set_Status_Line ("ADDED: " & Target'image (Item));
+        Gui.Set_Status_Line ("ADDED: " & Target'image(Item));
         return;
       end if;
     end loop;
@@ -412,7 +432,7 @@ procedure Gui_Test is
   begin
     for Item of Selection loop
       Gui.Remove_Data (Targets, Item);
-      Present(Target'val (Item)) := False;
+      Present (Target'val(Gui.Value_Of (Item))) := False;
     end loop;
     if Selection'length = 0 then
       Gui.Set_Status_Line ("NO TARGET SELECTED");
@@ -431,9 +451,10 @@ procedure Gui_Test is
   begin
     Targets := Gui.Create (Content,
                            Target_Text'unrestricted_access,
-                           Compare  => Compare_Targets'unrestricted_access,
+                           Get_Color     => Target_Color'unrestricted_access,
+                           Compare       => Compare_Targets'unrestricted_access,
                            Click_Handler => Target_Selected'unrestricted_access,
-                           Click    => Gui.Single_Click);
+                           Click         => Gui.Single_Click);
     Name := Gui.Add_Column (Targets, "Object");
     Kind := Gui.Add_Column (Targets, "Type");
     Gui.Add_Gridlines (Targets);

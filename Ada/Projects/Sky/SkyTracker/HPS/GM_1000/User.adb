@@ -325,17 +325,17 @@ package body User is
     end Show_Focus_Information;
 
     procedure Show_Time_Information is
-      Information : constant Time.Server.Information := Clock.Actual_Information;
+      Info : constant Time.Server.Information := Clock.Actual_Information;
     begin
-      if Time.Is_Defined (Information.Clock_Time) then
-        Gui.Set_Text (Server_Time, Time.Image_Of (Information.Clock_Time));
-        if Information.Clock.Is_Set then
-          if Information.Clock.Is_Synchronized then
+      if Time.Is_Defined (Info.Clock_Time) then
+        Gui.Set_Text (Server_Time, Time.Image_Of (Info.Clock_Time));
+        if Info.Clock.Is_Set then
+          if Info.Clock.Is_Synchronized then
             Gui.Set_Text (Clock_State, "synchronized");
           else
             Gui.Set_Text (Clock_State, "inaccurate");
           end if;
-          if Information.Clock.Is_Set_From_Pc then
+          if Info.Clock.Is_Set_From_Pc then
             Gui.Set_Text (Clock_Set, "from PC");
           else
             Gui.Set_Text (Clock_Set, "from Mount");
@@ -347,8 +347,8 @@ package body User is
       else
         Gui.Set_Text (Server_Time, "");
       end if;
-      if Information.Mount.Is_Connected then
-        if Information.Mount.Is_Synchronized then
+      if Info.Mount.Is_Connected then
+        if Info.Mount.Is_Synchronized then
           Gui.Set_Text (Mount_State, "synchronized");
         else
           Gui.Set_Text (Mount_State, "connected");

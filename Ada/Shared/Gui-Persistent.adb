@@ -81,21 +81,21 @@ package body Gui.Persistent is
   end Termination;
 
 
-  procedure Create (Title               : String;
-                    Termination_Routine : Action_Routine;
-                    Initial_Metrics     : Window_Metrics;
-                    Always_Topmost      : Boolean) is
+  procedure Do_Create (Title               : String;
+                       Termination_Routine : Action_Routine;
+                       Initial_Metrics     : Window_Metrics;
+                       Always_Topmost      : Boolean) is
 
   begin
     if Persistent_Metrics.Storage_Is_Empty then
       The_Metrics := Initial_Metrics;
     end if;
     The_Termination_Routine := Termination_Routine;
-    Gui.Create (Title,
-                  Termination'access,
-                  The_Metrics,
-                  Always_Topmost);
-  end Create;
+    Create (Title,
+            Termination'access,
+            The_Metrics,
+            Always_Topmost);
+  end Do_Create;
 
 
   package Persistent_Detached_Fullscreen is new Standard.Persistent (Boolean, "Detached_Fullscreen");
@@ -128,14 +128,14 @@ package body Gui.Persistent is
   end Save_Detached_Metrics;
 
 
-  function Create (Title           : String;
-                   Initial_Metrics : Window_Metrics := Default_Metrics) return Detached_Window is
+  function Do_Create (Title           : String;
+                      Initial_Metrics : Window_Metrics := Default_Metrics) return Detached_Window is
   begin
     if The_Detached_Metrics = Default_Metrics then
       The_Detached_Metrics := Initial_Metrics;
     end if;
     return Create (Title, The_Detached_Metrics, Save_Detached_Metrics'access);
-  end Create;
+  end Do_Create;
 
 begin
   if Persistent_Color_Mode.Storage_Is_Empty then

@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                       (c) 2002 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
+-- *                           (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                              *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -15,29 +15,29 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-generic
-  type Element is (<>);
-  The_Kind : Menu_Kind;
-  with function Image_Of (The_Element : Element) return String;
-package Gui_1.Enumeration_Menu_Of is
+private package Gui.Persistent is
 
-  type Handler is access procedure (The_Element : Element);
+  procedure Do_Create (Title               : String;
+                       Termination_Routine : Action_Routine;
+                       Initial_Metrics     : Window_Metrics;
+                       Always_Topmost      : Boolean);
 
-  procedure Create (The_Menu_Name : String;
-                    The_Handler   : Handler);
+  function Do_Create (Title           : String;
+                      Initial_Metrics : Window_Metrics := Default_Metrics) return Detached_Window;
 
-  procedure Enable;
+  function Stored_Color_Mode return Color_Mode;
 
-  procedure Disable;
+  procedure Save_Color_Mode (Mode : Color_Mode);
 
-  procedure Enable (The_Element : Element);
+  function Stored_Detached_Fullscreen return Boolean;
 
-  procedure Disable (The_Element : Element);
+  procedure Save_Detached_Fullscreen (Fullscreen : Boolean);
 
-  procedure Set (The_Element : Element);
-  -- Precondition: The_Kind must be Gui.Checked or Gui.Radio
+  type Column_Widths is array (Positive range <>) of Natural;
 
-  procedure Clear (The_Element : Element);
-  -- Precondition: The_Kind must be Gui.Checked
+  function Widths_Of (Id : String) return Column_Widths;
 
-end Gui_1.Enumeration_Menu_Of;
+  procedure Save_Widths (Id     : String;
+                         Widths : Column_Widths);
+
+end Gui.Persistent;

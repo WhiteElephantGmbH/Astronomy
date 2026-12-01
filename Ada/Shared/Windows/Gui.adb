@@ -20,23 +20,27 @@ with Ada.Strings.Unbounded;
 with Ada.Strings.UTF_Encoding.Wide_Strings;
 with Ada.Unchecked_Conversion;
 with Ada.Unchecked_Deallocation;
-with Log;
 with Gui.Layout;
 with Gui.Persistent;
+with Log;
 with Semaphore;
+with System.Address_To_Access_Conversions;
+with System.Storage_Elements;
 with Win32.Comctl;
 with Win32.Commctrl;
 with Win32.Commdlg;
 with Win32.Shellapi;
 with Win32.Winbase;
+with Win32.Windef;
+with Win32.Wingdi;
 with Win32.Winmain; pragma Elaborate_All (Win32.Winmain);
 with Win32.Winnt;
-with System.Address_To_Access_Conversions;
-with System.Storage_Elements;
+with Win32.Winuser;
 
 package body Gui is
 
-  function Convert is new Ada.Unchecked_Conversion (Long_Long_Integer, Win32.LPCSTR);
+  function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, Information);
+  function Convert is new Ada.Unchecked_Conversion (Value, Win32.LPCSTR);
 
   Icon_Resource : constant Win32.LPCSTR := Convert (1);
 
@@ -88,6 +92,42 @@ package body Gui is
                                fdwQuality         => Win32.Wingdi.DEFAULT_QUALITY,
                                fdwPitchAndFamily  => Win32.Wingdi.DEFAULT_PITCH + Win32.Wingdi.FF_DONTCARE,
                                lpszFace           => Win32.Addr (Title_Font_Name));
+
+
+  subtype Gdi_Color is Win32.Windef.COLORREF;
+
+  -- Gdi colours
+  Gdi_Black   : constant Gdi_Color := Win32.Wingdi.RGB (0,   0,   0);
+  Gdi_Gray    : constant Gdi_Color := Win32.Wingdi.RGB (128, 128, 128);
+  Gdi_Brown   : constant Gdi_Color := Win32.Wingdi.RGB (128, 64,  64);
+  Gdi_Red     : constant Gdi_Color := Win32.Wingdi.RGB (192, 0,   0);
+  Gdi_Olive   : constant Gdi_Color := Win32.Wingdi.RGB (128, 128, 0);
+  Gdi_Orange  : constant Gdi_Color := Win32.Wingdi.RGB (255, 128, 0);
+  Gdi_Yellow  : constant Gdi_Color := Win32.Wingdi.RGB (192, 192, 0);
+  Gdi_Green   : constant Gdi_Color := Win32.Wingdi.RGB (0,   192, 0);
+  Gdi_Cyan    : constant Gdi_Color := Win32.Wingdi.RGB (0,   192, 192);
+  Gdi_Blue    : constant Gdi_Color := Win32.Wingdi.RGB (0,   0,   192);
+  Gdi_Magenta : constant Gdi_Color := Win32.Wingdi.RGB (192, 0,   192);
+  Gdi_White   : constant Gdi_Color := Win32.Wingdi.RGB (255, 255, 255);
+
+
+  function Gdi_Color_Of (Item : Color) return Gdi_Color is
+  begin
+    case Item is
+    when Black   => return Gdi_Black;
+    when Gray    => return Gdi_Gray;
+    when Brown   => return Gdi_Brown;
+    when Red     => return Gdi_Red;
+    when Olive   => return Gdi_Olive;
+    when Orange  => return Gdi_Orange;
+    when Yellow  => return Gdi_Yellow;
+    when Green   => return Gdi_Green;
+    when Cyan    => return Gdi_Cyan;
+    when Blue    => return Gdi_Blue;
+    when Magenta => return Gdi_Magenta;
+    when White   => return Gdi_White;
+    end case;
+  end Gdi_Color_Of;
 
 
   Nul      : constant Character      := Character'first;
@@ -180,11 +220,11 @@ package body Gui is
   Lvm_Get_Header         : constant Win32.UINT := 16#101F#;
   Lvm_Get_Top_Index      : constant Win32.UINT := 16#1027#;
   Lvm_Get_Item_Rect      : constant Win32.UINT := 16#100E#;
-  Progress_Default_Color : constant Color := 16#FF00_0000#;
+  Progress_Default_Color : constant Gdi_Color := 16#FF00_0000#;
 
   The_Color_Mode : Color_Mode := Normal with Atomic;
 
-  Astronomy_Background : constant Color := Win32.Wingdi.RGB (12, 0, 0);
+  Astronomy_Background : constant Gdi_Color := Win32.Wingdi.RGB (12, 0, 0);
   The_Text_Intensity   : Color_Intensity := 192;
 
   Astronomy_Brush : Win32.Windef.HBRUSH := System.Null_Address;
@@ -482,16 +522,16 @@ package body Gui is
       Client_Width := Win32.INT(Rectangle.right - Rectangle.left);
       Client_Height := Win32.INT(Rectangle.bottom - Rectangle.top);
       if Client_Width > 0 and then Client_Height > 0 then
-        if Long_Long_Integer (Client_Width) * Long_Long_Integer (State.Height) <=
-           Long_Long_Integer (Client_Height) * Long_Long_Integer (State.Width)
+        if Value(Client_Width) * Value(State.Height) <=
+           Value(Client_Height) * Value(State.Width)
         then
           Width := Client_Width;
-          Height := Win32.INT(Long_Long_Integer (Client_Width) *
-                               Long_Long_Integer (State.Height) / Long_Long_Integer (State.Width));
+          Height := Win32.INT(Value(Client_Width) *
+                               Value(State.Height) / Value(State.Width));
         else
           Height := Client_Height;
-          Width := Win32.INT(Long_Long_Integer (Client_Height) *
-                              Long_Long_Integer (State.Width) / Long_Long_Integer (State.Height));
+          Width := Win32.INT(Value(Client_Height) *
+                              Value(State.Width) / Value(State.Height));
         end if;
         X := (Client_Width - Width) / 2;
         Y := (Client_Height - Height) / 2;
@@ -562,8 +602,6 @@ package body Gui is
   type Action_Handler_Ptr is access Action_Handler;
   type Termination_Handler_Ptr is access Termination_Handler;
 
-  subtype Thread_Id is Win32.DWORD;
-
   The_Application_Name       : Wide_String_Ptr := new Wide_String'("" & Wide_Nul);
   The_Application_Class_Name : String_Ptr := new String'("" & Nul);
 
@@ -571,7 +609,6 @@ package body Gui is
   Rich_Edit_Dll : Win32.Windef.HINSTANCE := System.Null_Address;
 
   Main_Display            : Display_Ptr;
-  Main_Thread             : Thread_Id := 0;
   The_Action_Handler      : Action_Handler_Ptr;
   The_Termination_Handler : Termination_Handler_Ptr;
   Private_Window          : Win32.Windef.HWND := System.Null_Address;
@@ -589,7 +626,13 @@ package body Gui is
   Id_Tabs           : constant Natural := 51;
   The_Next_Child_Id : Natural := 100;
 
-  function Convert is new Ada.Unchecked_Conversion (Information, Win32.Winnt.HANDLE);
+
+  function Handle_Of (Id : Natural) return Win32.Winnt.HANDLE is
+    function Convert is new Ada.Unchecked_Conversion (Value, Win32.Winnt.HANDLE);
+  begin
+    return Convert (Value(Id));
+  end Handle_Of;
+
 
   type Child_Kind is (Button_Child, Progress_Bar_Child, Track_Bar_Child, Edit_Box_Child,
                       Check_Box_Child, Combo_Box_Child, Static_Child, List_View_Child,
@@ -609,7 +652,7 @@ package body Gui is
 
   type Text_Color_Run is record
     First, Last : Win32.LONG;
-    Original    : Color;
+    Original    : Gdi_Color;
   end record;
 
   package Text_Color_Runs is new Ada.Containers.Indefinite_Vectors (Positive, Text_Color_Run);
@@ -658,7 +701,7 @@ package body Gui is
     Color_Background         : Boolean := False;
     Message_Colors           : Text_Color_Runs.Vector;
     Message_Color_Mode       : Color_Mode := Normal;
-    Progress_Color           : Color := Progress_Default_Color;
+    Progress_Color           : Gdi_Color := Progress_Default_Color;
     Track_Direction          : Orientation := Horizontal;
     Track_Extent             : Natural := 0;
     Track_Minimum            : Natural := 0;
@@ -770,18 +813,6 @@ package body Gui is
   Active_Child : Child_Information_Ptr;
 
   The_Callback_Routine : Action_Routine := null;
-
-  The_Keyboard_Hook         : Win32.Windef.HHOOK := System.Null_Address;
-  The_Key_Handling_Rountine : Key_Handler := null;
-
-  The_Mouse_Hook              : Win32.Windef.HHOOK := System.Null_Address;
-  The_Mouse_Handling_Rountine : Mouse_Handler := null;
-
-
-  function Current_Thread_Id return Thread_Id is
-  begin
-    return Win32.Winbase.GetCurrentThreadId;
-  end Current_Thread_Id;
 
 
   protected Action is
@@ -961,43 +992,43 @@ package body Gui is
   end Set_Text_Intensity;
 
 
-  function Text_Color return Color is
+  function Text_Color return Gdi_Color is
   begin
     case The_Color_Mode is
     when Normal =>
-      return Color(Win32.Winuser.GetSysColor (Win32.Winuser.COLOR_BTNTEXT));
+      return Gdi_Color(Win32.Winuser.GetSysColor (Win32.Winuser.COLOR_BTNTEXT));
     when Astronomy =>
-      return Color(The_Text_Intensity);
+      return Gdi_Color(The_Text_Intensity);
     end case;
   end Text_Color;
 
 
-  function Background_Color return Color is
+  function Background_Color return Gdi_Color is
   begin
     case The_Color_Mode is
     when Normal =>
-      return Color(Win32.Winuser.GetSysColor (Win32.Winuser.COLOR_BTNFACE));
+      return Gdi_Color(Win32.Winuser.GetSysColor (Win32.Winuser.COLOR_BTNFACE));
     when Astronomy =>
       return Astronomy_Background;
     end case;
   end Background_Color;
 
 
-  function Border_Color return Color is
+  function Border_Color return Gdi_Color is
   begin
-    return Color(The_Text_Intensity / 2);
+    return Gdi_Color(The_Text_Intensity / 2);
   end Border_Color;
 
 
-  function Button_Color (Pressed : Boolean) return Color is
+  function Button_Color (Pressed : Boolean) return Gdi_Color is
   begin
-    return Color(if Pressed then 48 else 24);
+    return Gdi_Color(if Pressed then 48 else 24);
   end Button_Color;
 
 
-  function Disabled_Text_Color return Color is
+  function Disabled_Text_Color return Gdi_Color is
   begin
-    return Color(The_Text_Intensity / 3);
+    return Gdi_Color(The_Text_Intensity / 3);
   end Disabled_Text_Color;
 
 
@@ -1036,14 +1067,14 @@ package body Gui is
   end Set_Progress_Colors;
 
 
-  function Message_Color (Original : Color) return Color is
-    use type Color;
+  function Message_Color (Original : Gdi_Color) return Gdi_Color is
+    use type Gdi_Color;
   begin
     if The_Color_Mode = Normal then
       return Original;
-    elsif Original = Red then
-      return Orange;
-    elsif Original = Orange then
+    elsif Original = Gdi_Red then
+      return Gdi_Orange;
+    elsif Original = Gdi_Orange then
       return Win32.Wingdi.RGB (224, 64, 0);
     else
       return Text_Color;
@@ -1051,7 +1082,8 @@ package body Gui is
   end Message_Color;
 
 
-  procedure Set_Message_Color (Handle : Win32.Windef.HWND; The_Color : Color) is
+  procedure Set_Message_Color (Handle    : Win32.Windef.HWND;
+                               The_Color : Gdi_Color) is
     function To_Lparam is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
     Format : aliased Win32.Comctl.Charformat;
   begin
@@ -1111,10 +1143,10 @@ package body Gui is
     use type System.Address;
     Lvm_Set_Background      : constant := Win32.Comctl.Lvm_First + 1;
     Lvm_Set_Text_Background : constant := Win32.Comctl.Lvm_First + 38;
-    Background : constant Color := (if The_Color_Mode = Astronomy then Background_Color
-                                    else Color(Win32.Winuser.GetSysColor (Win32.Winuser.COLOR_WINDOW)));
-    Foreground : constant Color := (if The_Color_Mode = Astronomy then Text_Color
-                                    else Color(Win32.Winuser.GetSysColor (Win32.Winuser.COLOR_WINDOWTEXT)));
+    Background : constant Gdi_Color := (if The_Color_Mode = Astronomy then Background_Color
+                                        else Gdi_Color(Win32.Winuser.GetSysColor (Win32.Winuser.COLOR_WINDOW)));
+    Foreground : constant Gdi_Color := (if The_Color_Mode = Astronomy then Text_Color
+                                        else Gdi_Color(Win32.Winuser.GetSysColor (Win32.Winuser.COLOR_WINDOWTEXT)));
   begin
     Set_Scrollbar_Theme (Handle);
     Send_Message (Handle, Lvm_Set_Background, 0, Win32.LPARAM(Background));
@@ -1260,12 +1292,12 @@ package body Gui is
   end Name_Of_Application;
 
 
-  function Is_Confirmed (Question  : String) return Boolean is
-                         With_Question : aliased constant Wide_String := To_Wide(Question) & Wide_Nul;
-                         Box_Style     : constant := Win32.Winuser.MB_ICONQUESTION + Win32.Winuser.MB_YESNO;
+  function Is_Confirmed (With_Question : String) return Boolean is
+    Shown_Question : aliased constant Wide_String := To_Wide(With_Question) & Wide_Nul;
+    Box_Style      : constant := Win32.Winuser.MB_ICONQUESTION + Win32.Winuser.MB_YESNO;
   begin
     return Win32.Winuser.MessageBoxW (Private_Window,
-                                      Win32.Addr(With_Question),
+                                      Win32.Addr(Shown_Question),
                                       Win32.Addr(The_Application_Name.all),
                                       Box_Style) = Win32.Winuser.IDYES;
   end Is_Confirmed;
@@ -2128,7 +2160,7 @@ package body Gui is
     Bounds    : Win32.Windef.RECT;
     Itemspec  : Win32.DWORD_PTR;
     Itemstate : Win32.UINT;
-    Itemparam : Win32.LPARAM with Unreferenced;
+    Itemparam : Win32.LPARAM;
   end record with Convention => C;
 
   package Track_Draw_Pointers is new System.Address_To_Access_Conversions (Track_Custom_Draw);
@@ -2137,8 +2169,8 @@ package body Gui is
   -- NMLVCUSTOMDRAW starts with the native, pointer-sized NMCUSTOMDRAW.
   type List_Custom_Draw is record
     Nmcd       : Track_Custom_Draw;
-    Textcolor  : Color;
-    Bkgndcolor : Color;
+    Textcolor  : Gdi_Color;
+    Bkgndcolor : Gdi_Color;
   end record with Convention => C;
 
   package List_Draw_Pointers is new System.Address_To_Access_Conversions (List_Custom_Draw);
@@ -2279,8 +2311,8 @@ package body Gui is
     Ignored : Win32.BOOL with Unreferenced;
     Count   : Win32.INT with Unreferenced;
     use type Win32.BOOL;
-    Ink : constant Color := (if Win32.Winuser.IsWindowEnabled (Info.Hdr.Hwndfrom) = Win32.FALSE
-                             then Disabled_Text_Color else Text_Color);
+    Ink : constant Gdi_Color := (if Win32.Winuser.IsWindowEnabled (Info.Hdr.Hwndfrom) = Win32.FALSE
+                                 then Disabled_Text_Color else Text_Color);
     Track_Brush : constant Win32.Windef.HBRUSH := Win32.Wingdi.CreateSolidBrush (Border_Color);
     Thumb_Brush : constant Win32.Windef.HBRUSH := Win32.Wingdi.CreateSolidBrush (Ink);
 
@@ -2307,7 +2339,6 @@ package body Gui is
     The_Listview_Info    : Win32.Comctl.Nm_Listview_Ptr;
     The_Child            : Child_Information_Ptr;
 
-    function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, Information);
     function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, System.Address);
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
     function Convert is new Ada.Unchecked_Conversion (Child_Information_Ptr, Win32.WPARAM);
@@ -2423,10 +2454,10 @@ package body Gui is
                     end;
                   elsif The_Child.Color_Background then
                     The_Custom_Draw_Info.Bkgndcolor :=
-                                         The_Child.The_Color_Routine (Convert(The_Notification.Item.Lparam));
+                      Gdi_Color_Of (The_Child.The_Color_Routine (Convert (The_Custom_Draw_Info.Nmcd.Itemparam)));
                   else
                     The_Custom_Draw_Info.Textcolor :=
-                                         The_Child.The_Color_Routine (Convert(The_Notification.Item.Lparam));
+                      Gdi_Color_Of (The_Child.The_Color_Routine (Convert (The_Custom_Draw_Info.Nmcd.Itemparam)));
                   end if;
                 end if;
               end if;
@@ -2594,10 +2625,10 @@ package body Gui is
     function To_Lparam is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
     function Delete_Brush (Brush : System.Address) return Win32.BOOL
       with Import, Convention => Stdcall, External_Name => "DeleteObject";
-    Bounds : aliased Win32.Windef.RECT := Info.Bounds;
-    Ignored : Win32.INT with Unreferenced;
-    Ignored_Color : Color with Unreferenced;
-    Deleted : Win32.BOOL with Unreferenced;
+    Bounds        : aliased Win32.Windef.RECT := Info.Bounds;
+    Ignored       : Win32.INT with Unreferenced;
+    Ignored_Color : Gdi_Color with Unreferenced;
+    Deleted       : Win32.BOOL with Unreferenced;
   begin
     if Info.Drawstage = Win32.Comctl.Cdds_Prepaint then
       Ignored := Win32.Winuser.FillRect (Info.Dc, Bounds'unchecked_access, Astronomy_Brush);
@@ -2870,7 +2901,7 @@ package body Gui is
     Sb_Gettextw       : constant Win32.UINT := Win32.Winuser.WM_USER + 13;
     Ignored       : Win32.BOOL with Unreferenced;
     Ignored_Int   : Win32.INT with Unreferenced;
-    Ignored_Color : Color with Unreferenced;
+    Ignored_Color : Gdi_Color with Unreferenced;
     Ignored_Font  : System.Address with Unreferenced;
     Result        : Win32.LRESULT;
     Bounds        : aliased Win32.Windef.RECT;
@@ -2973,7 +3004,7 @@ package body Gui is
       with Import, Convention => Stdcall, External_Name => "DeleteObject";
     Ignored       : Win32.BOOL with Unreferenced;
     Ignored_Int   : Win32.INT with Unreferenced;
-    Ignored_Color : Color with Unreferenced;
+    Ignored_Color : Gdi_Color with Unreferenced;
     Ignored_Font  : System.Address with Unreferenced;
     Bounds        : aliased Win32.Windef.RECT;
     Result        : Win32.LRESULT;
@@ -3039,7 +3070,7 @@ package body Gui is
                                                                   Win32.Winuser.DCX_CLIPSIBLINGS);
           Selected : constant Win32.LRESULT := Send_Message (Hwnd, Win32.Comctl.Tcm_Getcursel, 0, 0);
           Old_Font : System.Address;
-          Surface  : Color;
+          Surface  : Gdi_Color;
           Brush    : Win32.Windef.HBRUSH;
           Text     : aliased String (1 .. 1024) := [others => Nul] with Unmodified;
           Tab_Info : aliased Win32.Comctl.Tc_Item :=
@@ -3055,7 +3086,7 @@ package body Gui is
                 and then Send_Message (Hwnd, Win32.Comctl.Tcm_Getitem, Win32.WPARAM(Index - 1),
                                        To_Lparam (Tab_Info'address)) /= 0
               then
-                Surface := (if Win32.LRESULT(Index - 1) = Selected then Color(72) else Button_Color (False));
+                Surface := (if Win32.LRESULT(Index - 1) = Selected then Gdi_Color(72) else Button_Color (False));
                 Brush := Win32.Wingdi.CreateSolidBrush (Surface);
                 Ignored_Int := Win32.Winuser.FillRect (Dc, Bounds'unchecked_access, Brush);
                 Ignored := Delete_Brush (Brush);
@@ -3083,7 +3114,7 @@ package body Gui is
           use type Win32.BOOL;
           Dc      : constant Win32.Windef.HDC := Win32.Winuser.GetDC (Hwnd);
           Enabled : constant Boolean := Win32.Winuser.IsWindowEnabled (Hwnd) /= Win32.FALSE;
-          Ink     : constant Color := (if Enabled then Text_Color else Disabled_Text_Color);
+          Ink     : constant Gdi_Color := (if Enabled then Text_Color else Disabled_Text_Color);
           Width   : constant Win32.LONG := Win32.LONG(Win32.Winuser.GetSystemMetrics (Win32.Winuser.SM_CXVSCROLL));
           Arrow   : aliased Win32.Windef.RECT;
           Brush   : constant Win32.Windef.HBRUSH := Win32.Wingdi.CreateSolidBrush (Button_Color (False));
@@ -3135,9 +3166,9 @@ package body Gui is
           Pressed  : constant Boolean := (State / 4) mod 2 = 1;
           Focused  : constant Boolean := (State / 8) mod 2 = 1;
           Enabled  : constant Boolean := Win32.Winuser.IsWindowEnabled (Hwnd) /= Win32.FALSE;
-          Ink      : constant Color := (if Enabled then Text_Color else Disabled_Text_Color);
-          Surface  : constant Color := (if Item.The_Kind = Check_Box_Child then Background_Color
-                                        else Button_Color (Pressed));
+          Ink      : constant Gdi_Color := (if Enabled then Text_Color else Disabled_Text_Color);
+          Surface  : constant Gdi_Color := (if Item.The_Kind = Check_Box_Child then Background_Color
+                                            else Button_Color (Pressed));
           Brush    : constant Win32.Windef.HBRUSH := Win32.Wingdi.CreateSolidBrush (Surface);
           Mark     : aliased Win32.Windef.RECT;
           Flags    : Win32.UINT := Win32.Winuser.DT_SINGLELINE + Win32.Winuser.DT_VCENTER;
@@ -3387,7 +3418,7 @@ package body Gui is
                                                            Window_Style,
                                                            0,0,0,0,
                                                            Private_Window,
-                                                           Convert(Information(The_Child.The_Window_Id)),
+                                                           Handle_Of (The_Child.The_Window_Id),
                                                            Our_Instance,
                                                            System.Null_Address);
     end if;
@@ -3898,11 +3929,11 @@ package body Gui is
     Border_Attribute  : constant Win32.DWORD := 34;
     Caption_Attribute : constant Win32.DWORD := 35;
     Text_Attribute    : constant Win32.DWORD := 36;
-    Default_Color     : constant Color := 16#FFFF_FFFF#;
+    Default_Color     : constant Gdi_Color := 16#FFFF_FFFF#;
 
     procedure Set_Color (Attribute : Win32.DWORD;
-                         Value     : Color) is
-      Actual_Color : aliased constant Color := (if The_Color_Mode = Astronomy then Value else Default_Color);
+                         Value     : Gdi_Color) is
+      Actual_Color : aliased constant Gdi_Color := (if The_Color_Mode = Astronomy then Value else Default_Color);
       Unused       : Win32.LONG with Unreferenced;
     begin
       -- Older Windows versions do not support these optional attributes.
@@ -4076,14 +4107,14 @@ package body Gui is
       Selected  : constant Boolean := (Info.Item_State and Win32.Winuser.ODS_SELECTED) /= 0;
       Disabled  : constant Boolean := (Info.Item_State and (Win32.Winuser.ODS_DISABLED or
                                                            Win32.Winuser.ODS_GRAYED)) /= 0;
-      Surface   : constant Color := (if Selected then Button_Color (True) else Background_Color);
+      Surface   : constant Gdi_Color := (if Selected then Button_Color (True) else Background_Color);
       Brush     : constant Win32.Windef.HBRUSH := Win32.Wingdi.CreateSolidBrush (Surface);
       Text      : aliased constant Wide_String := To_Wide (Ada.Strings.Unbounded.To_String (Bar_Item.Text)) & Wide_Nul;
       Bounds    : aliased Win32.Windef.RECT := Info.Bounds;
       Old_Font  : constant System.Address := Select_Object (Info.Dc, The_Menu_Font);
       Ignored   : Win32.INT with Unreferenced;
       Unused    : Win32.BOOL with Unreferenced;
-      Previous  : Color with Unreferenced;
+      Previous  : Gdi_Color with Unreferenced;
       Font      : System.Address with Unreferenced;
     begin
       Ignored   := Win32.Winuser.FillRect (Info.Dc, Bounds'unchecked_access, Brush);
@@ -4115,8 +4146,8 @@ package body Gui is
         Selected : constant Boolean := (Info.Item_State and Win32.Winuser.ODS_SELECTED) /= 0;
         Disabled : constant Boolean := (Info.Item_State and (Win32.Winuser.ODS_DISABLED or
                                                              Win32.Winuser.ODS_GRAYED)) /= 0;
-        Surface  : constant Color := (if Selected then Button_Color (True) else Background_Color);
-        Ink      : constant Color := (if Disabled then Disabled_Text_Color else Text_Color);
+        Surface  : constant Gdi_Color := (if Selected then Button_Color (True) else Background_Color);
+        Ink      : constant Gdi_Color := (if Disabled then Disabled_Text_Color else Text_Color);
         Brush    : constant Win32.Windef.HBRUSH := Win32.Wingdi.CreateSolidBrush (Surface);
         Text     : aliased constant Wide_String :=
           To_Wide (Ada.Strings.Unbounded.To_String (Item.The_Text)) & Wide_Nul;
@@ -4124,7 +4155,7 @@ package body Gui is
         Old_Font : constant System.Address := Select_Object (Info.Dc, The_Menu_Font);
         Ignored  : Win32.INT with Unreferenced;
         Unused   : Win32.BOOL with Unreferenced;
-        Previous : Color with Unreferenced;
+        Previous : Gdi_Color with Unreferenced;
         Font     : System.Address with Unreferenced;
       begin
         Ignored := Win32.Winuser.FillRect (Info.Dc, Bounds'unchecked_access, Brush);
@@ -4163,11 +4194,11 @@ package body Gui is
     Bounds       : aliased Win32.Windef.RECT;
     Selected     : Boolean;
     Disabled     : Boolean;
-    Ink, Surface : Color;
+    Ink, Surface : Gdi_Color;
     Brush        : Win32.Windef.HBRUSH;
     Unused       : Win32.BOOL with Unreferenced;
     Unused_Int   : Win32.INT with Unreferenced;
-    Unused_Color : Color with Unreferenced;
+    Unused_Color : Gdi_Color with Unreferenced;
     Unused_Font  : System.Address with Unreferenced;
     Old_Font     : System.Address;
   begin
@@ -4180,9 +4211,9 @@ package body Gui is
       Surface := (if Selected then Button_Color (True) else Background_Color);
       Ink := (if Disabled then Disabled_Text_Color else Text_Color);
     else
-      Surface := Color(Win32.Winuser.GetSysColor
+      Surface := Gdi_Color(Win32.Winuser.GetSysColor
         (if Selected then Win32.Winuser.COLOR_HIGHLIGHT else Win32.Winuser.COLOR_WINDOW));
-      Ink := Color(Win32.Winuser.GetSysColor
+      Ink := Gdi_Color(Win32.Winuser.GetSysColor
         (if Disabled then Win32.Winuser.COLOR_GRAYTEXT
          elsif Selected then Win32.Winuser.COLOR_HIGHLIGHTTEXT else Win32.Winuser.COLOR_WINDOWTEXT));
     end if;
@@ -4548,7 +4579,7 @@ package body Gui is
             function To_Dc is new Ada.Unchecked_Conversion (Win32.WPARAM, Win32.Windef.HDC);
             function To_Result is new Ada.Unchecked_Conversion (Win32.Windef.HBRUSH, Win32.LRESULT);
             Dc : constant Win32.Windef.HDC := To_Dc (Wparam);
-            Unused_Color : Color with Unreferenced;
+            Unused_Color : Gdi_Color with Unreferenced;
           begin
             Unused_Color := Win32.Wingdi.SetTextColor (Dc, Text_Color);
             Unused_Color := Win32.Wingdi.SetBkColor (Dc, Background_Color);
@@ -4563,7 +4594,7 @@ package body Gui is
           function System_Brush (Index : Win32.INT) return Win32.Windef.HBRUSH
             with Import, Convention => Stdcall, External_Name => "GetSysColorBrush";
           Dc : constant Win32.Windef.HDC := To_Dc (Wparam);
-          Unused_Color : Color with Unreferenced;
+          Unused_Color : Gdi_Color with Unreferenced;
         begin
           Unused_Color := Win32.Wingdi.SetTextColor (Dc, Text_Color);
           Unused_Color := Win32.Wingdi.SetBkColor (Dc, Background_Color);
@@ -4618,14 +4649,6 @@ package body Gui is
         Process_Message_From_Child (Wparam, Lparam);
         return Win32.Winuser.DefWindowProc (Hwnd, Message, Wparam, Lparam);
       when Win32.Winuser.WM_DESTROY =>
-        if The_Key_Handling_Rountine /= null then
-          Unused := Win32.Winuser.UnhookWindowsHookEx (The_Keyboard_Hook);
-          The_Keyboard_Hook := System.Null_Address;
-        end if;
-        if The_Mouse_Handling_Rountine /= null then
-          Unused := Win32.Winuser.UnhookWindowsHookEx (The_Mouse_Hook);
-          The_Mouse_Hook := System.Null_Address;
-        end if;
         Is_Destroying := True;
         Win32.Winuser.PostQuitMessage (0);
       when Wm_User_Callback =>
@@ -4676,7 +4699,7 @@ package body Gui is
     Class_Spec.hIcon         := The_Icon;
     Class_Spec.hIconSm       := The_Icon;
     Class_Spec.hCursor       := Win32.Winuser.LoadCursor (System.Null_Address, Win32.LPCSTR(Win32.Winuser.IDC_ARROW));
-    Class_Spec.hbrBackground := Convert(Win32.Winuser.COLOR_BTNFACE + 1);
+    Class_Spec.hbrBackground := Handle_Of (Win32.Winuser.COLOR_BTNFACE + 1);
     Class_Spec.lpszMenuName  := null;
     Class_Spec.lpszClassName := Win32.Addr(Class_Name);
     Unused := Win32.Winuser.RegisterClassExA (Class_Spec);
@@ -4719,7 +4742,7 @@ package body Gui is
                                 Window_Style,
                                 0,0,0,0,
                                 The_Parent,
-                                Convert(Information(Id_Status_Bar)),
+                                Handle_Of (Id_Status_Bar),
                                 Our_Instance,
                                 System.Null_Address));
   end Create_Status_Line;
@@ -4735,7 +4758,7 @@ package body Gui is
                                                      Window_Style,
                                                      0,0,0,0,
                                                      The_Parent,
-                                                     Convert(Information(Id_Tabs)),
+                                                     Handle_Of (Id_Tabs),
                                                      Our_Instance,
                                                      System.Null_Address));
   end Create_Tabs;
@@ -4886,7 +4909,7 @@ package body Gui is
                             System.Null_Address, System.Null_Address) = Win32.FALSE then
       raise Program_Error;
     end if;
-    Main_Thread := Current_Thread_Id;
+    --Main_Thread := Current_Thread_Id;
     accept Ready;
     Unused := Win32.Winuser.ShowWindow (Private_Window, Win32.Winuser.SW_SHOW);
     if Initial_X /= Default_Position and then Initial_Y /= Default_Position then
@@ -5005,77 +5028,16 @@ package body Gui is
   begin
     The_Color_Mode := Persistent.Stored_Color_Mode;
     Astronomy_Brush := Win32.Wingdi.CreateSolidBrush (Astronomy_Background);
-    Persistent.Create (Title               => Application_Name & (if Version = "" then "" else ' ' & Version),
-                       Termination_Routine => Termination_Routine,
-                       Initial_Metrics     => Initial_Metrics,
-                       Always_Topmost      => Always_Topmost);
+    Persistent.Do_Create (Title               => Application_Name & (if Version = "" then "" else ' ' & Version),
+                          Termination_Routine => Termination_Routine,
+                          Initial_Metrics     => Initial_Metrics,
+                          Always_Topmost      => Always_Topmost);
     Startup_Routine.all;
     if Current_Page /= null and then Current_Page.Layout_Root /= null then
       Finish_Layout;
     end if;
     Action.Terminated;
   end Execute;
-
-
-  function Keyboard_Handler (Code   : Win32.INT;
-                             Wparam : Win32.WPARAM;
-                             Lparam : Win32.LPARAM) return Win32.LRESULT
-  with
-    Convention => Stdcall;
-
-
-  The_Key_Handling_Is_Enabled : Boolean := False;
-
-
-  function Keyboard_Handler (Code   : Win32.INT;
-                             Wparam : Win32.WPARAM;
-                             Lparam : Win32.LPARAM) return Win32.LRESULT is
-                             Prev_Key_State   : constant Win32.UINT := 16#4000_0000#;
-                             Transition_State : constant Win32.UINT := 16#8000_0000#;
-    function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, Information);
-    use type Win32.UINT;
-  begin
-    if The_Key_Handling_Is_Enabled then
-      if Code >= 0 then
-        if (The_Key_Handling_Rountine /= null) then
-          if ((Win32.UINT(Convert(Lparam)) and Transition_State) /= 0) then
-            The_Key_Handling_Rountine.all (Key_Released, Key_Code(Wparam));
-          elsif ((Win32.UINT(Convert(Lparam)) and Prev_Key_State) = 0) then
-            The_Key_Handling_Rountine.all (Key_Pressed, Key_Code(Wparam));
-          end if;
-        end if;
-      end if;
-      return Win32.TRUE;
-    end if;
-    return Win32.Winuser.CallNextHookEx (The_Keyboard_Hook, Code, Wparam, Lparam);
-  end Keyboard_Handler;
-
-
-  function Mouse_Handling (Code   : Win32.INT;
-                           Wparam : Win32.WPARAM;
-                           Lparam : Win32.LPARAM) return Win32.LRESULT
-  with
-    Convention => Stdcall;
-
-
-  package MOUSEHOOKSTRUCT_Conversion is new System.Address_To_Access_Conversions (Win32.Winuser.MOUSEHOOKSTRUCT);
-
-
-  function Mouse_Handling (Code   : Win32.INT;
-                           Wparam : Win32.WPARAM;
-                           Lparam : Win32.LPARAM) return Win32.LRESULT is
-
-    function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, System.Address);
-
-  begin
-    if Code >= 0 then
-      if (The_Mouse_Handling_Rountine /= null) then
-        The_Mouse_Handling_Rountine.all
-          (Win32.Winuser.PMOUSEHOOKSTRUCT(MOUSEHOOKSTRUCT_Conversion.To_Pointer (Convert(Lparam))).pt, Wparam);
-      end if;
-    end if;
-    return Win32.Winuser.CallNextHookEx (The_Mouse_Hook, Code, Wparam, Lparam);
-  end Mouse_Handling;
 
 
   procedure Define_Callback (Callback_Routine : Action_Routine) is
@@ -5092,48 +5054,6 @@ package body Gui is
       Send_Message (Private_Window, Wm_User_Callback, 0, 0);
     end if;
   end Instigate_Callback;
-
-
-  procedure Install_Key_Handler (Handler : Key_Handler) is
-    use type Win32.Windef.HHOOK;
-  begin
-    if Main_Thread = 0 or else The_Keyboard_Hook /= System.Null_Address then
-      raise Sequence_Error;
-    else
-      The_Key_Handling_Rountine := Handler;
-      The_Keyboard_Hook := Win32.Winuser.SetWindowsHookEx (Win32.Winuser.WH_KEYBOARD,
-                                                           Keyboard_Handler'access,
-                                                           Our_Instance,
-                                                           Main_Thread);
-    end if;
-  end Install_Key_Handler;
-
-
-  procedure Disable_Key_Handler is
-  begin
-    The_Key_Handling_Is_Enabled := False;
-  end Disable_Key_Handler;
-
-
-  procedure Enable_Key_Handler is
-  begin
-    The_Key_Handling_Is_Enabled := True;
-  end Enable_Key_Handler;
-
-
-  procedure Install_Mouse_Handler (Handler : Mouse_Handler) is
-    use type Win32.Windef.HHOOK;
-  begin
-    if Main_Thread = 0 or else The_Mouse_Hook /= System.Null_Address then
-      raise Sequence_Error;
-    else
-      The_Mouse_Handling_Rountine := Handler;
-      The_Mouse_Hook := Win32.Winuser.SetWindowsHookEx (Win32.Winuser.WH_MOUSE,
-                                                        Mouse_Handling'access,
-                                                        Our_Instance,
-                                                        Main_Thread);
-    end if;
-  end Install_Mouse_Handler;
 
 
   function Add_Menu (Input_Text : String) return Menu is
@@ -5386,7 +5306,7 @@ package body Gui is
   procedure Set_Menubar (The_Menu  : Menu;
                          The_Flags : Win32.UINT) is
 
-    function Convert is new Ada.Unchecked_Conversion (Win32.Windef.HMENU, Information);
+    function Convert is new Ada.Unchecked_Conversion (Win32.Windef.HMENU, Value);
 
     Unused : Win32.BOOL;
     use type Win32.UINT;
@@ -5767,21 +5687,21 @@ package body Gui is
     Minimum_Width : constant Natural := (if Title = "" then 0
                                          else To_Wide(Title)'length * Character_Width + 2 * Margin);
 
-    Node : constant Layout.Element := Layout.Group (Layout.Direction'val (Orientation'pos (Arrangement)),
-                                                    Gap           => 4,
-                                                    Weight        => Expansion'pos (Expand),
-                                                    Equal_Cells   => Equal_Cells,
-                                                    Margin        => Margin,
-                                                    Top_Margin    => (if Title /= "" then 16 else Margin),
-                                                    Minimum_Width => Minimum_Width,
-                                                    Aspect_Ratio  => Float(Ratio));
+    Node : constant Layout.Element := Layout.Group_Element (Layout.Direction'val(Orientation'pos(Arrangement)),
+                                                            Gap           => 4,
+                                                            Weight        => Expansion'pos (Expand),
+                                                            Equal_Cells   => Equal_Cells,
+                                                            Margin        => Margin,
+                                                            Top_Margin    => (if Title /= "" then 16 else Margin),
+                                                            Minimum_Width => Minimum_Width,
+                                                            Aspects_Ratio => Float(Ratio));
     use type Gui.Layout.Element;
   begin
     if Layout_Complete then
       raise Sequence_Error;
     end if;
     if Parent.Layout_Root = null then
-      Parent.Layout_Root := Layout.Group (Layout.Vertical, Gap => 4, Margin => 4);
+      Parent.Layout_Root := Layout.Group_Element (Layout.Vertical, Gap => 4, Margin => 4);
     end if;
     Layout.Append (Parent.Layout_Root, Node);
     if Frame or else Title /= "" then
@@ -5803,14 +5723,15 @@ package body Gui is
     Minimum_Width : constant Natural := (if Title = "" then 0
                                          else To_Wide(Title)'length * Character_Width + 2 * Margin);
 
-    Node : constant Layout.Element := Layout.Group (Layout.Direction'val (Orientation'pos (Arrangement)),
-                                                    Gap           => 4,
-                                                    Weight        => Expansion'pos (Expand),
-                                                    Equal_Cells   => Equal_Cells,
-                                                    Margin        => Margin,
-                                                    Top_Margin    => (if Title /= "" then 16 else Margin),
-                                                    Minimum_Width => Minimum_Width,
-                                                    Aspect_Ratio  => Float(Ratio));
+    Node : constant Layout.Element
+      := Layout.Group_Element (Layout.Direction'val (Orientation'pos (Arrangement)),
+                               Gap           => 4,
+                               Weight        => Expansion'pos (Expand),
+                               Equal_Cells   => Equal_Cells,
+                               Margin        => Margin,
+                               Top_Margin    => (if Title /= "" then 16 else Margin),
+                               Minimum_Width => Minimum_Width,
+                               Aspects_Ratio => Float(Ratio));
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -6022,8 +5943,8 @@ package body Gui is
                          Minimum_Width : Positive := 90;
                          Expand        : Boolean := True;
                          Compact       : Boolean := False) return Value_Box is
-                         Text          : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
-                         Result        : constant Value_Box := (Ptr => new Child_Information);
+    Text   : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
+    Result : constant Value_Box := (Ptr => new Child_Information);
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -6050,8 +5971,8 @@ package body Gui is
 
   procedure Set_Text (Box        : Value_Box;
                       Input_Text : String) is
-                      Text          : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
-                      Unused        : Win32.BOOL with Unreferenced;
+    Text   : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
+    Unused : Win32.BOOL with Unreferenced;
   begin
     Unused := Win32.Winuser.SetWindowTextW (Box.Ptr.The_Handle, Win32.Addr(Text));
   end Set_Text;
@@ -6109,12 +6030,12 @@ package body Gui is
   procedure Set_Color (Bar        : Progress_Bar;
                        Text_Color : Color) is
   begin
-    Bar.Ptr.Progress_Color := Text_Color;
+    Bar.Ptr.Progress_Color := Gdi_Color_Of (Text_Color);
     if The_Color_Mode = Normal then
       Send_Message (Bar.Ptr.The_Handle,
                     Win32.Comctl.Pbm_Setbarcolor,
                     Win32.WPARAM(0),
-                    Win32.LPARAM(Text_Color));
+                    Win32.LPARAM(Gdi_Color_Of (Text_Color)));
     end if;
   end Set_Color;
 
@@ -6429,7 +6350,7 @@ package body Gui is
   procedure Add_To (View         : List_View;
                     Item_Ordinal : Positive := 1;
                     Data         : Information) is
-    function Convert is new Ada.Unchecked_Conversion (Information, Win32.LPWSTR);
+    function Convert is new Ada.Unchecked_Conversion (Value, Win32.LPWSTR);
     The_Info_Item : Win32.Comctl.Lv_Item_Wide;
     Text_Callback : constant Win32.LPWSTR := Convert(-1);
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
@@ -6482,7 +6403,6 @@ package body Gui is
 
   procedure Remove_Data (View : List_View;
                          Data : Information) is
-    function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, Information);
   begin
     for Index in 1 .. View.Ptr.Number_Of_Rows loop
       if Convert(Lparam_Of (View.Ptr.The_Handle, Win32.INT(Index - 1))) = Data then
@@ -6577,7 +6497,6 @@ package body Gui is
 
   function Selected_Information_From (View : List_View) return Information_Array is
     Count : constant Natural := Get_Selection_Count (View.Ptr.The_Handle);
-    function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, Information);
     function Convert is new Ada.Unchecked_Conversion (Win32.LRESULT, Win32.WPARAM);
     use type Win32.LRESULT;
   begin
@@ -6644,11 +6563,11 @@ package body Gui is
 
   procedure Append_Wide_To (The_Rich_Edit  : Text_View;
                             The_Text       : Wide_String;
-                            The_Color      : Color := Black;
+                            The_Color      : Gdi_Color := Gdi_Black;
                             Ensure_Visible : Boolean := True) is
-                            Text           : aliased constant Wide_String := The_Text & Wide_Nul;
     function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
     use type Win32.LONG;
+    Text       : aliased constant Wide_String := The_Text & Wide_Nul;
     Everything : aliased constant Win32.Comctl.Charrange := (Min => -1, Max => -1);
     Before     : aliased Win32.Comctl.Charrange with Unmodified;
     After      : aliased Win32.Comctl.Charrange with Unmodified;
@@ -6678,7 +6597,7 @@ package body Gui is
                        Text_Color     : Color := Black;
                        Ensure_Visible : Boolean := True) is
   begin
-    Append_Wide_To (View, To_Wide (Text), Text_Color, Ensure_Visible);
+    Append_Wide_To (View, To_Wide (Text), Gdi_Color_Of(Text_Color), Ensure_Visible);
   end Append_To;
 
 
@@ -6687,7 +6606,7 @@ package body Gui is
                             Text_Color     : Color := Black;
                             Ensure_Visible : Boolean := True) is
   begin
-    Append_Wide_To (View, To_Wide (Text) & Wide_Character'val(10), Text_Color, Ensure_Visible);
+    Append_Wide_To (View, To_Wide (Text) & Wide_Character'val(10), Gdi_Color_Of (Text_Color), Ensure_Visible);
   end Append_Line_To;
 
 
@@ -6725,7 +6644,7 @@ package body Gui is
 
 
   function Text_Size_Of (Input_Text : String) return Natural is
-                         Text     : constant Wide_String := To_Wide (Input_Text);
+    Text : constant Wide_String := To_Wide (Input_Text);
   begin
     return Text'length * Character_Width;
   end Text_Size_Of;
@@ -6733,17 +6652,17 @@ package body Gui is
 
   procedure Set_Text (Box        : Edit_Box'class;
                       Input_Text : String) is
-                      Text         : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
-                      Unused       : Win32.BOOL;
+    Text   : aliased constant Wide_String := To_Wide (Input_Text) & Wide_Nul;
+    Unused : Win32.BOOL;
   begin
     Unused := Win32.Winuser.SetWindowTextW (Box.Ptr.The_Handle, Win32.Addr(Text));
   end Set_Text;
 
 
   function Contents_Of (Box  : Edit_Box'class) return String is
-                        Max_Text_Size : constant := 250;
-                        Text_Length   : Win32.INT;
-                        The_Text      : aliased Wide_String (1 .. Max_Text_Size);
+    Max_Text_Size : constant := 250;
+    Text_Length   : Win32.INT;
+    The_Text      : aliased Wide_String (1 .. Max_Text_Size);
     pragma Warnings (Off, The_Text);
   begin
     Text_Length := Win32.Winuser.GetWindowTextW (Box.Ptr.The_Handle,
@@ -6782,8 +6701,8 @@ package body Gui is
   function Create (Parent      : Group;
                    Input_Title : String;
                    Handler     : Action_Routine := null) return Check_Box is
-                   Title              : aliased constant Wide_String := To_Wide (Input_Title) & Wide_Nul;
-                   The_Check_Box      : constant Check_Box := Check_Box'(Ptr => new Child_Information);
+    Title         : aliased constant Wide_String := To_Wide (Input_Title) & Wide_Nul;
+    The_Check_Box : constant Check_Box := Check_Box'(Ptr => new Child_Information);
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -6826,8 +6745,8 @@ package body Gui is
                     Is_Modifiable : Boolean := True;
                     Size          : Natural := Automatic;
                     Title_Size    : Natural := Automatic) return Checked_Edit_Box is
-                    Text               : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
-                    The_Edit_Box       : constant Checked_Edit_Box := Checked_Edit_Box'(Ptr => new Child_Information);
+    Text         : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
+    The_Edit_Box : constant Checked_Edit_Box := Checked_Edit_Box'(Ptr => new Child_Information);
   begin
     The_Edit_Box.Ptr.Buddy_Child := Buddy_For (The_Text      => To_Wide (Name),
                                                The_Text_Size => Title_Size,
@@ -7086,13 +7005,12 @@ package body Gui is
 
   function Get_Input_Filename (Default_Extension     : String;
                                Extension_Description : String) return String is
-    The_Information   : aliased Win32.Commdlg.OPENFILENAME;
-    Extension         : aliased constant String := Default_Extension & Nul;
-    Filters           : aliased constant String := Extension_Description & Nul & "*." & Extension & Nul;
-    The_Filename      : aliased String (1..Max_Filename_Size);
-    The_Index         : Natural;
-    Flags             : constant := Win32.Commdlg.OFN_FILEMUSTEXIST +
-                                    Win32.Commdlg.OFN_HIDEREADONLY;
+    The_Information : aliased Win32.Commdlg.OPENFILENAME;
+    Extension       : aliased constant String := Default_Extension & Nul;
+    Filters         : aliased constant String := Extension_Description & Nul & "*." & Extension & Nul;
+    The_Filename    : aliased String (1..Max_Filename_Size);
+    Flags           : constant := Win32.Commdlg.OFN_FILEMUSTEXIST + Win32.Commdlg.OFN_HIDEREADONLY;
+    The_Index       : Natural;
     use type Win32.BOOL;
   begin
     The_Filename(1) := Nul;  -- Filename not initialized
@@ -7223,14 +7141,16 @@ package body Gui is
 
 
   function Create (Title   : String;
-                   Metrics : Window_Metrics := Default_Metrics) return Detached_Window renames Persistent.Create;
+                   Metrics : Window_Metrics := Default_Metrics) return Detached_Window renames Persistent.Do_Create;
 
 
   function Create (Title    : String;
                    Metrics  : Window_Metrics := Default_Metrics;
                    On_Close : Detached_Close_Callback := null) return Detached_Window is
-                   Wide_Title : aliased constant Wide_String := To_Wide (Title) & Wide_Nul;
-                   Request    : aliased Detached_Create_Request :=
+
+    Wide_Title : aliased constant Wide_String := To_Wide (Title) & Wide_Nul;
+
+    Request : aliased Detached_Create_Request :=
       (Title      => Win32.Addr (Wide_Title),
        Width      => (if Metrics.Width = Automatic then Default_Position else Win32.INT(Metrics.Width)),
        Height     => (if Metrics.Height = Automatic then Default_Position else Win32.INT(Metrics.Height)),
@@ -7238,8 +7158,10 @@ package body Gui is
        Y_Position => Win32.INT(Metrics.Y_Position),
        Result     => System.Null_Address,
        On_Close   => On_Close);
+
     Unused : Win32.LRESULT;
     use type System.Address;
+
   begin
     if not Is_Active then
       raise Sequence_Error;
@@ -7260,7 +7182,7 @@ package body Gui is
     use type Ada.Streams.Stream_Element_Offset;
   begin
     if not Is_Active or else Window = null or else Data'length = 0 or else
-       Long_Long_Integer (Data'length) > Long_Long_Integer (Win32.UINT'last)
+      Value(Data'length) > Value(Win32.UINT'last)
     then
       raise Sequence_Error;
     end if;
@@ -7276,5 +7198,8 @@ package body Gui is
   end Show;
 
 begin
+  pragma Assert (Default_Position = Win32.Winuser.CW_USEDEFAULT);
+  pragma Assert (Value'size = Information'size);
+  pragma Assert (Information'size = Win32.LPARAM'size);
   Win32.Commctrl.InitCommonControls;
 end Gui;

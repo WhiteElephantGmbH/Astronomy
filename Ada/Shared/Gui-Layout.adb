@@ -1,15 +1,15 @@
 package body Gui.Layout is
 
-  function Group (Arrangement   : Direction;
-                  Gap           : Natural := 0;
-                  Margin        : Natural := 0;
-                  Weight        : Natural := 1;
-                  Equal_Cells   : Boolean := False;
-                  Aspect_Ratio  : Float := 0.0;
-                  Minimum_Width : Natural := 0;
-                  Top_Margin    : Integer := -1) return Element is
+  function Group_Element (Arrangement   : Direction;
+                          Gap           : Natural := 0;
+                          Margin        : Natural := 0;
+                          Weight        : Natural := 1;
+                          Equal_Cells   : Boolean := False;
+                          Aspects_Ratio : Float := 0.0;
+                          Minimum_Width : Natural := 0;
+                          Top_Margin    : Integer := -1) return Element is
   begin
-    if Aspect_Ratio < 0.0 then
+    if Aspects_Ratio < 0.0 then
       raise Constraint_Error;
     end if;
     return new Node'(Is_Group     => True,
@@ -19,38 +19,39 @@ package body Gui.Layout is
                      Top_Margin   => (if Top_Margin < 0 then Margin else Natural (Top_Margin)),
                      Weight       => Weight,
                      Equal_Cells  => Equal_Cells,
-                     Aspect_Ratio => Aspect_Ratio,
+                     Aspect_Ratio => Aspects_Ratio,
                      Required     => (Width => Minimum_Width, Height => 0),
                      others       => <>);
-  end Group;
+  end Group_Element;
 
 
-  function Control (Minimum : Size;
-                    Weight  : Natural := 0) return Element is
+  function Control (Min    : Size;
+                    Weight : Natural := 0) return Element is
   begin
-    return new Node'(Required => Minimum, Weight => Weight, others => <>);
+    return new Node'(Required => Min, Weight => Weight, others => <>);
   end Control;
 
 
-  procedure Append (Parent, Child : Element) is
+  procedure Append (Parent        : Element;
+                    Child_Element : Element) is
     Ancestor : Element := Parent;
   begin
-    if not Parent.Is_Group or else Child.Parent /= null then
+    if not Parent.Is_Group or else Child_Element.Parent /= null then
       raise Program_Error;
     end if;
     while Ancestor /= null loop
-      if Ancestor = Child then
+      if Ancestor = Child_Element then
         raise Program_Error;
       end if;
       Ancestor := Ancestor.Parent;
     end loop;
-    Child.Parent := Parent;
+    Child_Element.Parent := Parent;
     if Parent.Last = null then
-      Parent.First := Child;
+      Parent.First := Child_Element;
     else
-      Parent.Last.Next := Child;
+      Parent.Last.Next := Child_Element;
     end if;
-    Parent.Last := Child;
+    Parent.Last := Child_Element;
   end Append;
 
 
@@ -125,13 +126,13 @@ package body Gui.Layout is
 
 
   function Minimum (Item : Element) return Size is
-    Outer    : constant Size := Margins (Item);
-    Child    : Element := Item.First;
-    Count    : Natural := 0;
-    Total    : Natural := 0;
-    Largest  : Natural := 0;
-    Cross    : Natural := 0;
-    Required : Size;
+    Outer         : constant Size := Margins (Item);
+    Child_Element : Element := Item.First;
+    Count         : Natural := 0;
+    Total         : Natural := 0;
+    Largest       : Natural := 0;
+    Cross         : Natural := 0;
+    Required      : Size;
 
     function Required_Size (Extent : Natural;
                             Other  : Natural;
@@ -146,13 +147,13 @@ package body Gui.Layout is
       return (Width  => Title_Width (Item),
               Height => Item.Required.Height);
     end if;
-    while Child /= null loop
-      Required := Minimum (Child);
+    while Child_Element /= null loop
+      Required := Minimum (Child_Element);
       Count := Count + 1;
       Total := Total + Along (Required, Item.Arrangement);
       Largest := Natural'max (Largest, Along (Required, Item.Arrangement));
       Cross := Natural'max (Cross, Across (Required, Item.Arrangement));
-      Child := Child.Next;
+      Child_Element := Child_Element.Next;
     end loop;
     if Item.Equal_Cells then
       Total := Count * Largest;
@@ -178,51 +179,52 @@ package body Gui.Layout is
 
   procedure Arrange (Item : Element; Area : Rectangle) is
 
-    Required     : constant Size := Minimum (Item);
-    Outer        : constant Size := Margins (Item);
-    Child        : Element := Item.First;
-    Count        : Natural := 0;
-    Total_Weight : Natural := 0;
-    Largest      : Natural := 0;
-    Total        : Natural := 0;
-    Extra        : Natural;
-    Share        : Natural;
-    Extent       : Natural;
-    Cross        : Natural;
-    Offset       : Natural;
-    Used_Weight  : Natural := 0;
-    Distributed  : Natural := 0;
-    Available    : Natural;
-    Child_Area   : Rectangle;
-    Child_Size   : Size;
-    Fit          : Rectangle := Area;
-    Reserved     : Natural := 0;
-    Limit        : Natural;
-    Bonus        : Natural;
+    Required      : constant Size := Minimum (Item);
+    Outer         : constant Size := Margins (Item);
+    Child_Element : Element := Item.First;
+    Count         : Natural := 0;
+    Total_Weight  : Natural := 0;
+    Largest       : Natural := 0;
+    Total         : Natural := 0;
+    Extra         : Natural;
+    Share         : Natural;
+    Extent        : Natural;
+    Cross         : Natural;
+    Offset        : Natural;
+    Used_Weight   : Natural := 0;
+    Distributed   : Natural := 0;
+    Available     : Natural;
+    Child_Area    : Rectangle;
+    Child_Size    : Size;
+    Fit           : Rectangle := Area;
+    Reserved      : Natural := 0;
+    Limit         : Natural;
+    Bonus         : Natural;
 
-    function Fitted_Size (Group : Element; Other : Natural; Axis : Direction) return Natural is
-      Scaled : constant Float := Scaled_Extent (Group, Other, Axis);
+    function Fitted_Size (The_Element : Element; Other : Natural; Axis : Direction) return Natural is
+      Scaled : constant Float := Scaled_Extent (The_Element, Other, Axis);
     begin
-      return Along (Margins (Group), Axis) + Natural (Float'floor (Scaled));
+      return Along (Margins (The_Element), Axis) + Natural(Float'floor(Scaled));
     end Fitted_Size;
 
 
-    function Capacity (Child : Element; Cross_Size : Natural) return Natural is
-      Base   : constant Natural := Along (Minimum (Child), Item.Arrangement);
+    function Capacity (The_Child  : Element;
+                       Cross_Size : Natural) return Natural is
+      Base   : constant Natural := Along (Minimum (The_Child), Item.Arrangement);
       Target : Natural;
       Member : Element;
       Result : Natural := 0;
     begin
-      if Child.Aspect_Ratio > 0.0 then
-        Target := Fitted_Size (Child, Cross_Size, Axis => Item.Arrangement);
+      if The_Child.Aspect_Ratio > 0.0 then
+        Target := Fitted_Size (The_Child, Cross_Size, Axis => Item.Arrangement);
         return Natural'max (Base, Target) - Base;
-      elsif Child.Is_Group and then Child.Weight = 0 and then
-        Child.Arrangement = Item.Arrangement and then not Child.Equal_Cells
+      elsif The_Child.Is_Group and then The_Child.Weight = 0 and then
+        The_Child.Arrangement = Item.Arrangement and then not The_Child.Equal_Cells
       then
         -- A fixed group may need extra space to fit its aspect-constrained children.
-        Member := Child.First;
+        Member := The_Child.First;
         while Member /= null loop
-          Result := Result + Capacity (Member, Cross_Size - Across (Margins (Child), Item.Arrangement));
+          Result := Result + Capacity (Member, Cross_Size - Across (Margins (The_Child), Item.Arrangement));
           Member := Member.Next;
         end loop;
       end if;
@@ -248,12 +250,12 @@ package body Gui.Layout is
     Available := Along ((Width => Fit.Width, Height => Fit.Height), Item.Arrangement);
     Cross := Across ((Width => Fit.Width, Height => Fit.Height), Item.Arrangement) - Across (Outer, Item.Arrangement);
     Offset := (if Item.Arrangement = Horizontal then Item.Margin else Item.Top_Margin);
-    while Child /= null loop
+    while Child_Element /= null loop
       Count := Count + 1;
-      Child_Size := Minimum (Child);
+      Child_Size := Minimum (Child_Element);
       Total := Total + Along (Child_Size, Item.Arrangement);
       Largest := Natural'max (Largest, Along (Child_Size, Item.Arrangement));
-      Child := Child.Next;
+      Child_Element := Child_Element.Next;
     end loop;
     if Item.Equal_Cells then
       Total := Count * Largest;
@@ -265,36 +267,35 @@ package body Gui.Layout is
     end if;
     Extra := Available - Total;
     if not Item.Equal_Cells then
-      Child := Item.First;
-      while Child /= null loop
-        if Child.Aspect_Ratio > 0.0 or else Child.Weight = 0 then
-          Reserved := Reserved + Natural'min (Extra - Reserved, Capacity (Child, Cross));
+      Child_Element := Item.First;
+      while Child_Element /= null loop
+        if Child_Element.Aspect_Ratio > 0.0 or else Child_Element.Weight = 0 then
+          Reserved := Reserved + Natural'min (Extra - Reserved, Capacity (Child_Element, Cross));
         else
-          Total_Weight := Total_Weight + Child.Weight;
+          Total_Weight := Total_Weight + Child_Element.Weight;
         end if;
-        Child := Child.Next;
+        Child_Element := Child_Element.Next;
       end loop;
     end if;
     Extra := Extra - Reserved;
     Limit := Reserved;
-    Child := Item.First;
-    while Child /= null loop
+    Child_Element := Item.First;
+    while Child_Element /= null loop
       if Item.Equal_Cells then
         Extent := Largest;
         Used_Weight := Used_Weight + 1;
       else
-        Extent := Along (Minimum (Child), Item.Arrangement);
-        if Child.Aspect_Ratio > 0.0 or else Child.Weight = 0 then
-          Bonus := Natural'min (Limit, Capacity (Child, Cross));
+        Extent := Along (Minimum (Child_Element), Item.Arrangement);
+        if Child_Element.Aspect_Ratio > 0.0 or else Child_Element.Weight = 0 then
+          Bonus := Natural'min (Limit, Capacity (Child_Element, Cross));
           Limit := Limit - Bonus;
           Extent := Extent + Bonus;
         else
-          Used_Weight := Used_Weight + Child.Weight;
+          Used_Weight := Used_Weight + Child_Element.Weight;
         end if;
       end if;
       if Total_Weight > 0 then
-        Share := Natural (Long_Long_Integer (Extra) * Long_Long_Integer (Used_Weight)
-                          / Long_Long_Integer (Total_Weight));
+        Share := Natural (Value(Extra) * Value(Used_Weight) / Value(Total_Weight));
         Extent := Extent + Share - Distributed;
         Distributed := Share;
       end if;
@@ -309,9 +310,9 @@ package body Gui.Layout is
                        Width  => Cross,
                        Height => Extent);
       end if;
-      Arrange (Child, Child_Area);
-      Child := Child.Next;
-      if Child /= null then
+      Arrange (Child_Element, Child_Area);
+      Child_Element := Child_Element.Next;
+      if Child_Element /= null then
         Offset := Offset + Extent + Item.Gap;
       end if;
     end loop;

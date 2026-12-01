@@ -21,7 +21,6 @@ with Angle;
 with Application;
 with Earth;
 with Gui.Enumeration_Menu_Of;
-with Gui.Key_Codes;
 with Lexicon;
 with Objects;
 with Persistent;
@@ -621,7 +620,6 @@ package body User is
     The_Page := Is_Control;
     Catalog_Menu.Enable;
     Selection_Menu.Enable;
-    Gui.Enable_Key_Handler;
   end Enter_Control_Page;
 
 
@@ -630,7 +628,6 @@ package body User is
     The_Page := Is_Display;
     Catalog_Menu.Disable;
     Selection_Menu.Disable;
-    Gui.Enable_Key_Handler;
   exception
   when others =>
     Log.Error ("Enter_Display_Page failed");
@@ -642,71 +639,10 @@ package body User is
     The_Page := Is_Setup;
     Catalog_Menu.Disable;
     Selection_Menu.Disable;
-    Gui.Disable_Key_Handler;
   exception
   when others =>
     Log.Error ("Enter_Setup_Page");
   end Enter_Setup_Page;
-
-
-  Ignore_Next : Boolean := False;
-
-  procedure Key_Handler (The_Event    : Gui.Key_Event;
-                         The_Key_Code : Gui.Key_Code) is
-  begin
-    case The_Page is
-    when Is_Setup =>
-      return;
-    when Is_Control | Is_Display =>
-      null;
-    end case;
-    case The_Event is
-    when Gui.Key_Pressed =>
-      if Ignore_Next then
-        return;
-      end if;
-      Log.Write ("Key pressed: " & The_Key_Code'img);
-      case The_Key_Code is
-      when Gui.Key_Codes.KP_8 | Gui.Key_Codes.KP_Up | Gui.Key_Codes.K_Up =>
-        Signal_Action (Move_Up);
-      when Gui.Key_Codes.KP_2 | Gui.Key_Codes.KP_Down | Gui.Key_Codes.K_Down =>
-        Signal_Action (Move_Down);
-      when Gui.Key_Codes.KP_4 | Gui.Key_Codes.KP_Left | Gui.Key_Codes.K_Left =>
-        Signal_Action (Move_Left);
-      when Gui.Key_Codes.KP_6 | Gui.Key_Codes.KP_Right | Gui.Key_Codes.K_Right =>
-        Signal_Action (Move_Right);
-      when Gui.Key_Codes.KP_Add | Gui.Key_Codes.K_Page_Up =>
-        Signal_Action (Increase_Moving_Rate);
-      when Gui.Key_Codes.KP_Subtract | Gui.Key_Codes.K_Page_Down =>
-        Signal_Action (Decrease_Moving_Rate);
-      when Gui.Key_Codes.K_Back =>
-        Perform_Stop;
-      when Gui.Key_Codes.K_Menu =>
-        Ignore_Next := True;
-      when others =>
-        null;
-      end case;
-    when  Gui.Key_Released =>
-      Log.Write ("Key released: " & The_Key_Code'img);
-      case The_Key_Code is
-      when Gui.Key_Codes.KP_8 | Gui.Key_Codes.KP_Up | Gui.Key_Codes.K_Up =>
-        Signal_Action (End_Move_Up);
-      when Gui.Key_Codes.KP_2 | Gui.Key_Codes.KP_Down | Gui.Key_Codes.K_Down =>
-        Signal_Action (End_Move_Down);
-      when Gui.Key_Codes.KP_4 | Gui.Key_Codes.KP_Left | Gui.Key_Codes.K_Left =>
-        Signal_Action (End_Move_Left);
-      when Gui.Key_Codes.KP_6 | Gui.Key_Codes.KP_Right | Gui.Key_Codes.K_Right =>
-        Signal_Action (End_Move_Right);
-      when Gui.Key_Codes.K_Menu =>
-        Ignore_Next := False;
-      when others =>
-        null;
-      end case;
-    end case;
-  exception
-  when others =>
-    Log.Error ("Key_Handler failed");
-  end Key_Handler;
 
 
   function Convertion is new Ada.Unchecked_Conversion (Gui.Information, Name.Id_Access);
@@ -792,7 +728,6 @@ package body User is
 
         The_Targets_Column := Gui.Add_Column (Display);
 
-        Gui.Install_Key_Handler (Key_Handler'access);
       end Define_Control_Page;
 
 
@@ -860,7 +795,6 @@ package body User is
       Refraction.Set (The_Temperature);
       Define_Display_Page;
       Define_Setup_Page;
-      Gui.Enable_Key_Handler;
       The_Startup_Handler.all;
     exception
     when Item: others =>

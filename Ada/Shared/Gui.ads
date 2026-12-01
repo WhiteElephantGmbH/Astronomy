@@ -16,9 +16,6 @@
 pragma Style_Astronomy;
 
 with Ada.Streams;
-with Win32.Windef;
-with Win32.Wingdi; pragma Elaborate (Win32.Wingdi);
-with Win32.Winuser;
 
 package Gui is
 
@@ -42,13 +39,19 @@ package Gui is
   Default_Button_Width       : constant := 100;
   Default_Symbol_Button_Size : constant := 30;
 
-  type Information is new Win32.INT_PTR; -- Large enough to hold an address
+  type Information is private;
 
-  No_Information : constant Information := 0;
+  subtype Value is Long_Long_Integer;
+
+  function Information_Of (Item : Value) return Information;
+
+  function Value_Of (Item : Information) return Value;
+
+  No_Information : constant Information;
 
   type Information_Array is array (Natural range <>) of Information;
 
-  Empty_Information : constant Information_Array(1..0) := [];
+  Empty_Information : constant Information_Array(1..0);
 
   type Action_Routine is access procedure;
 
@@ -63,21 +66,7 @@ package Gui is
 
   function Get_Color_Mode return Color_Mode;
 
-  subtype Color is Win32.Windef.COLORREF;
-
-  -- Gdi colours
-  Black   : constant Color := Win32.Wingdi.RGB (0,   0,   0);
-  Gray    : constant Color := Win32.Wingdi.RGB (128, 128, 128);
-  Brown   : constant Color := Win32.Wingdi.RGB (128, 64,  64);
-  Red     : constant Color := Win32.Wingdi.RGB (192, 0,   0);
-  Olive   : constant Color := Win32.Wingdi.RGB (128, 128, 0);
-  Orange  : constant Color := Win32.Wingdi.RGB (255, 128, 0);
-  Yellow  : constant Color := Win32.Wingdi.RGB (192, 192, 0);
-  Green   : constant Color := Win32.Wingdi.RGB (0,   192, 0);
-  Cyan    : constant Color := Win32.Wingdi.RGB (0,   192, 192);
-  Blue    : constant Color := Win32.Wingdi.RGB (0,   0,   192);
-  Magenta : constant Color := Win32.Wingdi.RGB (192, 0,   192);
-  White   : constant Color := Win32.Wingdi.RGB (255, 255, 255);
+  type Color is (Black, Gray, Brown,  Red, Olive, Orange, Yellow, Green, Cyan, Blue, Magenta, White);
 
 
   ---------------------------------
@@ -91,7 +80,7 @@ package Gui is
     Height     : Natural;
   end record;
 
-  Default_Position : constant := Win32.Winuser.CW_USEDEFAULT;
+  Default_Position : constant := Integer'first;
 
   Default_Metrics : Window_Metrics := (Width      => Automatic,
                                        Height     => Automatic,
@@ -157,35 +146,6 @@ package Gui is
   procedure Instigate_Callback;
 
 
-  --------------------
-  -- Mouse handling --
-  --------------------
-
-  type Mouse_Handler is access procedure (Point     : Win32.Windef.POINT;
-                                          Mousecode : Win32.WPARAM);
-
-  procedure Install_Mouse_Handler (Handler : Mouse_Handler);
-
-
-  -----------------------
-  -- Keyboard handling --
-  -----------------------
-
-  type Key_Event is (Key_Pressed, Key_Released);
-
-  type Key_Code is new Win32.WPARAM;
-  --  see Gui.Key_Codes for key type constants
-
-  type Key_Handler is access procedure (Event   : Key_Event;
-                                        Keycode : Key_Code);
-
-  procedure Install_Key_Handler (Handler : Key_Handler);
-
-  procedure Disable_Key_Handler;
-
-  procedure Enable_Key_Handler;
-
-
   ------------------------------
   -- Message boxes and sounds --
   ------------------------------
@@ -197,7 +157,7 @@ package Gui is
 
   procedure Beep (With_Sound : Sound := Standard_Sound);
 
-  function Is_Confirmed (Question : String) return Boolean;
+  function Is_Confirmed (With_Question : String) return Boolean;
 
 
   ----------------------------
@@ -372,12 +332,11 @@ package Gui is
   procedure Clear (Item : Checked_Menu_Item);
 
   overriding procedure Set (Item : Radio_Menu_Item);
+  -- If this procedure is not used, the first radio item of the menu is set by default
 
   function Setting (Menu_Object : Menu) return Natural;
   -- Returns the ordinal of the radio button currently selected
   -- Returns zero if there are no radio buttons
-  --
-  -- If this procedure is not used, the first radio item of the menu is set by default
 
 
   -------------------
@@ -524,7 +483,7 @@ package Gui is
 
   function Create (Parent            : Group;
                    Get_Text          : access function (For_Column       : Natural;
-                   With_Information  : Information) return String;
+                                                        With_Information : Information) return String;
                    Get_Color         : Color_Handler := null;
                    Compare           : Sort_Routine := null;
                    Click_Handler     : access procedure (Item : Information) := null;
@@ -758,6 +717,16 @@ package Gui is
                   Data   : Ada.Streams.Stream_Element_Array);
 
 private
+  type Information is new Value;
+
+  No_Information : constant Information := 0;
+
+  Empty_Information : constant Information_Array(1..0) := [];
+
+  function Information_Of (Item : Value) return Information is (Information(Item));
+
+  function Value_Of (Item : Information) return Value is (Value(Item));
+
   subtype Color_Intensity is Natural range 0 .. 255;
 
   procedure Set_Text_Intensity (Intensity : Color_Intensity);

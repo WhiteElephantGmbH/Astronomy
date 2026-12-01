@@ -15,22 +15,27 @@ private package Gui.Layout is
   type Node is private;
   type Element is access Node;
 
-  function Group (Arrangement   : Direction;
-                  Gap           : Natural := 0;
-                  Margin        : Natural := 0;
-                  Weight        : Natural := 1;
-                  Equal_Cells   : Boolean := False;
-                  Aspect_Ratio  : Float := 0.0;
-                  Minimum_Width : Natural := 0;
-                  Top_Margin    : Integer := -1) return Element;
+  function Group_Element (Arrangement   : Direction;
+                          Gap           : Natural := 0;
+                          Margin        : Natural := 0;
+                          Weight        : Natural := 1;
+                          Equal_Cells   : Boolean := False;
+                          Aspects_Ratio : Float := 0.0;
+                          Minimum_Width : Natural := 0;
+                          Top_Margin    : Integer := -1) return Element;
 
-  function Control (Minimum : Size;
-                    Weight  : Natural := 0) return Element;
+  function Control (Min    : Size;
+                    Weight : Natural := 0) return Element;
 
-  procedure Append (Parent, Child : Element);
+  procedure Append (Parent        : Element;
+                    Child_Element : Element);
+
   procedure Align_Title (Row : Element);
+
   function Minimum (Item : Element) return Size;
+
   procedure Arrange (Item : Element; Area : Rectangle);
+
   function Bounds (Item : Element) return Rectangle;
 
 private

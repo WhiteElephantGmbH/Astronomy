@@ -37,18 +37,18 @@ package body Targets.Filter is
     case The_Group is
     when Default =>
       declare
-        Filter : constant Selection := Selection_Of (The_Filter);
+        Selected_Filter : constant Selection := Selection_Of (The_Filter);
       begin
-        Log.Write ("Filter: " & Filter'image);
-        Set (The_Selection => Filter);
+        Log.Write ("Filter: " & Selected_Filter'image);
+        Set (The_Selection => Selected_Filter);
         User_Signal_Update.all;
       end;
     when Moon =>
       declare
-        Filter : constant Moon_Feature_Selection := Feature_Of (The_Filter);
+        Moon_Filter : constant Moon_Feature_Selection := Feature_Of (The_Filter);
       begin
-        Log.Write ("Filter: " & Filter'image);
-        Set (The_Feature => Filter);
+        Log.Write ("Filter: " & Moon_Filter'image);
+        Set (The_Feature => Moon_Filter);
         User_Signal_Update.all;
       end;
     when Satellite =>
@@ -118,11 +118,11 @@ package body Targets.Filter is
 
   function Selection_Images return Selection_Menu.Images is
 
-    All_Objects : constant String := Lexicon.Image_Of(Lexicon.All_Objects);
+    All_Objects_Image : constant String := Lexicon.Image_Of(Lexicon.All_Objects);
 
     Default_Selection_Images   : Text.List;
     Moon_Selection_Images      : Text.List;
-    Satellite_Selection_Images : constant Text.Vector := [All_Objects];
+    Satellite_Selection_Images : constant Text.Vector := [All_Objects_Image];
 
   begin
     for Element in Selection loop
