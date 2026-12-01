@@ -130,14 +130,14 @@ package body Control is
   end Action_Handler;
 
 
-  procedure Progress (Command  : String;
+  procedure Progress (Item     : String;
                       Progress : Session.Percent) is
     use type Session.Percent;
   begin
     if Progress = Session.Start then
-      Log.Write (Command & " Started");
+      Log.Write (Item & " Started");
     elsif Progress = Session.Complete then
-      Log.Write (Command & " complete");
+      Log.Write (Item & " complete");
     else
       null;
     end if;
@@ -170,8 +170,8 @@ package body Control is
       Session.Open (Progress'unrestricted_access);
       Session.Change_Directory (Image.Work_Directory);
       Session.Load (Image.Fits_Filename);
-      Session.Transfer (User.Tones);
-      Session.Set (User.Saturation);
+      Session.Transfer (User.Actual_Tones);
+      Session.Set (User.Actual_Saturation);
       Session.Save_Jpeg (Image.Picture_Name);
       Session.Close;
       Log.Write ("Generated new picture");

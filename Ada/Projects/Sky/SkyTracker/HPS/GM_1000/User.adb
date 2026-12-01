@@ -922,6 +922,7 @@ package body User is
 
 
       procedure Define_Setup_Page is
+
         Setup_Group  : constant Gui.Group := Gui.Create (Setup_Page, "Setup", Enter_Setup_Page'access);
         Button_Group : constant Gui.Group := Gui.Create (Setup_Group, Gui.Horizontal);
 

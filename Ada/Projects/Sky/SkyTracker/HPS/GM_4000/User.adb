@@ -29,7 +29,6 @@ with Lexicon;
 with Lx200;
 with Name.Catalog;
 with Objects;
-with Persistent;
 with Refraction;
 with Remote;
 with Site;
@@ -251,8 +250,8 @@ package body User is
       Is_Focusing := False;
     end case;
   exception
-  when others =>
-    Log.Error ("Perform_Setup_Command");
+  when Occurrance: others =>
+    Log.Termination (Occurrance);
   end Perform_Setup_Command;
 
 
@@ -278,8 +277,6 @@ package body User is
   Perform_Setup_Action : Procedure_Access := No_Operation'access;
 
   Perform_Setup_Control : Procedure_Access := No_Operation'access;
-
-  The_Actual_Direction : Earth.Direction; -- used for Skyline
 
 
   function Image_Of (The_Value : Refraction.Hectopascal) return String is
@@ -551,11 +548,12 @@ package body User is
       Gui.Set_Text (Actual_Alt, "");
       Gui.Set_Text (Actual_Az, "");
       Gui.Set_Text (Pier_Side, "");
-      The_Actual_Direction := Earth.Unknown_Direction;
     end Clear_Actual_Values;
 
     use type Time.Ut;
     use type Telescope.Time_Offset;
+
+    The_Actual_Direction : Earth.Direction;
 
   begin -- Show
     if (The_Status /= Information.Status)
@@ -578,13 +576,6 @@ package body User is
       Gui.Set_Status_Line (Information.Status'img & (
                            if The_Mode = Normal then "" else " [" & Text.Legible_Of (The_Mode'image) & ']'));
     end if;
-    if Space.Direction_Is_Known (Information.Actual_Direction) then
-      if Site.Is_Defined then
-        The_Actual_Direction := Objects.Direction_Of (Information.Actual_Direction, Time.Lmst);
-      else
-        The_Actual_Direction := Earth.Unknown_Direction;
-      end if;
-    end if;
     case The_Page is
     when Is_Control =>
       null;
@@ -596,9 +587,10 @@ package body User is
         Gui.Set_Text (Target_Dec, "");
         Gui.Set_Text (Target_Ra, "");
       end if;
-      if Space.Direction_Is_Known (Information.Actual_Direction) then
+      if Space.Direction_Is_Known (Information.Actual_Direction) and Site.Is_Defined then
         Gui.Set_Text (Actual_Dec, Space.Dec_Image_Of (Information.Actual_Direction));
         Gui.Set_Text (Actual_Ra, Space.Ra_Image_Of (Information.Actual_Direction));
+        The_Actual_Direction := Objects.Direction_Of (Information.Actual_Direction, Time.Lmst);
         Gui.Set_Text (Actual_Alt, Earth.Alt_Image_Of (The_Actual_Direction));
         Gui.Set_Text (Actual_Az, Earth.Az_Image_Of (The_Actual_Direction));
         Gui.Set_Text (Pier_Side, [Information.Mount_Pier_Side]);
@@ -812,18 +804,7 @@ package body User is
   end Select_Target;
 
 
-  type Display_Data is record
-    Width : Natural;
-  end record;
-
-  package Persistent_Display is new Persistent (Display_Data, "Display");
-
-  The_Persistent_Display_Data : Persistent_Display.Data;
-
-  The_Display_Data : Display_Data renames The_Persistent_Display_Data.Storage;
-
   The_Targets_Column : Gui.Column;
-
 
   procedure Define_Signal is
   begin
@@ -837,13 +818,33 @@ package body User is
   end Update_Signal;
 
 
+  Astronomy_Item : Gui.Checked_Menu_Item;
+
+
+  procedure Change_Color_Mode (Unused_Item : Gui.Information) is
+    pragma Unreferenced (Unused_Item);
+  begin
+    Gui.Set_Color_Mode (if Gui.Is_Set (Astronomy_Item) then Gui.Astronomy else Gui.Normal);
+  end Change_Color_Mode;
+
+
+  procedure Create_Options_Menu is
+    use type Gui.Color_Mode;
+    Options : constant Gui.Menu := Gui.Add_Menu ("Options");
+  begin
+    Astronomy_Item := Gui.Add_Menu_Item ("Astronomy Mode", Options, Change_Color_Mode'access);
+    if Gui.Get_Color_Mode = Gui.Astronomy then
+      Gui.Set (Astronomy_Item);
+    end if;
+  end Create_Options_Menu;
+
+
   procedure Execute (The_Startup_Handler     : not null access procedure;
                      The_Action_Handler      : Action_Handler;
                      The_Termination_Handler : not null access procedure) is
 
     Windows_Width  : constant Natural := 260;
     Windows_Height : constant Natural := 800;
-
 
     procedure Create_Interface is
 
@@ -863,10 +864,10 @@ package body User is
         Target := Gui.Create (Control_Group, Target_Label);
         Description := Gui.Create (Control_Group);
 
-        Display := Gui.Create (Parent            => Control_Group,
-                               Get_Text          => Display_Text_Handler'access,
-                               Click_Handler     => Select_Target'access,
-                               Click             => Gui.Single_Click,
+        Display := Gui.Create (Parent        => Control_Group,
+                               Get_Text      => Display_Text_Handler'access,
+                               Click_Handler => Select_Target'access,
+                               Click         => Gui.Single_Click,
                                Proportional_Font => True);
 
         The_Targets_Column := Gui.Add_Column (Display);
@@ -916,7 +917,7 @@ package body User is
         Setup_Control_Button := Gui.Create (Button_Group, Handler => Handle_Setup_Control'access);
         Gui.Disable (Setup_Control_Button);
 
-        Setup_Command_Box := Gui.Create (Setup_Group, Command_Label, Handler => Handle_Setup_Command_Change'access);
+        Setup_Command_Box := Gui.Create (Setup_Group, Command_Label, Handle_Setup_Command_Change'access);
 
         for Value in First_Setup_Command .. Setup_Command'last  loop
           Gui.Add_Text (Setup_Command_Box, Text.Legible_Of (Value'img));
@@ -952,6 +953,7 @@ package body User is
     begin -- Create_Interface
       Name.Catalog.Create_Menu (Define_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
+      Create_Options_Menu;
       if Remote.Configured then
         Demo_21_Menu.Create ("Demo 21", Demo_21_Handler'access);
       end if;
@@ -970,7 +972,6 @@ package body User is
 
     procedure Termination is
     begin
-      The_Display_Data.Width := Gui.Width_Of (The_Targets_Column);
       Signal_Action (Close);
       Log.Write ("Terminating");
       The_Termination_Handler.all;

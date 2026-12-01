@@ -6587,7 +6587,7 @@ package body Gui is
                                                   Original => The_Color));
     end if;
     if Ensure_Visible then
-      Send_Message (Item.The_Handle, Win32.Winuser.EM_SCROLLCARET, 0, 0);
+      Send_Message (Item.The_Handle, Win32.Winuser.WM_VSCROLL, Win32.Winuser.SB_BOTTOM, 0);
     end if;
   end Append_Wide_To;
 

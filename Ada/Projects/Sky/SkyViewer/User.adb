@@ -217,12 +217,12 @@ package body User is
   end Set;
 
 
-  function Tones return Units.Tones is
+  function Actual_Tones return Units.Tones is
   begin
     return (Shadows    => Tone_At (Gui.Get_Position (Shadows_Slider)),
             Midtones   => Midtone_At (Gui.Get_Position (Midtones_Slider)),
             Highlights => Highlights_At (Gui.Get_Position (Highlights_Slider)));
-  end Tones;
+  end Actual_Tones;
 
 
   procedure Display_Amount is
@@ -258,11 +258,11 @@ package body User is
   end Set;
 
 
-  function Saturation return Units.Saturation is
+  function Actual_Saturation return Units.Saturation is
   begin
     return (Amount     => Amount_At (Gui.Get_Position (Amount_Slider)),
             Multiplier => Multiplier_At (Gui.Get_Position (Multiplier_Slider)));
-  end Saturation;
+  end Actual_Saturation;
 
 
   Picture_Window : Gui.Detached_Window;

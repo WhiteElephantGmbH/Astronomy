@@ -29,12 +29,12 @@ package User is
 
   procedure Set (Tones : Units.Tones);
 
-  function Tones return Units.Tones;
+  function Actual_Tones return Units.Tones;
 
   procedure Set (Saturation : Units.Saturation);
 
-  function Saturation return Units.Saturation;
-  
+  function Actual_Saturation return Units.Saturation;
+
   procedure Show_Picture (Filename : String);
 
 end User;
