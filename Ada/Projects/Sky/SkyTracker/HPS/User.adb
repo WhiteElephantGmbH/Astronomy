@@ -640,7 +640,9 @@ package body User is
       if Refraction.New_Temperature then
         Gui.Set_Text (Temperature, Image_Of (Refraction.Temperature));
       end if;
-      Show_Time_Information;
+      if Clock.Exists then
+        Show_Time_Information;
+      end if;
     when Is_Setup =>
       if Space.Direction_Is_Known (Information.Picture_Direction) then
         Gui.Set_Text (Picture_Dec, Space.Dec_Image_Of (Information.Picture_Direction));
@@ -914,10 +916,12 @@ package body User is
 
         Air_Pressure := Gui.Create (Display_Group, "Air Pressure");
         Temperature := Gui.Create (Display_Group, "Temperature");
-        Server_Time := Gui.Create (Display_Group, "Server UTC");
-        Clock_State := Gui.Create (Display_Group, "Clock State");
-        Clock_Set := Gui.Create (Display_Group, "Clock set");
-        Mount_State := Gui.Create (Display_Group, "Mount State");
+        if Clock.Exists then
+          Server_Time := Gui.Create (Display_Group, "Server UTC");
+          Clock_State := Gui.Create (Display_Group, "Clock State");
+          Clock_Set := Gui.Create (Display_Group, "Clock set");
+          Mount_State := Gui.Create (Display_Group, "Mount State");
+        end if;
       end Define_Display_Page;
 
 
