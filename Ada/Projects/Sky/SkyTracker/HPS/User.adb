@@ -15,34 +15,25 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Angle;
 with Ada.Real_Time;
 with Ada.Unchecked_Conversion;
 with Alignment;
 with Application;
 with Camera;
-with Clock;
 with Earth;
 with Focus;
 with Focuser_Client;
 with Gui;
 with Lexicon;
-with Lx200;
 with Name.Catalog;
-with Objects;
-with Refraction;
-with Site;
 with Sky.Catalog;
 with Space;
 with Targets.Filter;
 with Ten_Micron;
 with Text;
-with Time.Server;
-with Traces;
+with User.Display;
 
 package body User is
-
-  package Log is new Traces ("User");
 
   Command_Label : constant String := "Command";
 
@@ -51,27 +42,9 @@ package body User is
   Control_Button : Gui.Button;
   Target         : Gui.Plain_Edit_Box;
   Description    : Gui.Plain_Edit_Box;
-  Display        : Gui.List_View;
+  Target_List    : Gui.List_View;
 
   Display_Page : Gui.Page;
-  Target_Ra    : Gui.Plain_Edit_Box;
-  Target_Dec   : Gui.Plain_Edit_Box;
-  Actual_Ra    : Gui.Plain_Edit_Box;
-  Actual_Dec   : Gui.Plain_Edit_Box;
-  Actual_Alt   : Gui.Plain_Edit_Box;
-  Actual_Az    : Gui.Plain_Edit_Box;
-  Pier_Side    : Gui.Plain_Edit_Box;
-  Ra_Axis      : Gui.Plain_Edit_Box;
-  Dec_Axis     : Gui.Plain_Edit_Box;
-  Lmst         : Gui.Plain_Edit_Box;
-  Local_Time   : Gui.Plain_Edit_Box;
-  Time_Offset  : Gui.Plain_Edit_Box;
-  Air_Pressure : Gui.Plain_Edit_Box;
-  Temperature  : Gui.Plain_Edit_Box;
-  Server_Time  : Gui.Plain_Edit_Box;
-  Clock_Set    : Gui.Plain_Edit_Box;
-  Clock_State  : Gui.Plain_Edit_Box;
-  Mount_State  : Gui.Plain_Edit_Box;
 
   Setup_Page           : Gui.Page;
   Setup_Action_Button  : Gui.Button;
@@ -89,13 +62,14 @@ package body User is
   Alt_Knob_Down_Box    : Gui.Plain_Edit_Box;
   Modeling_Terms_Box   : Gui.Plain_Edit_Box;
   Rms_Error_Box        : Gui.Plain_Edit_Box;
-  Camera_Model_Box     : Gui.Plain_Edit_Box;
-  Camera_State_Box     : Gui.Plain_Edit_Box;
-  Focuser_Model_Box    : Gui.Plain_Edit_Box;
-  Focus_State_Box      : Gui.Plain_Edit_Box;
-  Half_Flux_Box        : Gui.Plain_Edit_Box;
-  Focus_HFD_Box        : Gui.Plain_Edit_Box;
-  Focus_Position_Box   : Gui.Plain_Edit_Box;
+
+  Camera_Model_Box   : Gui.Plain_Edit_Box;
+  Camera_State_Box   : Gui.Plain_Edit_Box;
+  Focuser_Model_Box  : Gui.Plain_Edit_Box;
+  Focus_State_Box    : Gui.Plain_Edit_Box;
+  Half_Flux_Box      : Gui.Plain_Edit_Box;
+  Focus_HFD_Box      : Gui.Plain_Edit_Box;
+  Focus_Position_Box : Gui.Plain_Edit_Box;
 
   type Page is (Is_Control, Is_Display, Is_Setup);
 
@@ -259,18 +233,6 @@ package body User is
   Perform_Setup_Control : Procedure_Access := No_Operation'access;
 
 
-  function Image_Of (The_Value : Refraction.Hectopascal) return String is
-  begin
-    return Text.Trimmed (The_Value'img) & "hPa";
-  end Image_Of;
-
-
-  function Image_Of (The_Value : Refraction.Celsius) return String is
-  begin
-    return Text.Trimmed (The_Value'img) & "°C";
-  end Image_Of;
-
-
   procedure Show (Visible_In : Duration) is
   begin
     Show_Description (Targets.Text_Of (Visible_In));
@@ -323,40 +285,6 @@ package body User is
         null;
       end case;
     end Show_Focus_Information;
-
-    procedure Show_Time_Information is
-      Info : constant Time.Server.Information := Clock.Actual_Information;
-    begin
-      if Time.Is_Defined (Info.Clock_Time) then
-        Gui.Set_Text (Server_Time, Time.Image_Of (Info.Clock_Time));
-        if Info.Clock.Is_Set then
-          if Info.Clock.Is_Synchronized then
-            Gui.Set_Text (Clock_State, "synchronized");
-          else
-            Gui.Set_Text (Clock_State, "inaccurate");
-          end if;
-          if Info.Clock.Is_Set_From_Pc then
-            Gui.Set_Text (Clock_Set, "from PC");
-          else
-            Gui.Set_Text (Clock_Set, "from Mount");
-          end if;
-        else
-          Gui.Set_Text (Clock_State, "undefined");
-          Gui.Set_Text (Clock_Set, "");
-        end if;
-      else
-        Gui.Set_Text (Server_Time, "");
-      end if;
-      if Info.Mount.Is_Connected then
-        if Info.Mount.Is_Synchronized then
-          Gui.Set_Text (Mount_State, "synchronized");
-        else
-          Gui.Set_Text (Mount_State, "connected");
-        end if;
-      else
-        Gui.Set_Text (Mount_State, "disconnected");
-      end if;
-    end Show_Time_Information;
 
     procedure Disable (The_Button : Gui.Button) is
     begin
@@ -555,20 +483,6 @@ package body User is
       end case;
     end Define_Setup_Buttons;
 
-    procedure Clear_Actual_Values is
-    begin
-      Gui.Set_Text (Actual_Dec, "");
-      Gui.Set_Text (Actual_Ra, "");
-      Gui.Set_Text (Actual_Alt, "");
-      Gui.Set_Text (Actual_Az, "");
-      Gui.Set_Text (Pier_Side, "");
-    end Clear_Actual_Values;
-
-    use type Time.Ut;
-    use type Telescope.Time_Offset;
-
-    The_Actual_Direction : Earth.Direction;
-
   begin -- Show
     if (The_Status /= Information.Status)
       or (The_Mode /= Information.Mode)
@@ -594,55 +508,7 @@ package body User is
     when Is_Control =>
       null;
     when Is_Display =>
-      if Space.Direction_Is_Known (Information.Target_Direction) then
-        Gui.Set_Text (Target_Dec, Space.Dec_Image_Of (Information.Target_Direction));
-        Gui.Set_Text (Target_Ra, Space.Ra_Image_Of (Information.Target_Direction));
-      else
-        Gui.Set_Text (Target_Dec, "");
-        Gui.Set_Text (Target_Ra, "");
-      end if;
-      if Space.Direction_Is_Known (Information.Actual_Direction) and Site.Is_Defined then
-        Gui.Set_Text (Actual_Dec, Space.Dec_Image_Of (Information.Actual_Direction));
-        Gui.Set_Text (Actual_Ra, Space.Ra_Image_Of (Information.Actual_Direction));
-        The_Actual_Direction := Objects.Direction_Of (Information.Actual_Direction, Time.Lmst);
-        Gui.Set_Text (Actual_Alt, Earth.Alt_Image_Of (The_Actual_Direction));
-        Gui.Set_Text (Actual_Az, Earth.Az_Image_Of (The_Actual_Direction));
-        Gui.Set_Text (Pier_Side, [Information.Mount_Pier_Side]);
-      else
-        Clear_Actual_Values;
-      end if;
-      if Space.Direction_Is_Known (Information.Actual_Position) then
-        Gui.Set_Text (Dec_Axis, Lx200.Position_Of (Space.Dec_Of (Information.Actual_Position)) & Angle.Degree);
-        Gui.Set_Text (Ra_Axis, Lx200.Position_Of (Space.Ra_Of (Information.Actual_Position)) & Angle.Degree);
-      else
-        Gui.Set_Text (Dec_Axis, "");
-        Gui.Set_Text (Ra_Axis, "");
-      end if;
-      if Information.Universal_Time = Time.Unknown then
-        Gui.Set_Text (Lmst, "");
-        Gui.Set_Text (Local_Time, "");
-      else
-        if Site.Is_Defined then
-          Gui.Set_Text (Lmst, Time.Image_Of (Time.Lmst_Of (Information.Universal_Time)));
-        else
-          Gui.Set_Text (Lmst, "");
-        end if;
-        Gui.Set_Text (Local_Time, Time.Image_Of (Information.Universal_Time, Time_Only => True));
-      end if;
-      if Information.Time_Delta = 0.0 then
-        Gui.Set_Text (Time_Offset, "");
-      else
-        Gui.Set_Text (Time_Offset, Telescope.Image_Of (Information.Time_Delta));
-      end if;
-      if Refraction.New_Air_Pressure then
-        Gui.Set_Text (Air_Pressure, Image_Of (Refraction.Air_Pressure));
-      end if;
-      if Refraction.New_Temperature then
-        Gui.Set_Text (Temperature, Image_Of (Refraction.Temperature));
-      end if;
-      if Clock.Exists then
-        Show_Time_Information;
-      end if;
+      User.Display.Show (Information.To_Display);
     when Is_Setup =>
       if Space.Direction_Is_Known (Information.Picture_Direction) then
         Gui.Set_Text (Picture_Dec, Space.Dec_Image_Of (Information.Picture_Direction));
@@ -881,48 +747,14 @@ package body User is
         Target := Gui.Create (Control_Group, Target_Label);
         Description := Gui.Create (Control_Group);
 
-        Display := Gui.Create (Parent        => Control_Group,
-                               Get_Text      => Display_Text_Handler'access,
-                               Click_Handler => Select_Target'access,
-                               Click         => Gui.Single_Click,
-                               Proportional_Font => True);
+        Target_List := Gui.Create (Parent            => Control_Group,
+                                   Get_Text          => Display_Text_Handler'access,
+                                   Click_Handler     => Select_Target'access,
+                                   Click             => Gui.Single_Click,
+                                   Proportional_Font => True);
 
-        The_Targets_Column := Gui.Add_Column (Display);
+        The_Targets_Column := Gui.Add_Column (Target_List);
       end Define_Control_Page;
-
-
-      procedure Define_Display_Page is
-        Display_Group : constant Gui.Group := Gui.Create (Display_Page, "Display", Enter_Display_Page'access);
-      begin
-        Target_Ra := Gui.Create (Display_Group, "Target RA");
-        Target_Dec := Gui.Create (Display_Group, "Target Dec");
-
-        Actual_Ra := Gui.Create (Display_Group, "Actual RA");
-        Actual_Dec := Gui.Create (Display_Group, "Actual DEC");
-
-        Actual_Alt := Gui.Create (Display_Group, "Actual Alt");
-        Actual_Az := Gui.Create (Display_Group, "Actual Az");
-
-        Pier_Side := Gui.Create (Display_Group, "Pier Side");
-
-        Ra_Axis := Gui.Create (Display_Group, "RA Axis");
-        Dec_Axis := Gui.Create (Display_Group, "Dec Axis");
-
-        Lmst := Gui.Create (Display_Group, "LMST");
-
-        Local_Time := Gui.Create (Display_Group, "Local Time");
-
-        Time_Offset := Gui.Create (Display_Group, "Time Δ");
-
-        Air_Pressure := Gui.Create (Display_Group, "Air Pressure");
-        Temperature := Gui.Create (Display_Group, "Temperature");
-        if Clock.Exists then
-          Server_Time := Gui.Create (Display_Group, "Server UTC");
-          Clock_State := Gui.Create (Display_Group, "Clock State");
-          Clock_Set := Gui.Create (Display_Group, "Clock set");
-          Mount_State := Gui.Create (Display_Group, "Mount State");
-        end if;
-      end Define_Display_Page;
 
 
       procedure Define_Setup_Page is
@@ -980,7 +812,7 @@ package body User is
       Define_Control_Page;
       Is_Expert_Mode := Ten_Micron.Is_Expert_Mode;
       if Is_Expert_Mode then
-        Define_Display_Page;
+        Display.Define_Page (Gui.Create (Display_Page, "Display", Enter_Display_Page'access));
         Define_Setup_Page;
       end if;
       The_Startup_Handler.all;
@@ -1014,8 +846,8 @@ package body User is
 
   procedure Clear_Targets is
   begin
-    Gui.Hide (Display);
-    Gui.Remove_All_From (Display);
+    Gui.Hide (Target_List);
+    Gui.Remove_All_From (Target_List);
   end Clear_Targets;
 
 
@@ -1024,7 +856,7 @@ package body User is
     The_Targets := New_Targets;
     Gui.Set_Title (The_Targets_Column, Sky.Catalog.Image_Of (The_Targets.Kind));
     Update_Targets;
-    Gui.Show (Display);
+    Gui.Show (Target_List);
   end Define;
 
 
@@ -1032,14 +864,14 @@ package body User is
 
     procedure Remove_Target (Index : Natural) is
     begin
-      Gui.Remove_From (Display, Index);
+      Gui.Remove_From (Target_List, Index);
     end Remove_Target;
 
     procedure Insert_Target (Item  : Name.Id_Access;
                              Index : Natural) is
       function Convert is new Ada.Unchecked_Conversion (Name.Id_Access, Gui.Information);
     begin
-      Gui.Add_To (Display, Index, Convert(Item));
+      Gui.Add_To (Target_List, Index, Convert(Item));
     end Insert_Target;
 
   begin -- Update_Targets

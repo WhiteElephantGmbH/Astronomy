@@ -332,7 +332,7 @@ package body Control is
          | Parking
          | Unparking
       =>
-        Stellarium.Set (The_Data.Actual_Direction);
+        Stellarium.Set (The_Data.To_Display.Actual_Direction);
       end case;
     end Handle_Telescope_Information;
 

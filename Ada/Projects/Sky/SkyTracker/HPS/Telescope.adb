@@ -100,7 +100,7 @@ package body Telescope is
 
   begin -- Set_Server_Information
     Http_Server.Set (Control_Data);
-    Server.Set_Moving (Speed => The_Data.Moving_Speed);
+    Server.Set_Moving (Speed => The_Data.To_Display.Moving_Speed);
     Server.Set (Mount_Data);
     if Focuser_Client.Server_Exists then
       Server.Set (Focuser_Client.Actual_Data);
@@ -908,20 +908,20 @@ package body Telescope is
           end Execute;
         or
           accept Get (The_Data : out Data) do
-            The_Data := (Status              => Telescope.State(The_Information.Status),
-                         Mode                => The_Mode,
-                         Target_Is_Sun       => Target_Is_Sun,
-                         Processing_Enabled  => Processing_Is_Enabled,
-                         Target_Direction    => Actual_Target_Direction,
-                         Actual_Direction    => The_Information.Direction,
-                         Actual_Position     => The_Information.Position,
-                         Picture_Direction   => The_Picture_Direction,
-                         Mount_Pier_Side     => The_Information.Pier_Side,
-                         Moving_Speed        => The_Information.Moving_Speed,
-                         Universal_Time      => The_Information.Date_Time,
-                         Time_Delta          => The_Delta_Time,
-                         Align_Points        => Alignment.Star_Count,
-                         Alignment_Info      => Alignment.Info);
+            The_Data := (Status             => Telescope.State(The_Information.Status),
+                         Mode               => The_Mode,
+                         Target_Is_Sun      => Target_Is_Sun,
+                         Processing_Enabled => Processing_Is_Enabled,
+                         Picture_Direction  => The_Picture_Direction,
+                         Align_Points       => Alignment.Star_Count,
+                         Alignment_Info     => Alignment.Info,
+                         To_Display         => (Target_Direction => Actual_Target_Direction,
+                                                Actual_Direction => The_Information.Direction,
+                                                Actual_Position  => The_Information.Position,
+                                                Mount_Pier_Side  => The_Information.Pier_Side,
+                                                Moving_Speed     => The_Information.Moving_Speed,
+                                                Universal_Time   => The_Information.Date_Time,
+                                                Time_Delta       => The_Delta_Time));
             Set_Server_Information (The_Data);
           end Get;
         or

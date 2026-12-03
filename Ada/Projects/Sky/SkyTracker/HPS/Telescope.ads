@@ -38,21 +38,25 @@ package Telescope is
 
   function Image_Of (Time_Delta : Time_Offset) return String renames Ten_Micron.Image_Of;
 
+  type Display_Data is record
+    Target_Direction : Space.Direction;
+    Actual_Direction : Space.Direction;
+    Actual_Position  : Space.Direction;
+    Mount_Pier_Side  : Character := Ten_Micron.Undefined_Pier;
+    Moving_Speed     : Angle.Value := Angle.Zero;
+    Universal_Time   : Time.Ut := Time.Unknown;
+    Time_Delta       : Time_Offset;
+  end record;
+
   type Data is record
     Status             : State := Disconnected;
     Mode               : Operation_Mode := Normal;
     Processing_Enabled : Boolean := False;
-    Target_Is_Sun      : Boolean;
-    Target_Direction   : Space.Direction;
-    Actual_Direction   : Space.Direction;
-    Actual_Position    : Space.Direction;
     Picture_Direction  : Space.Direction;
-    Mount_Pier_Side    : Character := Ten_Micron.Undefined_Pier;
-    Moving_Speed       : Angle.Value := Angle.Zero;
+    Target_Is_Sun      : Boolean;
+    To_Display         : Display_Data;
     Align_Points       : Natural := 0;
     Alignment_Info     : Alignment.Information;
-    Universal_Time     : Time.Ut := Time.Unknown;
-    Time_Delta         : Time_Offset;
   end record;
 
   type Information_Update_Handler is access procedure;

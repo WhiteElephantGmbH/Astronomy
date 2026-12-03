@@ -19,6 +19,8 @@ with Error;
 with Name;
 with Telescope;
 
+private with Traces;
+
 package User is
 
   type Action is (Define_Catalog, Define_Target, Update,
@@ -69,5 +71,9 @@ package User is
   procedure Show_Description (Image : String);
 
   procedure Show_Error (Message : String := Error.Message);
+
+private
+
+  package Log is new Traces ("User");
 
 end User;
