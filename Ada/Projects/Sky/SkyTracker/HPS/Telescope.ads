@@ -48,15 +48,19 @@ package Telescope is
     Time_Delta       : Time_Offset;
   end record;
 
+  type Setup_Data is record
+    Align_Points      : Natural := 0;
+    Alignment_Info    : Alignment.Information;
+    Picture_Direction : Space.Direction;
+  end record;
+
   type Data is record
     Status             : State := Disconnected;
     Mode               : Operation_Mode := Normal;
     Processing_Enabled : Boolean := False;
-    Picture_Direction  : Space.Direction;
-    Target_Is_Sun      : Boolean;
+    Target_Is_Sun      : Boolean := False;
     To_Display         : Display_Data;
-    Align_Points       : Natural := 0;
-    Alignment_Info     : Alignment.Information;
+    To_Setup           : Setup_Data;
   end record;
 
   type Information_Update_Handler is access procedure;

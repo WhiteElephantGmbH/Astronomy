@@ -912,16 +912,16 @@ package body Telescope is
                          Mode               => The_Mode,
                          Target_Is_Sun      => Target_Is_Sun,
                          Processing_Enabled => Processing_Is_Enabled,
-                         Picture_Direction  => The_Picture_Direction,
-                         Align_Points       => Alignment.Star_Count,
-                         Alignment_Info     => Alignment.Info,
-                         To_Display         => (Target_Direction => Actual_Target_Direction,
-                                                Actual_Direction => The_Information.Direction,
-                                                Actual_Position  => The_Information.Position,
-                                                Mount_Pier_Side  => The_Information.Pier_Side,
-                                                Moving_Speed     => The_Information.Moving_Speed,
-                                                Universal_Time   => The_Information.Date_Time,
-                                                Time_Delta       => The_Delta_Time));
+                         To_Display => (Target_Direction => Actual_Target_Direction,
+                                        Actual_Direction => The_Information.Direction,
+                                        Actual_Position  => The_Information.Position,
+                                        Mount_Pier_Side  => The_Information.Pier_Side,
+                                        Moving_Speed     => The_Information.Moving_Speed,
+                                        Universal_Time   => The_Information.Date_Time,
+                                        Time_Delta       => The_Delta_Time),
+                         To_Setup => (Align_Points      => Alignment.Star_Count,
+                                      Alignment_Info    => Alignment.Info,
+                                      Picture_Direction => The_Picture_Direction));
             Set_Server_Information (The_Data);
           end Get;
         or
