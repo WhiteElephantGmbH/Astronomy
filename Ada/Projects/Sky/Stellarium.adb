@@ -433,6 +433,15 @@ package body Stellarium is
   function Has_Remote_Control return Boolean is (Remote_Control_Is_Enabled);
 
 
+  function View_Mode return Display_Mode is (if Client.Night_Mode then Night_Vision else Daylight);
+
+
+  procedure Set (Mode : Display_Mode) is
+  begin
+    Client.Set_Night_Mode (Mode = Night_Vision);
+  end Set;
+
+
   procedure Message_Handler (The_Message : Receive_Message) is
     use type Angle.Value;
   begin

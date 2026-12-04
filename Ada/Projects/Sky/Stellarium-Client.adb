@@ -132,6 +132,7 @@ package body Stellarium.Client is
   Flag_Show_Nomenclature         : constant String := "NomenclatureMgr.flagShowNomenclature";
   Flag_Hide_Local_Nomenclature   : constant String := "NomenclatureMgr.flagHideLocalNomenclature";
   Flag_Show_Terminator_Zone_Only : constant String := "NomenclatureMgr.flagShowTerminatorZoneOnly";
+  Stel_App_Night_Mode            : constant String := "StelApp.nightMode";
 
   function Get_Properties return JS.JSON_Value is
   begin
@@ -224,7 +225,7 @@ package body Stellarium.Client is
   procedure Set_Rotation (Value : Units.Rotation) is
     Value_Image : constant String := Text.Trimmed (Value'image);
   begin
-    Log.Write ("Set_Rotation: " & Value_Image);
+    Log.Write ("Set Rotation: " & Value_Image);
     Set_Property (CCD_Rotation_Angle, Value_Image);
   end Set_Rotation;
 
@@ -262,6 +263,21 @@ package body Stellarium.Client is
   begin
     Set_Index (Oculars_Telescope_Index, Index);
   end Set_Telescope;
+
+
+  function Night_Mode return Boolean is
+    Properties : constant JS.JSON_Value := Get_Properties;
+  begin
+    return JS.JSON_Value'(Properties.Get (Stel_App_Night_Mode)).Get (Url_Names.Value);
+  end Night_Mode;
+
+
+  procedure Set_Night_Mode (Flag : Boolean) is
+    Flag_Image : constant String := Text.Lowercase_Of (Flag'image);
+  begin
+    Log.Write ("Set Night Mode: " & Flag_Image);
+    Set_Property (Stel_App_Night_Mode, Flag_Image);
+  end Set_Night_Mode;
 
 
   procedure Define_At_Startup (Moon_Terminator : Units.Solar_Elevation_Range;

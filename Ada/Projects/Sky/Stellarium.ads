@@ -51,6 +51,12 @@ package Stellarium is
 
   function Has_Remote_Control return Boolean;
 
+  type Display_Mode is (Daylight, Night_Vision);
+
+  function View_Mode return Display_Mode;
+
+  procedure Set (Mode : Display_Mode);
+
   type Target_Data is record
     Name            : Text.String;
     Kind            : Text.String;

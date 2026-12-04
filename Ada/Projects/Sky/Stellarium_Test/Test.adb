@@ -18,6 +18,7 @@ pragma Style_Astronomy;
 with Ada.Text_IO;
 with Ada.Command_Line;
 with Exceptions;
+with Rt;
 with Space;
 with Stellarium.Param;
 with Units;
@@ -31,41 +32,56 @@ package body Test is
   begin
     IO.Put_Line ("Stellarium_Test");
     Stellarium.Param.Initialize;
-    Stellarium.Set_Focus (Ada.Command_Line.Argument(1), Stellarium.Center);
-    Target_Data := Stellarium.Get;
-    IO.Put_Line ("Target: " & Target_Data.Name.S);
-    IO.Put_Line ("Type: " & Target_Data.Kind.S);
-    IO.Put_Line ("Direction: " & Space.Image_Of (Target_Data.Direction));
-    IO.Put_Line ("Direction J2000: " & Space.Image_Of (Target_Data.Direction_J2000));
-    Stellarium.Set_Camera_Rotation (42.0);
-    IO.Put_Line ("Camera Rotation:" & Stellarium.Camera_Rotation'image);
+    declare
+      Original_Mode : constant Stellarium.Display_Mode := Stellarium.View_Mode;
     begin
-      Stellarium.Set_Camera (Units.QHY600C);
-      IO.Put_Line ("Camera Name: " & Stellarium.Camera_Name);
-      IO.Put_Line ("Chip Resolution: " & Stellarium.Chip_Resolution'image);
-      IO.Put_Line ("Chip Dimension: " & Stellarium.Chip_Dimension'image);
-      IO.Put_Line ("Chip Binning: " & Stellarium.Chip_Binning'image);
-      IO.Put_Line ("Pixel Size:" & Stellarium.Pixel_Size'image);
-    exception
-    when Stellarium.Not_Found =>
-      IO.Put_Line ("Camera not defined in Stellarium");
+      IO.Put_Line ("Original Display Mode: " & Original_Mode'image);
+      Stellarium.Set (Stellarium.Night_Vision);
+      Rt.Wait (1.0);
+      IO.Put_Line ("Night Vision: " & Stellarium.View_Mode'image);
+      Stellarium.Set (Stellarium.Daylight);
+      Rt.Wait (1.0);
+      IO.Put_Line ("Daylight: " & Stellarium.View_Mode'image);
+      Stellarium.Set (Original_Mode);
+      IO.Put_Line ("Restored Display Mode: " & Stellarium.View_Mode'image);
     end;
-    --begin
-    --  Stellarium.Set_No_Lens;
-    --exception
-    --when Stellarium.Not_Found =>
-    --  IO.Put_Line ("No Lens setting failed");
-    --end;
-    begin
-      Stellarium.Set_Telescope (Units.CDK_700);
-      IO.Put_Line ("Telescope Name: " & Stellarium.Telescope_Name);
-      IO.Put_Line ("Focal Length:" & Stellarium.Telescope_Focal_Length'image);
-      IO.Put_Line ("Lens Multiplier:" & Stellarium.Lens_Multiplier'image);
-      IO.Put_Line ("Picture Field of View:" & Stellarium.Picture_Field_Of_View'image);
-    exception
-    when Stellarium.Not_Found =>
-      IO.Put_Line ("Telescope not defined in Stellarium");
-    end;
+    if Ada.Command_Line.Argument_Count = 1 then
+      Stellarium.Set_Focus (Ada.Command_Line.Argument(1), Stellarium.Center);
+      Target_Data := Stellarium.Get;
+      IO.Put_Line ("Target: " & Target_Data.Name.S);
+      IO.Put_Line ("Type: " & Target_Data.Kind.S);
+      IO.Put_Line ("Direction: " & Space.Image_Of (Target_Data.Direction));
+      IO.Put_Line ("Direction J2000: " & Space.Image_Of (Target_Data.Direction_J2000));
+      Stellarium.Set_Camera_Rotation (42.0);
+      IO.Put_Line ("Camera Rotation:" & Stellarium.Camera_Rotation'image);
+      begin
+        Stellarium.Set_Camera (Units.QHY600C);
+        IO.Put_Line ("Camera Name: " & Stellarium.Camera_Name);
+        IO.Put_Line ("Chip Resolution: " & Stellarium.Chip_Resolution'image);
+        IO.Put_Line ("Chip Dimension: " & Stellarium.Chip_Dimension'image);
+        IO.Put_Line ("Chip Binning: " & Stellarium.Chip_Binning'image);
+        IO.Put_Line ("Pixel Size:" & Stellarium.Pixel_Size'image);
+      exception
+      when Stellarium.Not_Found =>
+        IO.Put_Line ("Camera not defined in Stellarium");
+      end;
+      --begin
+      --  Stellarium.Set_No_Lens;
+      --exception
+      --when Stellarium.Not_Found =>
+      --  IO.Put_Line ("No Lens setting failed");
+      --end;
+      begin
+        Stellarium.Set_Telescope (Units.CDK_700);
+        IO.Put_Line ("Telescope Name: " & Stellarium.Telescope_Name);
+        IO.Put_Line ("Focal Length:" & Stellarium.Telescope_Focal_Length'image);
+        IO.Put_Line ("Lens Multiplier:" & Stellarium.Lens_Multiplier'image);
+        IO.Put_Line ("Picture Field of View:" & Stellarium.Picture_Field_Of_View'image);
+      exception
+      when Stellarium.Not_Found =>
+        IO.Put_Line ("Telescope not defined in Stellarium");
+      end;
+    end if;
   exception
   when Occurrence: others =>
     IO.Put_Line ("Exception: " & Exceptions.Information_Of (Occurrence));
