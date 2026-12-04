@@ -64,7 +64,7 @@ package Gui is
 
   procedure Set_Color_Mode (Mode : Color_Mode);
 
-  function Get_Color_Mode return Color_Mode;
+  function Is_Astronomy_Mode return Boolean;
 
   type Color is (Black, Gray, Brown,  Red, Olive, Orange, Yellow, Green, Cyan, Blue, Magenta, White);
 

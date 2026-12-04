@@ -420,10 +420,11 @@ package body Stellarium is
 
 
   procedure Remote_Startup (Moon_Terminator : Units.Solar_Elevation_Range;
+                            Is_Night_Vision : Boolean;
                             Timeout         : Duration) is
   begin
     if Remote_Control_Configured then
-      Client.Define_At_Startup (Moon_Terminator, Timeout);
+      Client.Define_At_Startup (Moon_Terminator, Is_Night_Vision, Timeout);
     else
       Log.Write ("Remote control not configured");
     end if;

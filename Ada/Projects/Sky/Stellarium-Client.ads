@@ -47,6 +47,7 @@ private package Stellarium.Client is
   procedure Set_Night_Mode (Flag : Boolean);
 
   procedure Define_At_Startup (Moon_Terminator : Units.Solar_Elevation_Range;
+                               Is_Night_Vision : Boolean;
                                Timeout         : Duration);
 
 end Stellarium.Client;

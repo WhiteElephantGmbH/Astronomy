@@ -222,7 +222,7 @@ package body Gui is
   Lvm_Get_Item_Rect      : constant Win32.UINT := 16#100E#;
   Progress_Default_Color : constant Gdi_Color := 16#FF00_0000#;
 
-  The_Color_Mode : Color_Mode := Normal with Atomic;
+  The_Color_Mode : Color_Mode := Gui.Persistent.Stored_Color_Mode;
 
   Astronomy_Background : constant Gdi_Color := Win32.Wingdi.RGB (12, 0, 0);
   The_Text_Intensity   : Color_Intensity := 192;
@@ -1158,10 +1158,10 @@ package body Gui is
   end Set_List_Colors;
 
 
-  function Get_Color_Mode return Color_Mode is
+  function Is_Astronomy_Mode return Boolean is
   begin
-    return The_Color_Mode;
-  end Get_Color_Mode;
+    return The_Color_Mode = Astronomy;
+  end Is_Astronomy_Mode;
 
 
   procedure Set_Color_Mode (Mode : Color_Mode) is

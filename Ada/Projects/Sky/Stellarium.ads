@@ -44,14 +44,15 @@ package Stellarium is
 
   procedure Set (Direction : Space.Direction);
 
+  type Display_Mode is (Daylight, Night_Vision);
+
   -- used at startup to wait for stellarium
   procedure Remote_Startup (Moon_Terminator : Units.Solar_Elevation_Range;
+                            Is_Night_Vision : Boolean;
                             Timeout         : Duration);
   -- Postcondition: Defines result for Has_Remote_Control
 
   function Has_Remote_Control return Boolean;
-
-  type Display_Mode is (Daylight, Night_Vision);
 
   function View_Mode return Display_Mode;
 

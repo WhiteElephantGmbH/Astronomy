@@ -20,6 +20,7 @@ with Earth;
 with Lexicon;
 with Moon;
 with Objects;
+with Options;
 with Site;
 with Sky.Data;
 with Sky_Line;
@@ -140,6 +141,8 @@ package body Targets is
 
     entry Stop;
 
+    entry Stopped;
+
   end Handler;
 
 
@@ -210,6 +213,7 @@ package body Targets is
   procedure Stop is
   begin
     The_Handler.Stop;
+    The_Handler.Stopped;
   end Stop;
 
 
@@ -432,12 +436,11 @@ package body Targets is
     procedure Handle_Target_Selection is
     begin
       declare
-        Target_Data      : constant Stellarium.Target_Data := Stellarium.Get;
-        Target_Name      : constant String := Target_Data.Name.S;
-        Target_Kind      : constant String := Target_Data.Kind.S;
-        Target_Direction : constant Space.Direction := Target_Data.Direction;
+        Target_Data : constant Stellarium.Target_Data := Stellarium.Get;
+        Target_Name : constant String := Target_Data.Name.S;
+        Target_Kind : constant String := Target_Data.Kind.S;
       begin
-        The_Target_Direction := Target_Direction;
+        The_Target_Direction := Target_Data.Direction;
         if not Text.Matches (The_Target_Name, Target_Name) then
           The_Target_Name := [Target_Name];
           if Target_Name = "" then
@@ -452,7 +455,7 @@ package body Targets is
               end;
             else
               Log.Write ("Selected Name: " & Target_Name);
-              The_Found_Id := Name.Item_Of (The_Targets, Target_Direction, Stellarium.Search_Tolerance);
+              The_Found_Id := Name.Item_Of (The_Targets, The_Target_Direction, Stellarium.Search_Tolerance);
             end if;
           end if;
           if not Name.Is_Sun (The_Found_Id) and then
@@ -469,17 +472,32 @@ package body Targets is
     end Handle_Target_Selection;
 
 
+    procedure Handle_Display_Mode is
+    begin
+      case Stellarium.View_Mode is
+      when Stellarium.Daylight =>
+        Options.Clear_Night_Vision;
+      when Stellarium.Night_Vision =>
+        Options.Set_Night_Vision;
+      end case;
+    exception
+    when Occurrance: others =>
+      Log.Termination (Occurrance);
+    end Handle_Display_Mode;
+
+
     List_Update_Intervall    : constant Duration := 20.0;
     Target_Polling_Intervall : constant Duration := 0.5;
     Update_Countdown         : constant Positive := Natural(List_Update_Intervall / Target_Polling_Intervall);
 
     The_Countdown : Positive := Update_Countdown;
+    Is_Stopping   : Boolean := False;
 
     Maximum_Startup_Time : constant Duration := 10.0;
 
   begin -- Handler
     Log.Write ("handler start");
-    Stellarium.Remote_Startup (Moon.Terminator_Zone, Maximum_Startup_Time);
+    Stellarium.Remote_Startup (Moon.Terminator_Zone, Options.Is_Night_Vision, Maximum_Startup_Time);
     loop
       select
         accept Define_Catalog;
@@ -536,10 +554,14 @@ package body Targets is
           The_Direction := The_Target_Direction;
         end Get_From_Stellarium;
       or
-        accept Stop;
+        accept Stop do
+          Is_Stopping := True;
+        end Stop;
+      or
+        accept Stopped;
         exit;
       or
-        delay until Time.In_Future (Target_Polling_Intervall);
+        when not Is_Stopping => delay until Time.In_Future (Target_Polling_Intervall);
         if The_Countdown = 1 then
           The_Countdown := Update_Countdown;
           if Site.Is_Defined then
@@ -550,6 +572,7 @@ package body Targets is
         end if;
         if Stellarium.Has_Remote_Control then
           Handle_Target_Selection;
+          Handle_Display_Mode;
         end if;
       end select;
     end loop;

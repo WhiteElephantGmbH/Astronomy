@@ -18,6 +18,7 @@ pragma Style_Astronomy;
 with Ada.Real_Time;
 with Application;
 with Name.Catalog;
+with Options;
 with Targets.Filter;
 with Ten_Micron;
 with Text;
@@ -225,27 +226,6 @@ package body User is
   end Update_Signal;
 
 
-  Astronomy_Item : Gui.Checked_Menu_Item;
-
-
-  procedure Change_Color_Mode (Unused_Item : Gui.Information) is
-    pragma Unreferenced (Unused_Item);
-  begin
-    Gui.Set_Color_Mode (if Gui.Is_Set (Astronomy_Item) then Gui.Astronomy else Gui.Normal);
-  end Change_Color_Mode;
-
-
-  procedure Create_Options_Menu is
-    use type Gui.Color_Mode;
-    Options : constant Gui.Menu := Gui.Add_Menu ("Options");
-  begin
-    Astronomy_Item := Gui.Add_Menu_Item ("Astronomy Mode", Options, Change_Color_Mode'access);
-    if Gui.Get_Color_Mode = Gui.Astronomy then
-      Gui.Set (Astronomy_Item);
-    end if;
-  end Create_Options_Menu;
-
-
   procedure Execute (The_Startup_Handler     : not null access procedure;
                      The_Action_Handler      : Action_Handler;
                      The_Termination_Handler : not null access procedure) is
@@ -258,7 +238,7 @@ package body User is
     begin -- Create_Interface
       Name.Catalog.Create_Menu (Define_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
-      Create_Options_Menu;
+      Options.Create_Menu;
       Control.Define_Page (Gui.Create (Control_Page, "Control", Enter_Control_Page'access));
       Is_Expert_Mode := Ten_Micron.Is_Expert_Mode;
       if Is_Expert_Mode then

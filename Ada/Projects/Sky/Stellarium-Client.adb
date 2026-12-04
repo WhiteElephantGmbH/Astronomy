@@ -281,6 +281,7 @@ package body Stellarium.Client is
 
 
   procedure Define_At_Startup (Moon_Terminator : Units.Solar_Elevation_Range;
+                               Is_Night_Vision : Boolean;
                                Timeout         : Duration) is
     Minimum_Image : constant String := Text.Trimmed (Moon_Terminator.Minimum'image);
     Maximum_Image : constant String := Text.Trimmed (Moon_Terminator.Maximum'image);
@@ -312,6 +313,7 @@ package body Stellarium.Client is
     Set_Property (Terminator_Min_Altitude, Minimum_Image);
     Set_Property (Terminator_Max_Altitude, Maximum_Image);
     Log.Write ("Moon terminator: " & Minimum_Image & " .. " & Maximum_Image);
+    Set_Night_Mode (Is_Night_Vision);
   end Define_At_Startup;
 
 end Stellarium.Client;
