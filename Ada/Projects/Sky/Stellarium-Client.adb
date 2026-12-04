@@ -20,6 +20,7 @@ with AWS.Messages;
 with AWS.Parameters;
 with AWS.Response;
 with GNATCOLL.JSON;
+with Os.Process;
 with Time;
 with Url_Names;
 
@@ -133,6 +134,7 @@ package body Stellarium.Client is
   Flag_Hide_Local_Nomenclature   : constant String := "NomenclatureMgr.flagHideLocalNomenclature";
   Flag_Show_Terminator_Zone_Only : constant String := "NomenclatureMgr.flagShowTerminatorZoneOnly";
   Stel_App_Night_Mode            : constant String := "StelApp.nightMode";
+  Stel_Gui_Flag_Show_Quit_Button : constant String := "StelGui.flagShowQuitButton";
 
   function Get_Properties return JS.JSON_Value is
   begin
@@ -308,12 +310,14 @@ package body Stellarium.Client is
     Remote_Control_Is_Enabled := True;
     Is_Startup := False;
     Log.Write ("Startup duration:" & Natural(Startup_Time)'image & 's');
+    Set_Property (Stel_Gui_Flag_Show_Quit_Button, "false");
     Set_Property (Flag_Hide_Local_Nomenclature);
     Set_Property (Flag_Show_Terminator_Zone_Only);
     Set_Property (Terminator_Min_Altitude, Minimum_Image);
     Set_Property (Terminator_Max_Altitude, Maximum_Image);
     Log.Write ("Moon terminator: " & Minimum_Image & " .. " & Maximum_Image);
     Set_Night_Mode (Is_Night_Vision);
+    Os.Process.Disable_Close_Button (The_Process_Id);
   end Define_At_Startup;
 
 end Stellarium.Client;

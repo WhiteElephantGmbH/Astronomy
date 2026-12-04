@@ -24,7 +24,6 @@ with Directory;
 with Error;
 with File;
 with Network.Tcp.Servers;
-with Os.Process;
 with Rt;
 with Site;
 with Stellarium.Client;
@@ -452,8 +451,6 @@ package body Stellarium is
     end if;
   end Message_Handler;
 
-
-  The_Process_Id : Os.Process.Id;
 
   function Is_Started return Boolean is
 

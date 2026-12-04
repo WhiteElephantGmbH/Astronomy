@@ -24,6 +24,8 @@ with Text;
 with Traces;
 with Units;
 
+private with Os.Process;
+
 package Stellarium is
 
   type Goto_Handler is access procedure (Direction : Space.Direction);
@@ -120,6 +122,8 @@ private
   Id : constant String := "Stellarium";
 
   package Log is new Traces (Id);
+
+  The_Process_Id : Os.Process.Id;
 
   The_Filename : Text.String;
 
