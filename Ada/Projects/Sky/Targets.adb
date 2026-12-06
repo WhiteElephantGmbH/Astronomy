@@ -299,15 +299,16 @@ package body Targets is
     end Is_Selected;
 
 
+    function Is_Visible (Direction : Space.Direction) return Boolean is
+      Position : constant Earth.Direction := Objects.Direction_Of (Direction, Time.Lmst);
+    begin
+      return Sky_Line.Is_Above (Direction => Position);
+    end Is_Visible;
+
+
     procedure Define_Targets is
 
       Sun_Is_Visible : constant Boolean := Sun.Is_Visible;
-
-      function Is_Visible (Direction : Space.Direction) return Boolean is
-        Position : constant Earth.Direction := Objects.Direction_Of (Direction, Time.Lmst);
-      begin
-        return Sky_Line.Is_Above (Direction => Position);
-      end Is_Visible;
 
       function Is_Selected_And_Visible (Item      : Selection;
                                         Direction : Space.Direction) return Boolean is
@@ -430,32 +431,47 @@ package body Targets is
 
 
     The_Found_Id         : Name.Id;
-    The_Target_Name      : Text.String;
+    The_Target_Names     : Text.Strings;
     The_Target_Direction : Space.Direction;
 
     procedure Handle_Target_Selection is
     begin
       declare
-        Target_Data : constant Stellarium.Target_Data := Stellarium.Get;
-        Target_Name : constant String := Target_Data.Name.S;
-        Target_Kind : constant String := Target_Data.Kind.S;
+        Target_Data  : constant Stellarium.Target_Data := Stellarium.Get;
+        Target_Names : constant Text.Strings := Target_Data.Names;
+        Target_Kind  : constant String := Target_Data.Kind.S;
+        Kind         : constant String := Target_Data.Object_Kind.S;
+        use type Name.Id;
+        use type Text.Strings;
       begin
         The_Target_Direction := Target_Data.Direction;
-        if not Text.Matches (The_Target_Name, Target_Name) then
-          The_Target_Name := [Target_Name];
-          if Target_Name = "" then
+        if not Is_Visible (The_Target_Direction) then
+          return;
+        end if;
+        if The_Target_Names /= Target_Names then
+          The_Target_Names := Target_Names;
+          if Target_Names.Count = 0 then
             The_Found_Id := Name.No_Id;
           else
-            if Target_Kind = "NomenclatureItem" then
+            Log.Write ("selected name(s): " & Target_Names'image);
+            Log.Write ("with target kind: " & Target_Kind);
+            Log.Write ("with object kind: " & Kind);
+            if Target_Kind in "NomenclatureItem" then
               declare
-                Parts   : constant Text.Strings := Text.Strings_Of (Target_Name, Separator => '(');
+                Parts   : constant Text.Strings := Text.Strings_Of (Target_Names(1), Separator => '(');
                 Feature : constant String := Parts(1);
               begin
                 The_Found_Id := Name.Item_Of (Feature);
               end;
-            else
-              Log.Write ("Selected Name: " & Target_Name);
+            elsif Kind in "asteroid" | "comet" | "dwarf planet" | "planet" | "quasar" or else
+              Text.Matches (Target_Names(1), "sun")
+            then
               The_Found_Id := Name.Item_Of (The_Targets, The_Target_Direction, Stellarium.Search_Tolerance);
+            else
+              The_Found_Id := Name.Item_Of (Target_Names);
+            end if;
+            if The_Found_Id = Name.No_Id then
+              The_Found_Id :=  Name.Item_Of (The_Target_Direction, Stellarium.Search_Tolerance);
             end if;
           end if;
           if not Name.Is_Sun (The_Found_Id) and then

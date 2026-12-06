@@ -30,7 +30,6 @@ with Sky.Catalog;
 with Sky.Data;
 with Sssb;
 with Targets;
-with Text;
 with Traces;
 
 package body Name is
@@ -174,6 +173,16 @@ package body Name is
       end case;
     end case;
     if Image(Image'first) = '*' then
+      begin
+        declare
+          Hip_Number : constant Positive := Sky.Catalog.Position_Of (Sky.Hip, Object_Of (Item));
+        begin
+          return Sky.Catalog.Name_Of (Hip_Number, Sky.Hip);
+        end;
+      exception
+      when Occurrance: others =>
+        Log.Termination (Occurrance);
+      end;
       return Text.Trimmed (Image(Image'first + 1 .. Image'last));
     end if;
     declare
@@ -325,15 +334,9 @@ package body Name is
   end Item_Of;
 
 
-  function Item_Of (List             : Id_List;
-                    Direction        : Space.Direction;
+  function Item_Of (Direction        : Space.Direction;
                     Search_Tolerance : Space.Distance;
                     Is_Jear_2000     : Boolean := False) return Id is
-
-    use type Space.Distance;
-
-    Weeker_Tolerance : constant Space.Distance := Search_Tolerance * 3.0;
-
   begin
     declare
       Element : constant Sky.Data.Element := Sky.Data.Find_Element (Direction, Search_Tolerance, Is_Jear_2000);
@@ -346,8 +349,19 @@ package body Name is
                         Element_Number => Element.Number);
       end if;
     end;
+    return No_Id;
+  end Item_Of;
 
-    -- search others
+
+  function Item_Of (List             : Id_List;
+                    Direction        : Space.Direction;
+                    Search_Tolerance : Space.Distance) return Id is
+
+    use type Space.Distance;
+
+    Weeker_Tolerance : constant Space.Distance := Search_Tolerance * 3.0;
+
+  begin
     for Item of List.Ids loop
 
       declare
@@ -392,6 +406,33 @@ package body Name is
         end case;
       end;
     end loop;
+    return No_Id;
+  end Item_Of;
+
+
+  function Item_Of (Names : Text.Strings) return Id is
+  begin
+    for Object_Name of Names loop
+      declare
+        Object : constant Sky.Object := Sky.Catalog.Object_Of (Object_Name);
+        use type Sky.Object;
+      begin
+        if Object /= Sky.Undefined then
+          declare
+            Main_Catalog : constant Sky.Simbad_Catalog := Sky.Catalog.Main_Catalog_Of (Object);
+          begin
+            return (Data_Id        => Main_Catalog,
+                    Was_Visible    => False,
+                    Is_Visible     => False,
+                    Element_Number => Sky.Catalog.Position_Of (Main_Catalog, Object));
+          end;
+        end if;
+      end;
+    end loop;
+    return No_Id;
+  exception
+  when Item: others =>
+    Log.Termination (Item);
     return No_Id;
   end Item_Of;
 

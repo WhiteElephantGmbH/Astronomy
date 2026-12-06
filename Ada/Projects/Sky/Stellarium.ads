@@ -61,13 +61,14 @@ package Stellarium is
   procedure Set (Mode : Display_Mode);
 
   type Target_Data is record
-    Name            : Text.String;
+    Names           : Text.Strings;
     Kind            : Text.String;
+    Object_Kind     : Text.String;
     Direction       : Space.Direction;
     Direction_J2000 : Space.Direction;
   end record;
 
-  No_Target : constant Target_Data := (others => <>);
+  No_Target : constant Target_Data := (Names => Text.None, others => <>);
 
   function Get return Target_Data;
 

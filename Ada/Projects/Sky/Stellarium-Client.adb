@@ -80,21 +80,43 @@ package body Stellarium.Client is
   function Get_Target return Target_Data is
   begin
     declare
-      Result : constant String := AR.Message_Body (AC.Get (Url ("/api/objects/info?format=json")));
+      Response : constant AR.Data := AC.Get (Url ("/api/objects/info?format=json"));
+      Result   : constant String := AR.Message_Body (Response);
+      Status   : constant AM.Status_Code := AR.Status_Code (Response);
     begin
+      if not (Status in AM.Success) then
+        if Text.Location_Of ("no current selection", Result) = Text.Not_Found then
+          Log.Warning (Status'image & ": " & Result);
+        end if;
+        return No_Target;
+      end if;
       declare
         Value : constant JS.JSON_Value := JS.Read (Result);
+
+        function Image_Of (Item : String) return String is
+          String_Value : constant JS.JSON_Value := Value.Get (Item);
+        begin
+          if String_Value.Is_Empty then
+            return "";
+          end if;
+          return String_Value.Get;
+        end Image_Of;
+
       begin
         declare
-          Target    : constant JS.JSON_Value := Value.Get ("name");
-          Kind      : constant JS.JSON_Value := Value.Get ("type");
-          Ra        : constant JS.JSON_Value := Value.Get ("ra");
-          Dec       : constant JS.JSON_Value := Value.Get ("dec");
-          Ra_J2000  : constant JS.JSON_Value := Value.Get ("raJ2000");
-          Dec_J2000 : constant JS.JSON_Value := Value.Get ("decJ2000");
+          Name         : constant String := Image_Of ("name");
+          Designations : constant Text.Strings := Text.Strings_Of (Image_Of ("designations"), Separator => " - ");
+          Kind         : constant String := Image_Of ("type");
+          Object_Kind  : constant String := Image_Of ("object-type");
+          Ra           : constant JS.JSON_Value := Value.Get ("ra");
+          Dec          : constant JS.JSON_Value := Value.Get ("dec");
+          Ra_J2000     : constant JS.JSON_Value := Value.Get ("raJ2000");
+          Dec_J2000    : constant JS.JSON_Value := Value.Get ("decJ2000");
+          use type Text.Strings;
         begin
-          return (Name            => [Target.Get],
-                  Kind            => [Kind.Get],
+          return (Names           => (if Designations.Count = 0 then +Name else Designations),
+                  Kind            => [Kind],
+                  Object_Kind     => [Object_Kind],
                   Direction       => Space.Direction_Of (Ra  => Angle.Degrees(Ra.Get_Long_Float),
                                                          Dec => Angle.Degrees(Dec.Get_Long_Float)),
                   Direction_J2000 => Space.Direction_Of (Ra  => Angle.Degrees(Ra_J2000.Get_Long_Float),
@@ -103,7 +125,8 @@ package body Stellarium.Client is
       end;
     end;
   exception
-  when others =>
+  when Item: others =>
+    Log.Termination (Item);
     return No_Target;
   end Get_Target;
 
