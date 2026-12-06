@@ -676,7 +676,6 @@ procedure Gui_Test is
 
 
   procedure Startup is
-    use type Gui.Color_Mode;
     Options  : constant Gui.Menu := Gui.Add_Menu ("Options");
     Column   : Gui.Group;
     Handlers : constant array (Tone) of Gui.Action_Routine :=
@@ -684,7 +683,7 @@ procedure Gui_Test is
        Highlights_Changed'unrestricted_access];
   begin
     Astronomy_Item := Gui.Add_Menu_Item ("Astronomy Mode", Options, Change_Color_Mode'unrestricted_access);
-    if Gui.Get_Color_Mode = Gui.Astronomy then
+    if Gui.Is_Astronomy_Mode then
       Gui.Set (Astronomy_Item);
     end if;
     Handbox := Gui.Create (Page, "Handbox");

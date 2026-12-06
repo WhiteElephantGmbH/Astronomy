@@ -48,7 +48,7 @@ package body Test is
     if Ada.Command_Line.Argument_Count = 1 then
       Stellarium.Set_Focus (Ada.Command_Line.Argument(1), Stellarium.Center);
       Target_Data := Stellarium.Get;
-      IO.Put_Line ("Target: " & Target_Data.Name.S);
+      IO.Put_Line ("Targets: " & Target_Data.Names'image);
       IO.Put_Line ("Type: " & Target_Data.Kind.S);
       IO.Put_Line ("Direction: " & Space.Image_Of (Target_Data.Direction));
       IO.Put_Line ("Direction J2000: " & Space.Image_Of (Target_Data.Direction_J2000));
