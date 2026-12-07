@@ -20,6 +20,7 @@ with Earth;
 with Lexicon;
 with Moon;
 with Objects;
+with Options;
 with Site;
 with Sky.Data;
 with Sky_Line;
@@ -140,6 +141,8 @@ package body Targets is
 
     entry Stop;
 
+    entry Stopped;
+
   end Handler;
 
 
@@ -210,6 +213,7 @@ package body Targets is
   procedure Stop is
   begin
     The_Handler.Stop;
+    The_Handler.Stopped;
   end Stop;
 
 
@@ -295,15 +299,16 @@ package body Targets is
     end Is_Selected;
 
 
+    function Is_Visible (Direction : Space.Direction) return Boolean is
+      Position : constant Earth.Direction := Objects.Direction_Of (Direction, Time.Lmst);
+    begin
+      return Sky_Line.Is_Above (Direction => Position);
+    end Is_Visible;
+
+
     procedure Define_Targets is
 
       Sun_Is_Visible : constant Boolean := Sun.Is_Visible;
-
-      function Is_Visible (Direction : Space.Direction) return Boolean is
-        Position : constant Earth.Direction := Objects.Direction_Of (Direction, Time.Lmst);
-      begin
-        return Sky_Line.Is_Above (Direction => Position);
-      end Is_Visible;
 
       function Is_Selected_And_Visible (Item      : Selection;
                                         Direction : Space.Direction) return Boolean is
@@ -426,33 +431,47 @@ package body Targets is
 
 
     The_Found_Id         : Name.Id;
-    The_Target_Name      : Text.String;
+    The_Target_Names     : Text.Strings;
     The_Target_Direction : Space.Direction;
 
     procedure Handle_Target_Selection is
     begin
       declare
-        Target_Data      : constant Stellarium.Target_Data := Stellarium.Get;
-        Target_Name      : constant String := Target_Data.Name.S;
-        Target_Kind      : constant String := Target_Data.Kind.S;
-        Target_Direction : constant Space.Direction := Target_Data.Direction;
+        Target_Data  : constant Stellarium.Target_Data := Stellarium.Get;
+        Target_Names : constant Text.Strings := Target_Data.Names;
+        Target_Kind  : constant String := Target_Data.Kind.S;
+        Kind         : constant String := Target_Data.Object_Kind.S;
+        use type Name.Id;
+        use type Text.Strings;
       begin
-        The_Target_Direction := Target_Direction;
-        if not Text.Matches (The_Target_Name, Target_Name) then
-          The_Target_Name := [Target_Name];
-          if Target_Name = "" then
+        The_Target_Direction := Target_Data.Direction;
+        if not Is_Visible (The_Target_Direction) then
+          return;
+        end if;
+        if The_Target_Names /= Target_Names then
+          The_Target_Names := Target_Names;
+          if Target_Names.Count = 0 then
             The_Found_Id := Name.No_Id;
           else
-            if Target_Kind = "NomenclatureItem" then
+            Log.Write ("selected name(s): " & Target_Names'image);
+            Log.Write ("with target kind: " & Target_Kind);
+            Log.Write ("with object kind: " & Kind);
+            if Target_Kind in "NomenclatureItem" then
               declare
-                Parts   : constant Text.Strings := Text.Strings_Of (Target_Name, Separator => '(');
+                Parts   : constant Text.Strings := Text.Strings_Of (Target_Names(1), Separator => '(');
                 Feature : constant String := Parts(1);
               begin
                 The_Found_Id := Name.Item_Of (Feature);
               end;
+            elsif Kind in "asteroid" | "comet" | "dwarf planet" | "planet" | "quasar" or else
+              Text.Matches (Target_Names(1), "sun")
+            then
+              The_Found_Id := Name.Item_Of (The_Targets, The_Target_Direction, Stellarium.Search_Tolerance);
             else
-              Log.Write ("Selected Name: " & Target_Name);
-              The_Found_Id := Name.Item_Of (The_Targets, Target_Direction, Stellarium.Search_Tolerance);
+              The_Found_Id := Name.Item_Of (Target_Names);
+            end if;
+            if The_Found_Id = Name.No_Id then
+              The_Found_Id :=  Name.Item_Of (The_Target_Direction, Stellarium.Search_Tolerance);
             end if;
           end if;
           if not Name.Is_Sun (The_Found_Id) and then
@@ -469,17 +488,32 @@ package body Targets is
     end Handle_Target_Selection;
 
 
+    procedure Handle_Display_Mode is
+    begin
+      case Stellarium.View_Mode is
+      when Stellarium.Daylight =>
+        Options.Clear_Night_Vision;
+      when Stellarium.Night_Vision =>
+        Options.Set_Night_Vision;
+      end case;
+    exception
+    when Occurrance: others =>
+      Log.Termination (Occurrance);
+    end Handle_Display_Mode;
+
+
     List_Update_Intervall    : constant Duration := 20.0;
     Target_Polling_Intervall : constant Duration := 0.5;
     Update_Countdown         : constant Positive := Natural(List_Update_Intervall / Target_Polling_Intervall);
 
     The_Countdown : Positive := Update_Countdown;
+    Is_Stopping   : Boolean := False;
 
     Maximum_Startup_Time : constant Duration := 10.0;
 
   begin -- Handler
     Log.Write ("handler start");
-    Stellarium.Remote_Startup (Moon.Terminator_Zone, Maximum_Startup_Time);
+    Stellarium.Remote_Startup (Moon.Terminator_Zone, Options.Is_Night_Vision, Maximum_Startup_Time);
     loop
       select
         accept Define_Catalog;
@@ -536,10 +570,14 @@ package body Targets is
           The_Direction := The_Target_Direction;
         end Get_From_Stellarium;
       or
-        accept Stop;
+        accept Stop do
+          Is_Stopping := True;
+        end Stop;
+      or
+        accept Stopped;
         exit;
       or
-        delay until Time.In_Future (Target_Polling_Intervall);
+        when not Is_Stopping => delay until Time.In_Future (Target_Polling_Intervall);
         if The_Countdown = 1 then
           The_Countdown := Update_Countdown;
           if Site.Is_Defined then
@@ -550,6 +588,7 @@ package body Targets is
         end if;
         if Stellarium.Has_Remote_Control then
           Handle_Target_Selection;
+          Handle_Display_Mode;
         end if;
       end select;
     end loop;

@@ -16,7 +16,7 @@
 pragma Style_Astronomy;
 
 pragma Build (Description => "SkyTracker control program for GM 1000 HPS",
-              Version     => (2, 4, 8, 6),
+              Version     => (3, 0, 0, 0),
               Kind        => Windows,
               Libraries   => ("AWS", "GNATCOLL"),
               Compiler    => "GNAT\14.2");

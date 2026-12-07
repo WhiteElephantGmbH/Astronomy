@@ -19,6 +19,9 @@ with Error;
 with Name;
 with Telescope;
 
+private with Gui;
+private with Traces;
+
 package User is
 
   type Action is (Define_Catalog, Define_Target, Update,
@@ -69,5 +72,54 @@ package User is
   procedure Show_Description (Image : String);
 
   procedure Show_Error (Message : String := Error.Message);
+
+private
+
+  package Log is new Traces ("User");
+
+  type Procedure_Access is not null access procedure;
+
+  subtype State         is Telescope.State;
+  subtype Error_State   is Telescope.Error_State;
+  subtype Transit_State is Telescope.Transit_State;
+
+  use all type State;
+
+  The_Status : State := Disconnected;
+
+  subtype Operation_Mode is Telescope.Operation_Mode;
+
+  use all type Operation_Mode;
+
+  The_Mode : Operation_Mode := Normal;
+
+  Align_Change : Boolean := False;
+
+  Processing_Is_Enabled : Boolean := False;
+
+  Setup_Command_Change    : Boolean := False;
+  Setup_Command_Is_Active : Boolean := False;
+
+  type Target_Selection is (No_Target, Target_Object);
+
+  The_Target_Selection  : Target_Selection := No_Target;
+  Last_Target_Selection : Target_Selection := Target_Object;
+  Target_Is_Sun         : Boolean := False;
+
+  procedure No_Operation;
+
+  procedure Signal_Action (The_Action : Action);
+
+  function Image_Of (Item         : String;
+                     No_Value_For : String := "") return String;
+
+  procedure Disable (The_Button : Gui.Button);
+
+  procedure Enable (The_Button : Gui.Button;
+                    The_Text   : String);
+
+  procedure Perform_Park;
+
+  procedure Perform_Unpark;
 
 end User;

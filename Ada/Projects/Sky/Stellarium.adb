@@ -24,7 +24,6 @@ with Directory;
 with Error;
 with File;
 with Network.Tcp.Servers;
-with Os.Process;
 with Rt;
 with Site;
 with Stellarium.Client;
@@ -420,10 +419,11 @@ package body Stellarium is
 
 
   procedure Remote_Startup (Moon_Terminator : Units.Solar_Elevation_Range;
+                            Is_Night_Vision : Boolean;
                             Timeout         : Duration) is
   begin
     if Remote_Control_Configured then
-      Client.Define_At_Startup (Moon_Terminator, Timeout);
+      Client.Define_At_Startup (Moon_Terminator, Is_Night_Vision, Timeout);
     else
       Log.Write ("Remote control not configured");
     end if;
@@ -431,6 +431,15 @@ package body Stellarium is
 
 
   function Has_Remote_Control return Boolean is (Remote_Control_Is_Enabled);
+
+
+  function View_Mode return Display_Mode is (if Client.Night_Mode then Night_Vision else Daylight);
+
+
+  procedure Set (Mode : Display_Mode) is
+  begin
+    Client.Set_Night_Mode (Mode = Night_Vision);
+  end Set;
 
 
   procedure Message_Handler (The_Message : Receive_Message) is
@@ -442,8 +451,6 @@ package body Stellarium is
     end if;
   end Message_Handler;
 
-
-  The_Process_Id : Os.Process.Id;
 
   function Is_Started return Boolean is
 

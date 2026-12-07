@@ -1811,6 +1811,7 @@ package Lexicon is
     Names,
     Neos,
     Neptune,
+    Night_Vision,
     North,
     Oceans,
     Ocular,

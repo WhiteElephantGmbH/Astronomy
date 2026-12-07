@@ -436,6 +436,14 @@ package Text is
   -- Per default (Purge = True) empty strings are removed and (Do_Trim = True) strings are trimmed.
   -- Symbols are added to the result.
 
+  function Strings_Of (Item      : Standard.String;
+                       Separator : Standard.String) return Strings;
+  -- Returns the splitted strings from Data. The strings are trimmed.
+
+
+  function "=" (Left, Right : Strings) return Boolean;
+
+
   function "+" (Data : Standard.String) return Strings is (Strings_Of (Data, '|'));
 
 

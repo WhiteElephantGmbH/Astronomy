@@ -83,14 +83,14 @@ package body Picture is
     New_Filesize : File.Size;
     use type File.Size;
 
-    procedure Await_Stable (The_Filename : String) is
-      The_Filesize : File.Size := File.Size_Of (The_Filename);
+    procedure Await_Stable (Filename : String) is
+      The_Filesize : File.Size := File.Size_Of (Filename);
       The_File : Ada.Text_IO.File_Type;
     begin
-      Log.Write ("Await access to " & The_Filename);
+      Log.Write ("Await access to " & Filename);
       loop
         begin
-          Ada.Text_IO.Open (The_File, Ada.Text_IO.Append_File, The_Filename);
+          Ada.Text_IO.Open (The_File, Ada.Text_IO.Append_File, Filename);
           exit;
         exception
         when Ada.Text_IO.Use_Error =>
@@ -98,13 +98,13 @@ package body Picture is
         end;
       end loop;
       Ada.Text_IO.Close (The_File);
-      Log.Write ("Await stable filesize for " & The_Filename);
+      Log.Write ("Await stable filesize for " & Filename);
       loop
         Rt.Wait (Size_Check_Delay);
-        New_Filesize := File.Size_Of (The_Filename);
+        New_Filesize := File.Size_Of (Filename);
         Log.Write ("New file size:" & New_Filesize'image);
         if New_Filesize = 0 then
-          Error ("File " & The_Filename & " is empty");
+          Error ("File " & Filename & " is empty");
         end if;
         exit when New_Filesize = The_Filesize;
         The_Filesize := New_Filesize;

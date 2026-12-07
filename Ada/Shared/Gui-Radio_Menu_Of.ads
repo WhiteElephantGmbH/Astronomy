@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                           (c) 2024 by White Elephant GmbH, Schaffhausen, Switzerland                              *
+-- *                       (c) 2024 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -18,22 +18,22 @@ pragma Style_Astronomy;
 with Text;
 
 generic
-  type Group is (<>);
+  type Menu_Group is (<>);
 package Gui.Radio_Menu_Of is
 
   type Element is new Natural;
 
-  type Handler is access procedure (From : Group;
+  type Handler is access procedure (From : Menu_Group;
                                     Item : String);
 
-  type Images is array (Group) of Text.Vector;
+  type Images is array (Menu_Group) of Text.Vector;
 
   procedure Create (Menu_Name   : String;
                     Name_Lists  : Images;
                     The_Handler : Handler);
   -- Postcondition: Set to first group
 
-  procedure Set (To : Group);
+  procedure Set (To : Menu_Group);
 
   procedure Enable;
 

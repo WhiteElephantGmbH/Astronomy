@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                       (c) 2015 .. 2021 by White Elephant GmbH, Schaffhausen, Switzerland                          *
+-- *                       (c) 2002 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -15,135 +15,263 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Glib;
-with Gdk.Color;
-with Gdk.Types;
-with Gtk.Button;
-with Gtk.Check_Button;
-with Gtk.Check_Menu_Item;
-with Gtk.Combo_Box_Text;
-with Gtk.GEntry;
-with Gtk.List_Store;
-with Gtk.Menu;
-with Gtk.Menu_Item;
-with Gtk.Progress_Bar;
-with Gtk.Radio_Menu_Item;
-with Gtk.Scale;
-with Gtk.Separator;
-with Gtk.Text_View;
-with Gtk.Text_Buffer;
-with Gtk.Tree_Model;
-with Gtk.Tree_Store;
-with Gtk.Tree_View;
-with Gtk.Tree_View_Column;
-with Gtk.Widget;
-with Gtk.Window;
+with Ada.Streams;
 
 package Gui is
 
-  Sequence_Error : exception;
+  ----------------
+  -- Exceptions --
+  ----------------
 
-  Is_Gtk_Implementation : constant Boolean := True;
+  Action_Routine_Is_Defined    : exception;
+  Main_Window_Creation_Failure : exception;
+  Sequence_Error               : exception;
+  Status_Line_Creation_Failure : exception;
+  Tab_Creation_Failure         : exception;
 
-  type Color is (Black,  -- Note this list of colours can be extended with any X11 colour.
-                 Blue,
-                 Brown,
-                 Cyan,
-                 Gray,
-                 Green,
-                 Gold,
-                 Goldenrod,
-                 Honeydew,
-                 Magenta,
-                 Olive,
-                 Orange,
-                 Pink,
-                 Red,
-                 White,
-                 Yellow);
 
-  subtype RGB_Value is Natural range 0..255;
-
-  type RGB is record
-    Red   : RGB_Value;
-    Green : RGB_Value;
-    Blue  : RGB_Value;
-  end record;
-
-  function Convert (The_Color : Color) return RGB;
+  ------------------------
+  -- Common definitions --
+  ------------------------
 
   Automatic : constant Natural := 0;
 
-  Default_Position : constant := Integer'first;
+  Default_Button_Width       : constant := 100;
+  Default_Symbol_Button_Size : constant := 30;
 
-  Default_Button_Width : constant := 100;
+  type Information is private;
 
-  type Information is new Glib.Gsize; -- Large enough to hold an address
+  subtype Value is Long_Long_Integer;
 
-  No_Information : constant Information := 0;
+  function Information_Of (Item : Value) return Information;
+
+  function Value_Of (Item : Information) return Value;
+
+  No_Information : constant Information;
 
   type Information_Array is array (Natural range <>) of Information;
 
-  type Window_Metrics is record
-    X_Position : Integer := 0;
-    Y_Position : Integer := 0;
-    Width      : Natural := 0;
-    Height     : Natural := 0;
-  end record;
+  Empty_Information : constant Information_Array(1..0);
 
   type Action_Routine is access procedure;
 
-  type Color_Handler is access function (For_Information : Information) return Color;
 
-  type Text_Handler is access function (For_Column       : Natural;
-                                        With_Information : Information) return String;
+  ------------------------------
+  -- Colours and colour modes --
+  ------------------------------
 
-  type Click_Kind is (Double_Click, Single_Click);
+  type Color_Mode is (Normal, Astronomy);
 
-  type Relation is (Less_Than, Equal_To, Greater_Than);
+  procedure Set_Color_Mode (Mode : Color_Mode);
 
-  type Sort_Routine is access function (For_Column         : Natural;
-                                        First_Information  : Information;
-                                        Second_Information : Information) return Relation;
+  function Is_Astronomy_Mode return Boolean;
 
-  type Sort_Order is (Ascending, Descending);
+  type Color is (Black, Gray, Brown,  Red, Olive, Orange, Yellow, Green, Cyan, Blue, Magenta, White);
 
-  type Click_Routine is access procedure (Item : Information);
 
-  type Justification is (Left, Center, Right);
+  ---------------------------------
+  -- Application and main window --
+  ---------------------------------
 
-  type Selection is (None, Single, Multiple);
+  type Window_Metrics is record
+    X_Position : Integer;
+    Y_Position : Integer;
+    Width      : Natural;
+    Height     : Natural;
+  end record;
+
+  Default_Position : constant := Integer'first;
+
+  Default_Metrics : Window_Metrics := (Width      => Automatic,
+                                       Height     => Automatic,
+                                       X_Position => Default_Position,
+                                       Y_Position => Default_Position);
+
+  procedure Execute (Application_Name    : String;
+                     Version             : String := "";
+                     Startup_Routine     : not null access procedure;
+                     Termination_Routine : access procedure := null;
+                     Initial_Metrics     : Window_Metrics := Default_Metrics;
+                     Always_Topmost      : Boolean := False);
+  -- Creates the main window for the application.
+  -- Metrics are stored persistently.
+  -- Note that it does not return until either the main window is closed or the user calling the procedure Close.
+  -- Code to setup the GUI interface should be placed into the Startup_Routine
+  -- Code to extract the contents of Gui objects immediately before the gui is closed may be placed in the
+  -- optional Termination routine
+
+  procedure Change_Application_Name (Name : String);
+  -- Changes the application's name that is displayed as part of the main window's title
+
+
+  function Name_Of_Application return String;
+  -- Returns the application's name
+
+
+  function Get_Window_Metrics return Window_Metrics;
+  -- Returns information about the main window
+
+
+  procedure Set_Window_Metrics (X_Position    : Integer;
+                                Y_Position    : Integer;
+                                Window_Width  : Natural;
+                                Window_Height : Natural);
+
+  function Is_Visible (X_Position : Integer;
+                       Y_Position : Integer;
+                       Width      : Natural := 0;
+                       Height     : Natural := 0) return Boolean;
+  -- Returns true if the rectangle intersects with a Desktop Monitor
+  -- Ie At least part of it can be seen.
+  -- If Width and Height are both zero, the function returns true if
+  -- the point is contained within a monitor.
+
+  function Application_Is_Minimized return Boolean;
+
+  function Application_Is_Maximized return Boolean;
+
+  procedure Disable_Close_Button;
+
+  procedure Close;
+
+  procedure Set_Status_Line (Input_Text : String);
+
+
+  ---------------
+  -- Callbacks --
+  ---------------
+
+  procedure Define_Callback (Callback_Routine : Action_Routine);
+
+  procedure Instigate_Callback;
+
+
+  ------------------------------
+  -- Message boxes and sounds --
+  ------------------------------
+
+  type Sound is (Standard_Sound, Asterisk, Exclamation, Hand, Question, Default);
+
+  procedure Message_Box (Input_Message  : String;
+                         Is_Exclamation : Boolean := True);
+
+  procedure Beep (With_Sound : Sound := Standard_Sound);
+
+  function Is_Confirmed (With_Question : String) return Boolean;
+
+
+  ----------------------------
+  -- File dialogs and shell --
+  ----------------------------
+
+  function Get_Input_Filename (Default_Extension     : String;
+                               Extension_Description : String) return String;
+
+  function Get_Output_Filename (Default_Extension     : String;
+                                Extension_Description : String;
+                                Initial_Filename      : String := "";
+                                Default_Directory     : String := "") return String;
+
+  procedure Shell_Open (File             : String;
+                        Input_Parameters : String := "");
+
+
+  -----------
+  -- Pages --
+  -----------
+
+  type Group is private;
+  type Page is private;
+
+  type Pop_Up_Return is (Cancel, Ok);
+
+  type Pop_Up_Termination is access procedure (Result : Pop_Up_Return);
 
   type Page_Styles is (Buttons_Fill_Horizontally,
                        Buttons_Fill_Vertically);
 
   type Page_Style is array (Page_Styles'range) of Boolean;
 
-  Default_Page_Style : constant Page_Style := (others => False);
+  Default_Page_Style : constant Page_Style := [Buttons_Fill_Horizontally => True,
+                                               Buttons_Fill_Vertically   => False];
 
-  type Amount is (First_Occurrence, All_Occurrences);
+  function Create (The_Page             : out Page;
+                   Title                : String;
+                   Handler              : Action_Routine := null;
+                   Style                : Page_Style     := Default_Page_Style;
+                   Minimum_Button_Width : Natural        := Default_Button_Width) return Group;
+  -- Adds a page to the window. This page is then accessed by the user via a tab control
+  -- Returns a vertical group;
 
-  type Page is private;
-  type Child is abstract tagged private;
-  type Button is new Child with private;
-  type Progress_Bar is new Child with private;
-  type List_View is new Child with private;
-  type Tree_View is new Child with private;
-  subtype Tree_Item is Gtk.Tree_Model.Gtk_Tree_Iter;
+  procedure Select_Page (Page_Item : Page);
+  -- Causes the specified page to become the current (displayed) page
+  -- (same effect as if the user had selected the page using the tab control
 
-  type Text_View is new Child with private;
-  type Track_Bar is new Child with private;
-  type Edit_Box is abstract new Child with private;
-  type Check_Box is new Child with private;
-  type Combo_Box is abstract new Child with private;
 
-  type Checked_Edit_Box is new Edit_Box with private;
-  type Plain_Edit_Box is new Edit_Box with private;
+  ------------------
+  -- Pop-up pages --
+  ------------------
 
-  type Checked_Combo_Box is new Combo_Box with private;
-  type Plain_Combo_Box is new Combo_Box with private;
+  function Create (Style       : Page_Style := Default_Page_Style;
+                   Handler     : Pop_Up_Termination;
+                   Cancel_Text : String := "";
+                   Ok_Text     : String := "") return Page;
+  -- Creates pop-up page that cannot be accessed directly by the user.
+  -- The page must be explicitly caused to pop-up by the program calling the following routine.
 
-  type Scale is new Child with private;
+  procedure Pop_Up (Page_Item : Page);
+
+
+  -----------------------
+  -- Groups and layout --
+  -----------------------
+
+  type Orientation is (Horizontal, Vertical);
+
+  type Expansion is (Fixed, Single, Double, Triple);
+
+  type Aspect_Ratio is delta 0.001 range 0.0 .. 100.0;
+
+  Unrestricted : constant Aspect_Ratio := 0.0;
+  Square       : constant Aspect_Ratio := 1.0;
+
+  -- Arrangement : Direction in which the elements are arranged.
+  -- Expand      : Relative share of extra space along the parent's arrangement.
+  --               Fixed retains the minimum size; Single, Double and Triple have weights 1, 2 and 3.
+  -- Equal_Cells : All elements receive equally sized cells.
+  -- Ratio       : Width divided by height of the group interior. Unrestricted disables the constraint.
+  -- Frame       : Display a frame around the group.
+  -- Title       : Optional frame title. A nonempty title implies Frame.
+  -- These parameters apply to both group creation functions.
+
+  function Create (Parent      : Page;
+                   Arrangement : Orientation;
+                   Title       : String       := "";
+                   Expand      : Expansion    := Fixed;
+                   Equal_Cells : Boolean      := True;
+                   Ratio       : Aspect_Ratio := Unrestricted;
+                   Frame       : Boolean      := False) return Group;
+
+  function Create (Parent      : Group;
+                   Arrangement : Orientation;
+                   Title       : String       := "";
+                   Expand      : Expansion    := Fixed;
+                   Equal_Cells : Boolean      := True;
+                   Ratio       : Aspect_Ratio := Unrestricted;
+                   Frame       : Boolean      := False) return Group;
+
+  procedure Space (Parent : Group);
+
+  procedure Create_Label (Parent : Group; Input_Text : String);
+
+  procedure Finish_Layout;
+
+
+  -------------------
+  -- Menu handling --
+  -------------------
+
+  type Menu_Kind is (Plain, Checked, Radio);
 
   type Menu is private;
   type Menu_Item is abstract tagged private;
@@ -151,616 +279,523 @@ package Gui is
   type Plain_Menu_Item is new Menu_Item with private;
 
   type Selection_Menu_Item is abstract new Menu_Item with private;
-  procedure Set (The_Item : Selection_Menu_Item);
-  function Is_Set (The_Item : Selection_Menu_Item) return Boolean;
+  procedure Set (Item : Selection_Menu_Item);
+  function Is_Set (Item : Selection_Menu_Item) return Boolean;
 
   type Checked_Menu_Item is new Selection_Menu_Item with private;
   type Radio_Menu_Item is new Selection_Menu_Item with private;
 
-  type Menu_Kind is (Plain, Checked, Radio);
+  function Add_Menu (Input_Text : String) return Menu;
 
-  type Column is private;
-
-  type Separator is new Child with private;
-
-  procedure Message_Box (The_Message    : String;
-                         Is_Exclamation : Boolean := True);
-  --
-  -- This procedure may be called before or instead of Execute
-  -- (This is useful when the application cannot be started)
-  --
-
-  procedure Beep;
-  -- Emit a beep.
-
-  procedure Execute (Application_Name    : String;
-                     Startup_Routine     : access procedure;
-                     Termination_Routine : access procedure := null;
-                     Initial_Metrics     : Window_Metrics;
-                     Always_Topmost      : Boolean := False);
-  -- Creates the main window for the application.
-  -- Note that this should be called from the main process under OSX and that it does not return until the
-  -- Gui is closed either by the user or calling the procedure Close.
-  -- Code to setup the GUI interface should be placed into the Startup_Routine
-  -- Code to extract the contents of Gui objects immediately before the gui is closed may be placed in the
-  -- optional Termination routine
-
-  function Get_Window_Metrics return Window_Metrics;
-
-  function Application_Is_Minimized return Boolean;
-
-  function Application_Is_Maximized return Boolean;
-
-  function Text_Size_Of (The_Text : String) return Natural;
-  --  Returns the width of the specified text in pixels.
-
-  procedure Change_Application_Name (Name : String);
-  -- Changes the application's name that is displayed as part of the main window's title
-
-  function Name_Of_Application return String;
-
-  procedure Clear_Focus;
-  -- Unsets the focus for the window.
-
-  procedure Show;
-  -- Causes created GUI objects to become operative.
-  -- Typically called after one or more objects have been created
-  -- and the users wants them to become part of the GUI.
-  -- This procedure made be called any number of times.
-
-  procedure Close;
-
-  function Add_Page (The_Title            : String;
-                     The_Style            : Page_Style     := Default_Page_Style;
-                     The_Action           : Action_Routine := null;
-                     Minimum_Button_Width : Natural        := Default_Button_Width) return Page;
-  -- Adds a page to the window. This page is then accessed by the user via a tab control
-
-
-  procedure Select_Page (The_Page : Page);
-  --
-  -- Causes the specified page to become the current (displayed) page
-  -- (same effect as if the user had selected the page using the tab control
-  --
-
-  function Add_Always_Displayed_Page (The_Style            : Page_Style := Default_Page_Style;
-                                      Minimum_Button_Width : Natural    := Default_Button_Width) return Page;
-
-  procedure Set_Status_Line (The_Text : String);
-
-  procedure Set_Main_Window_Background_Color (The_Color : Color);
-
-  function Is_Confirmed (The_Question : String) return Boolean;
-  --
-  -- Raises a pop-up asking the specified question.
-  -- Two buttons are provided, Yes and No.
-  -- The function reutns True if the Yes button is pressed
-  --
-
-  ---------------------------------------
-  --
-  -- Keyboard handling
-  --
-  ---------------------------------------
-
-  type Key_Event is (Key_Pressed, Key_Released);
-
-  type Key_Code is new Gdk.Types.Gdk_Key_Type;
-  --  see Gui.Key_Codes for key type constants
-
-  type Key_Handler is access procedure (The_Event   : Key_Event;
-                                        The_Keycode : Key_Code);
-
-  procedure Install_Key_Handler (The_Key_Handler : Key_Handler);
-  -- Postcondition: Key handler is disabled.
-
-  procedure Disable_Key_Handler;
-
-  procedure Enable_Key_Handler;
-
-
-  ---------------------------------------
-  --
-  -- Functions available for all controls
-  --
-  ---------------------------------------
-
-  function Is_Defined (The_Child : Child'class) return Boolean;
-  --
-  --  Function that returns True if the specified child has been created
-  --
-
-  procedure Disable (The_Child : Child'class);
-
-  procedure Enable (The_Child : Child'class);
-
-  function Is_Enabled (The_Child : Child'class) return Boolean;
-
-  procedure Hide (The_Child : Child'class);
-
-  procedure Show (The_Child : Child'class);
-
-  function Is_Hidden (The_Child : Child'class) return Boolean;
-
-  ---------------------------------------
-  --
-  -- Menu handling
-  --
-  ---------------------------------------
-
-  function Add_Menu (The_Text : String) return Menu;
-
-  function Add_Menu (The_Text : String;
-                     To_Menu  : Menu) return Menu;
+  function Add_Menu (Input_Text : String;
+                     To_Menu    : Menu) return Menu;
 
   procedure Add_Menu_Separator (To_Menu : Menu);
 
-  function Add_Menu_Item (The_Text         : String;
-                          To_Menu          : Menu;
-                          The_Menu_Handler : access procedure (Item : Information);
-                          The_Information  : Information := No_Information) return Plain_Menu_Item;
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu;
+                          Handler : access procedure (Item : Information);
+                          Data    : Information := No_Information) return Plain_Menu_Item;
 
-  function Add_Menu_Item (The_Text         : String;
-                          To_Menu          : Menu;
-                          The_Menu_Handler : access procedure (Item : Information);
-                          The_Information  : Information := No_Information) return Checked_Menu_Item;
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu;
+                          Handler : access procedure (Item : Information);
+                          Data    : Information := No_Information) return Checked_Menu_Item;
 
-  function Add_Menu_Item (The_Text : String;
-                          To_Menu  : Menu) return Checked_Menu_Item;
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu) return Checked_Menu_Item;
 
-  function Add_Menu_Item (The_Text         :        String;
-                          To_Menu          : in out Menu;
-                          The_Menu_Handler : access procedure (Item : Information);
-                          The_Information  :        Information := No_Information) return Radio_Menu_Item;
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu;
+                          Handler : access procedure (Item : Information);
+                          Data    : Information := No_Information) return Radio_Menu_Item;
   -- Adds a radio item to the menu. By default the first item is set.
   -- This can be explicitly set using the procedure Set
-  function Add_Menu_Item (The_Text :        String;
-                          To_Menu  : in out Menu) return Radio_Menu_Item;
+
+  function Add_Menu_Item (Text    : String;
+                          To_Menu : Menu) return Radio_Menu_Item;
 
   procedure Enable_Menubar;
 
   procedure Disable_Menubar;
 
-  procedure Enable (The_Menu : Menu);
+  procedure Enable (Menu_Object : Menu);
 
-  procedure Disable (The_Menu : Menu);
+  procedure Disable (Menu_Object : Menu);
 
-  procedure Enable (The_Menu_Item : Menu_Item'class);
+  procedure Enable (Item : Menu_Item'class);
 
-  procedure Disable (The_Menu_Item : Menu_Item'class);
+  procedure Disable (Item : Menu_Item'class);
 
-  overriding function Is_Set (The_Item : Checked_Menu_Item) return Boolean;
+  overriding procedure Set (Item : Checked_Menu_Item);
 
-  overriding procedure Set (The_Item : Checked_Menu_Item);
+  procedure Clear (Item : Checked_Menu_Item);
 
-  procedure Clear (The_Item : Checked_Menu_Item);
+  overriding procedure Set (Item : Radio_Menu_Item);
+  -- If this procedure is not used, the first radio item of the menu is set by default
 
-  overriding procedure Set (The_Item : Radio_Menu_Item);
-
-  function Is_Set (The_Item : Radio_Menu_Item) return Boolean;
-
-  function Setting (The_Menu : Menu) return Natural;
+  function Setting (Menu_Object : Menu) return Natural;
   -- Returns the ordinal of the radio button currently selected
   -- Returns zero if there are no radio buttons
 
-  --
-  -- If this procedure is not used, the first radio item of the menu is set by default
 
   -------------------
-  --
-  -- Button functions
-  --
+  -- Control types --
   -------------------
-  function Create (Parent_Page        : Page;
-                   The_Text           : String;
-                   The_Action_Routine : Action_Routine := null;
-                   The_Button_Size    : Natural := Default_Button_Width) return Button;
 
-  procedure Set_Text (The_Button : Button;
-                      The_Text   : String);
+  type Child is abstract tagged private;
+  type Button is new Child with private;
+  type Value_Box is new Child with private;
+  type Progress_Bar is new Child with private;
+  type List_View is new Child with private;
+  type Text_View is new Child with private;
+  type Track_Bar is new Child with private;
+  type Edit_Box is abstract new Child with private;
+  type Check_Box is new Child with private;
+  type Combo_Box is abstract new Child with private;
+
+
+  type Checked_Edit_Box is new Edit_Box with private;
+  type Plain_Edit_Box is new Edit_Box with private;
+
+  type Checked_Combo_Box is new Combo_Box with private;
+  type Plain_Combo_Box is new Combo_Box with private;
+
+
+  ------------------------------------------
+  -- Functions available for all controls --
+  ------------------------------------------
+
+  function Is_Defined (Control : Child'class) return Boolean;
+  -- Returns True if the specified child has been created
+
+  procedure Hide (Control : Child'class);
+
+  procedure Show (Control : Child'class);
+
+  function Is_Hidden (Control : Child'class) return Boolean;
+
+  procedure Enable (Control : Child'class);
+
+  procedure Disable (Control : Child'class);
+
+  function Is_Enabled (Control : Child'class) return Boolean;
+
+  procedure Set_Action (Control : Child'class;
+                        Handler : Action_Routine);
+
+  procedure Set_Qualified_Action (Control : Child'class;
+                                  Handler : access procedure (Item : Information);
+                                  Data    : Information);
+
+  procedure Set_Focus (Control : Child'class);
+
+
+  ----------------------
+  -- Button functions --
+  ----------------------
+  function Create (Parent        : Group;
+                   Initial_Value : String := "";
+                   Handler       : Action_Routine := null;
+                   Expand        : Boolean := False;
+                   Button_Size   : Natural := Default_Button_Width) return Button;
+
+  type Button_Symbol is (Arrow_Up, Arrow_Down, Arrow_Left, Arrow_Right, Stop_Symbol, Cross_Symbol);
+
+  function Create (Parent      : Group;
+                   Symbol      : Button_Symbol;
+                   Handler     : Action_Routine := null;
+                   Expand      : Boolean := False;
+                   Button_Size : Natural := Default_Symbol_Button_Size) return Button;
+
+  type Button_Event is (Pressed, Released);
+
+  type Button_Event_Handler is access procedure (Event : Button_Event);
+
+  function Create (Parent      : Group;
+                   Symbol      : Button_Symbol;
+                   Handler     : not null Button_Event_Handler;
+                   Expand      : Boolean := False;
+                   Button_Size : Natural := Default_Symbol_Button_Size) return Button;
+
+  procedure Set_Text (Control    : Button;
+                      Input_Text : String);
+
 
   -------------------------
-  --
-  -- Progress Bar functions
-  --
+  -- Value Box functions --
   -------------------------
+  function Create_Value (Parent        : Group;
+                         Initial_Text  : String;
+                         Minimum_Width : Positive := 90;
+                         Expand        : Boolean := True;
+                         Compact       : Boolean := False) return Value_Box;
 
-  function Create (Parent_Page        : Page;
-                   Place_With_Buttons : Boolean := True;
-                   Progress_Color     : Color := Blue) return Progress_Bar;
+  procedure Set_Text (Box        : Value_Box;
+                      Input_Text : String);
+
+
+  ----------------------------
+  -- Progress Bar functions --
+  ----------------------------
+  function Create (Parent : Group) return Progress_Bar;
   -- Creates a progress bar with a range 0..100 incrementing in steps of 10
-  -- Progress_Color defines the color used to show progress
 
-  procedure Change_Color (The_Progress_Bar : Progress_Bar;
-                          Progress_Color   : Color);
-  -- Change the color used to show progress
+  procedure Define_Range (Bar    : Progress_Bar;
+                          Extent : Positive;
+                          Step   : Positive := 1);
 
-  procedure Define_Range (The_Progress_Bar : in out Progress_Bar;
-                          The_Extent       : Positive;
-                          The_Step         : Positive := 1);
+  procedure Report_Progress (Bar    : Progress_Bar;
+                             Extent : Natural);
 
-  procedure Report_Progress (The_Progress_Bar : in out Progress_Bar;
-                             The_Progress     : Natural);
-
-  procedure Increment_Progress (The_Progress_Bar : in out Progress_Bar);
+  procedure Increment_Progress (Bar : Progress_Bar);
   -- Increment the progress bar by a step
 
+  procedure Set_Color (Bar        : Progress_Bar;
+                       Text_Color : Color);
 
-  ----------------------
-  --
-  -- List View functions
-  --
-  ----------------------
 
-  function Create (Parent_Page           : Page;
-                   The_Text_Handler      : not null access function (For_Column       : Natural;
-                                                                     With_Information : Information) return String;
-                   The_Color_Handler     : Color_Handler := null;
-                   The_Sort_Routine      : Sort_Routine := null;
-                   The_Click_Routine     : Click_Routine := null;
-                   The_Click_Kind        : Click_Kind := Double_Click;
-                   Use_Proportional_Font : Boolean := True;
-                   Selection_Criteria    : Selection := None;
-                   Color_Background      : Boolean := False) return List_View;
-  --
-  -- Note: The parameter Selection_Criteria is ignored if a Click_Routine is provided.
-  --       The click routine can only provide a single selection so in this case the selection criteira must be Single
-  -- Note: The_Color_Handler is only called when Data is added, NOT when the row is clicked.
-  --
+  -------------------------
+  -- List View functions --
+  -------------------------
 
-  procedure Freeze (The_List_View : List_View);
-  --
-  -- Freezes the LV. Added or removed data does not update the displayed LV until it is later thawed.
-  --
+  type Click_Kind is (Double_Click, Single_Click);
 
-  procedure Thaw (The_List_View : List_View);
-  -- Undoes a previous Freeze;
-  -- The LV is updated with any data changes made whilst it was frozen.
+  type Color_Handler is access function (For_Information : Information) return Color;
 
-  procedure Add_Gridlines (The_List_View : List_View);
+  type Text_Handler is access function (For_Column       : Natural;
+                                        With_Information : Information) return String;
 
-  procedure Remove_Gridlines (The_List_View : List_View);
+  type Relation is (Less_Than, Equal_To, Greater_Than);
 
-  function Add_Column (The_List_View     : List_View;
-                       The_Title         : String;
-                       The_Width         : Natural := Automatic;
-                       The_Justification : Justification := Left;
-                       Is_Sortable       : Boolean := False) return Column;
-  -- Sequence_Error will be raised if an attempt is made to add a column after
-  -- any data has been added. At this point the number of columns is fixed.
-  -- Columns made be add or removed by changing their visibility using Make_Column_Visible
+  type Sort_Routine is access function (For_Column         : Natural;
+                                        First_Information  : Information;
+                                        Second_Information : Information) return Relation;
 
-  function Width_Of (The_Column : Column) return Natural;
+  type Sort_Direction is (Forward, Backward);
 
-  procedure Sort (The_Column    : Column;
-                  The_Direction : Sort_Order);
-  -- Note: Has no effect if called before any data is added to the associated list view or when it is frozen.
+  type Justification is (Left, Center, Right);
 
-  procedure Set_Title (The_Column : Column;
-                       The_Title  : String);
+  type Column is record
+    Position : Positive;
+    List     : List_View;
+  end record;
 
-  procedure Add_Data (The_List_View   : in out List_View;
-                      The_Information : Information);
-  -- Appends data to the list_view
+  function Create (Parent            : Group;
+                   Get_Text          : access function (For_Column       : Natural;
+                                                        With_Information : Information) return String;
+                   Get_Color         : Color_Handler := null;
+                   Compare           : Sort_Routine := null;
+                   Click_Handler     : access procedure (Item : Information) := null;
+                   Click             : Click_Kind := Double_Click;
+                   Proportional_Font : Boolean := True;
+                   Color_Background  : Boolean := False;
+                   Minimum_Width     : Positive := 240;
+                   Minimum_Height    : Positive := 120) return List_View;
 
-  procedure Add_To (The_List_View   : in out List_View;
-                    The_Position    : Positive := Positive'first;
-                    The_Information : Information);
-  -- Adds data to the list view at the designated position.
+  procedure Add_Gridlines (View : List_View);
 
-  procedure Remove_From (The_List_View : List_View;
-                         The_Position  : Positive := Positive'first;
-                         The_Amount    : Positive := 1);
+  procedure Remove_Gridlines (View : List_View);
 
-  procedure Remove_From (The_List_View   : List_View;
-                         The_Information : Information;
-                         The_Amount      : Amount := First_Occurrence);
-  --
-  -- Remove from the list view all rows that have the associated information
-  -- The_Amount specifies how many rows should be removed - either the first occurrence or all occurrences
-  --
+  function Add_Column (View        : List_View;
+                       Input_Title : String := "";
+                       Width       : Natural := Automatic;
+                       Alignment   : Justification := Left) return Column;
 
-  procedure Remove_All_From (The_List_View : List_View);
+  procedure Set_Title (Column_Item : Column;
+                       Input_Title : String);
 
-  procedure Notify_Item_Update (The_List_View   : List_View;
-                                The_Information : Information);
+  procedure Set_Width (Column_Item : Column;
+                       Width       : Natural);
 
-  procedure Make_Column_Visible (The_Column : Column;
-                                 Is_Visible : Boolean);
+  function Width_Of (Column_Item : Column) return Natural;
 
-  function Visible_Region_Of (The_List_View : List_View) return Natural;
-  -- returns the number of rows that could be shown.
-  -- Ie the size of the visible region in rows.
-  -- Zero is returned if the height of a row could not be determined (Empty List_View)
+  procedure Sort (Column_Item : Column;
+                  Direction   : Sort_Direction);
 
-  procedure Make_Last_Row_Visible_In (The_List_View : List_View);
+  procedure Remove_Last_Column (View : List_View);
 
-  function Selected_Information_From (The_List_View : List_View) return Information_Array;
+  function Number_Of_Columns_Of (View : List_View) return Natural;
 
-  procedure Clear_Selection (The_List_View : List_View);
+  procedure Add_To (View         : List_View;
+                    Item_Ordinal : Positive := 1;
+                    Data         : Information);
 
-  ---------------------
-  --
-  -- Text View functions
-  --
-  ---------------------
+  procedure Add_Data (View : List_View;
+                      Data : Information) with Inline => True;
 
-  function Create (Parent_Page   : Page;
-                   Word_Wrapping : Boolean := False) return Text_View;
+  procedure Notify_Item_Update (View         : List_View;
+                                Item_Ordinal : Positive);
 
-  procedure Append_Line_To (The_Text_View  : Text_View;
-                            The_Text       : String;
-                            The_Color      : Color := Gui.Black;
+  procedure Remove_From (View         : List_View;
+                         Item_Ordinal : Positive := 1);
+
+  procedure Remove_Data (View : List_View;
+                         Data : Information);
+
+  procedure Remove_All_From (View : List_View);
+
+  procedure Reserve_Space_For (View   : List_View;
+                               Amount : Positive);
+
+  function Visible_Region_Of (View : List_View) return Natural;
+  -- Returns how many items can be seen in the list view.
+
+  procedure Make_Visible_In (View         : List_View;
+                             Item_Ordinal : Positive := 1);
+
+  procedure Make_Last_Visible_In (View : List_View) with Inline => True;
+
+  function Selected_Information_From (View : List_View) return Information_Array;
+
+  procedure Freeze (View : List_View);
+
+  procedure Thaw (View : List_View);
+
+
+  -------------------------
+  -- Text View functions --
+  -------------------------
+  function Create (Parent         : Group;
+                   Word_Wrapping  : Boolean := False;
+                   Minimum_Width  : Positive := 240;
+                   Minimum_Height : Positive := 120) return Text_View;
+
+  procedure Append_To (View           : Text_View;
+                       Text           : String;
+                       Text_Color     : Color := Black;
+                       Ensure_Visible : Boolean := True);
+
+  procedure Append_Line_To (View           : Text_View;
+                            Text           : String;
+                            Text_Color     : Color := Black;
                             Ensure_Visible : Boolean := True);
 
-  procedure Clear (The_Text_View : Text_View);
-
-  ----------------------
-  --
-  -- Check Box functions
-  --
-  ----------------------
-  function Create (Parent_Page        : Page;
-                   The_Title          : String;
-                   The_Action_Routine : Action_Routine := null) return Check_Box;
-
-  function Is_Checked (The_Check_Box : Check_Box) return Boolean;
-
-  procedure Set (The_Check_Box : Check_Box);
-
-  procedure Clear (The_Check_Box : Check_Box);
+  procedure Clear (View : Text_View);
 
 
-  ---------------------
-  --
-  -- Edit Box functions
-  --
-  ---------------------
-  function Create (Parent_Page        : Page;
-                   The_Title          : String;
-                   Initial_Text       : String := "";
-                   The_Action_Routine : Action_Routine := null;
-                   Is_Password        : Boolean := False;
-                   Is_Modifiable      : Boolean := True;
-                   The_Size           : Natural := Automatic;
-                   The_Title_Size     : Natural := Automatic) return Plain_Edit_Box;
+  -------------------------
+  -- Track Bar functions --
+  -------------------------
+  function Create (Parent        : Group;
+                   Handler       : Action_Routine := null;
+                   Minimum_Width : Positive := 160) return Track_Bar;
 
-  function Contents_Of (The_Edit_Box : Edit_Box'class) return String;
+  function Create (Parent         : Group;
+                   Direction      : Orientation;
+                   Handler        : Action_Routine := null;
+                   Minimum_Length : Positive := 160) return Track_Bar;
 
+  procedure Define_Range (Bar    : Track_Bar;
+                          Extent : Positive);
 
-  procedure Set_Text (The_Edit_Box : Edit_Box'class;
-                      The_Text     : String);
+  procedure Define_Limits (Bar     : Track_Bar;
+                           Minimum : Natural;
+                           Maximum : Natural);
 
+  procedure Define_Tic_Frequency (Bar       : Track_Bar;
+                                  Frequency : Natural);
 
-  function Create  (Parent_Page        : Page;
-                    The_Title          : String;
-                    Initial_Text       : String := "";
-                    The_Action_Routine : Action_Routine := null;
-                    Is_Password        : Boolean := False;
-                    Is_Modifiable      : Boolean := True;
-                    The_Size           : Natural := Automatic;
-                    The_Title_Size     : Natural := Automatic) return Checked_Edit_Box;
+  procedure Set_Position (Bar            : Track_Bar;
+                          Input_Position : Natural);
 
-  function Is_Checked (The_Checked_Edit_Box : Checked_Edit_Box) return Boolean;
-
-  procedure Set (The_Checked_Edit_Box : Checked_Edit_Box);
-
-  procedure Clear (The_Checked_Edit_Box : Checked_Edit_Box);
-
-  ----------------------
-  --
-  -- Combo Box functions
-  --
-  ----------------------
-
-  function Create  (Parent_Page        : Page;
-                    The_Title          : String;
-                    The_Action_Routine : Action_Routine := null;
-                    Is_Modifiable      : Boolean := False;
-                    The_Size           : Natural := Automatic;
-                    The_Title_Size     : Natural := Automatic) return Plain_Combo_Box;
-
-  procedure Add_Text (The_Combo_Box : Combo_Box'class;
-                      The_Text      : String);
-
-  function Contents_Of (The_Combo_Box : Combo_Box'class) return String;
-
-  procedure Clear_Contents_Of (The_Combo_Box : Combo_Box'class);
-
-  procedure Select_First (The_Combo_Box : Combo_Box'class);
-
-  procedure Select_Text (The_Combo_Box : Combo_Box'class;
-                         The_Text      : String);
-  -- If The_Text is null or not found in the combobox then the first item is selected.
-
-  procedure Deselect (The_Combo_Box : Combo_Box'class);
-
-  function Create (Parent_Page        : Page;
-                   The_Title          : String;
-                   The_Action_Routine : Action_Routine := null;
-                   Is_Modifiable      : Boolean := False;
-                   The_Size           : Natural := Automatic;
-                   The_Title_Size     : Natural := Automatic) return Checked_Combo_Box;
-
-  function Is_Checked (The_Checked_Combo_Box : Checked_Combo_Box) return Boolean;
-
-  procedure Set (The_Checked_Combo_Box : Checked_Combo_Box);
-
-  procedure Clear (The_Checked_Combo_Box : Checked_Combo_Box);
-
-  ----------------------
-  --
-  -- Tree View functions
-  --
-  ----------------------
-  Root_Item : constant Tree_Item := Gtk.Tree_Model.Null_Iter;
-
-  type Tree_View_Style is record
-    The_Click_Kind  : Click_Kind := Double_Click;
-    Expand_By_Click : Boolean    := False;  -- When true, clicking the tree item will toggle the item expansion
-  end record;
-
-  function Create (Parent_Page       : Page;
-                   The_Click_Routine : Click_Routine   := null;
-                   The_Color_Handler : Color_Handler   := null;
-                   The_Style         : Tree_View_Style := (others => <>)) return Tree_View;
-  --
-  -- Note: The_Color_Handler is only called when an item is added, NOT when the item is clicked.
-  --
-
-  function Add_Item (The_Tree_View     : Tree_View;
-                     The_Title         : String;
-                     The_Parent        : Tree_Item := Root_Item;
-                     Position_At_Front : Boolean := False;  -- otherwise position at end
-                     The_Information   : Information := No_Information) return Tree_Item;
-
-  procedure Expand (The_Tree_View : Tree_View;
-                    The_Tree_Item : Tree_Item;
-                    Expand_All    : Boolean := False);
-
-  procedure Delete_All_Items (The_Tree_View : Tree_View);
+  function Get_Position (Bar : Track_Bar) return Natural;
 
 
-  -------------------
-  --
-  -- Scale functions
-  --
-  -------------------
+  ------------------------
+  -- Edit Box functions --
+  ------------------------
+  function Create (Parent        : Group;
+                   Name          : String := "";
+                   Initial_Text  : String := "";
+                   Is_Modifiable : Boolean := False;
+                   Minimum_Width : Positive := 90) return Plain_Edit_Box;
 
-  function Create (Parent_Page        : Page;
-                   The_Title          : String;
-                   The_Initial_Value  : Natural;
-                   The_Minimum_Value  : Natural;
-                   The_Maximum_Value  : Natural;
-                   The_Action_Routine : Action_Routine := null;
-                   The_Size           : Natural := Automatic;
-                   The_Title_Size     : Natural := Automatic;
-                   Show_Marks         : Boolean := False) return Scale;
+  procedure Set_Text (Box        : Edit_Box'class;
+                      Input_Text : String);
 
-  procedure Set (The_Scale : Scale;
-                 The_Value : Natural);
+  function Text_Size_Of (Input_Text : String) return Natural;
 
-  function Get (The_Scale : Scale) return Natural;
+  function Contents_Of (Box : Edit_Box'class) return String;
+
+  function Create  (Parent_Page   : Page;
+                    Name          : String;
+                    Initial_Text  : String;
+                    Handler       : Action_Routine := null;
+                    Is_Password   : Boolean := False;
+                    Is_Modifiable : Boolean := True;
+                    Size          : Natural := Automatic;
+                    Title_Size    : Natural := Automatic) return Checked_Edit_Box;
+
+  function Is_Checked (Box : Checked_Edit_Box) return Boolean;
+
+  procedure Set (Box : Checked_Edit_Box);
+
+  procedure Clear (Box : Checked_Edit_Box);
 
 
-  ----------------------
-  --
-  -- Separator function
-  --
-  ----------------------
+  -------------------------
+  -- Check Box functions --
+  -------------------------
+  function Create (Parent      : Group;
+                   Input_Title : String;
+                   Handler     : Action_Routine := null) return Check_Box;
+
+  function Is_Checked (Box : Check_Box) return Boolean;
+
+  procedure Set (Box : Check_Box);
+
+  procedure Clear (Box : Check_Box);
+
+
+  -------------------------
+  -- Combo Box functions --
+  -------------------------
+  type Combo_Styles is (Sorted,
+                        Modifiable);
+
+  type Combo_Style is array (Combo_Styles'range) of Boolean;
+
+  Default_Combo_Style : constant Combo_Style := [Sorted => True, others => False];
+
+  -- Minimum_Width reserves space for the longest expected entry.
+  function Create (Parent        : Group;
+                   Name          : String := "";
+                   Handler       : Action_Routine := null;
+                   Style         : Combo_Style := Default_Combo_Style;
+                   Minimum_Width : Positive := 100) return Plain_Combo_Box;
+
+  procedure Add_Text (Box        : Combo_Box'class;
+                      Input_Text : String);
+
+  procedure Insert_Text (Box        : Combo_Box'class;
+                         At_Index   : Natural;
+                         Input_Text : String);
+
+  procedure Remove_Text (Box        : Combo_Box'class;
+                         Input_Text : String);
+
+  function Contents_Of (Box : Combo_Box'class) return String;
+
+  procedure Clear_Contents_Of (Box : Combo_Box'class);
+
+  procedure Select_First (Box : Combo_Box'class);
+
+  procedure Select_Text (Box        : Combo_Box'class;
+                         Input_Text : String);
+
+  procedure Deselect (Box : Combo_Box'class);
 
   function Create (Parent_Page : Page;
-                   Padding     : Natural := Automatic) return Separator;
+                   Name        : String;
+                   Handler     : Action_Routine := null;
+                   Style       : Combo_Style := Default_Combo_Style;
+                   Size        : Natural := Automatic;
+                   Title_Size  : Natural := Automatic) return Checked_Combo_Box;
 
+  function Is_Checked (Box : Checked_Combo_Box) return Boolean;
+
+  procedure Set (Box : Checked_Combo_Box);
+
+  procedure Clear (Box : Checked_Combo_Box);
+
+
+  ---------------------
+  -- Detached Window --
+  ---------------------
+
+  type Detached_Window is private;
+
+  Image_Decode_Error : exception;
+
+  type Detached_Close_Callback is access procedure (Metrics : Window_Metrics);
+
+  function Create (Title   : String;
+                   Metrics : Window_Metrics := Default_Metrics) return Detached_Window;
+
+  procedure Show (Window : Detached_Window;
+                  Data   : Ada.Streams.Stream_Element_Array);
 
 private
+  type Information is new Value;
 
-  function Main_Window return Gtk.Window.Gtk_Window;
+  No_Information : constant Information := 0;
 
-  procedure Add_Paned_Widget (The_Page   : Page;
-                              The_Widget : Gtk.Widget.Gtk_Widget);
+  Empty_Information : constant Information_Array(1..0) := [];
 
-  function Convert (The_Color : Color) return Gdk.Color.Gdk_Color;
+  function Information_Of (Item : Value) return Information is (Information(Item));
 
-  type Page_Information;
-  type Page is access Page_Information;
+  function Value_Of (Item : Information) return Value is (Value(Item));
 
-  type Child is abstract tagged record
-    Widget : Gtk.Widget.Gtk_Widget := null;
-  end record;
+  subtype Color_Intensity is Natural range 0 .. 255;
 
-  type Menu is record
-    Widget    : Gtk.Widget.Gtk_Widget;
-    The_Item  : Gtk.Menu_Item.Gtk_Menu_Item;
-    The_Menu  : Gtk.Menu.Gtk_Menu;
-    The_Group : Gtk.Widget.Widget_SList.GSlist;
-  end record;
+  procedure Set_Text_Intensity (Intensity : Color_Intensity);
+  -- Defines the Astronomy text intensity before Execute.
+
+  type Menu_Information;
+  type Menu is access all Menu_Information;
+
+  type Menu_Item_Information;
+  type Menu_Item_Access is access Menu_Item_Information;
 
   type Menu_Item is abstract tagged record
-    Widget : Gtk.Widget.Gtk_Widget;
+    The_Menu_Item : Menu_Item_Access;
   end record;
 
-  type Plain_Menu_Item is new Menu_Item with record
-    The_Item : Gtk.Menu_Item.Gtk_Menu_Item;
-  end record;
+  type Plain_Menu_Item is new Menu_Item with null record;
 
   type Selection_Menu_Item is new Menu_Item with null record;
 
-  type Checked_Menu_Item is new Selection_Menu_Item with record
-    The_Item : Gtk.Check_Menu_Item.Gtk_Check_Menu_Item;
+  type Checked_Menu_Item is new Selection_Menu_Item with null record;
+
+  type Radio_Menu_Item is new Selection_Menu_Item with null record;
+
+  type Group_Information;
+  type Group is access Group_Information;
+
+  type Page_Information;
+  type Page is access all Page_Information;
+
+  type Child_Information;
+  type Child_Information_Ptr is access all Child_Information;
+
+  type Child is abstract tagged record
+    Ptr : Child_Information_Ptr;
   end record;
 
-  type Radio_Menu_Item is new Selection_Menu_Item with record
-    The_Item : Gtk.Radio_Menu_Item.Gtk_Radio_Menu_Item;
-  end record;
-
-  type Button is new Child with record
-    The_Button : Gtk.Button.Gtk_Button;
-  end record;
-
-  type Progress_Bar is new Child with record
-    The_Bar      : Gtk.Progress_Bar.Gtk_Progress_Bar;
-    The_Extent   : Glib.Gdouble;
-    The_Step     : Glib.Gdouble;
-    The_Position : Glib.Gdouble;
-  end record;
-
-  type List_View is new Child with record
-    The_View          : Gtk.Tree_View.Gtk_Tree_View;
-    The_Store         : Gtk.List_Store.Gtk_List_Store;
-    The_Text_Handler  : Text_Handler;
-    The_Color_Handler : Color_Handler;
-    The_Sort_Routine  : Sort_Routine;
-    Color_Background  : Boolean;
-  end record;
-
-  type Tree_View is new Child with record
-    The_View          : Gtk.Tree_View.Gtk_Tree_View;
-    The_Store         : Gtk.Tree_Store.Gtk_Tree_Store;
-    The_Color_Handler : Color_Handler;
-  end record;
-
-  type Text_View is new Child with record
-    The_View   : Gtk.Text_View.Gtk_Text_View;
-    The_Buffer : Gtk.Text_Buffer.Gtk_Text_Buffer;
-  end record;
-
+  type Button is new Child with null record;
+  type Value_Box is new Child with null record;
+  type Progress_Bar is new Child with null record;
+  type List_View is new Child with null record;
+  type Text_View is new Child with null record;
   type Track_Bar is new Child with null record;
+  type Edit_Box is abstract new Child with null record;
+  type Check_Box is new Child with null record;
+  type Combo_Box is abstract new Child with null record;
 
-  type Edit_Box is abstract new Child with record
-    The_Box : Gtk.GEntry.Gtk_Entry;
-  end record;
-
-  type Scale is new Child with record
-    The_Scale : Gtk.Scale.Gtk_Scale;
-  end record;
-
-  type Check_Box is new Child with record
-    The_Box : Gtk.Check_Button.Gtk_Check_Button;
-  end record;
-
-  type Combo_Box is abstract new Child with record
-    The_Box : Gtk.Combo_Box_Text.Gtk_Combo_Box_Text;
-  end record;
-
+  type Checked_Edit_Box is new Edit_Box with null record;
   type Plain_Edit_Box is new Edit_Box with null record;
-  type Checked_Edit_Box is new Edit_Box with record
-    The_Check_Box : Gtk.Check_Button.Gtk_Check_Button;
-  end record;
 
+  type Checked_Combo_Box is new Combo_Box with null record;
   type Plain_Combo_Box is new Combo_Box with null record;
-  type Checked_Combo_Box is new Combo_Box with record
-    The_Check_Box : Gtk.Check_Button.Gtk_Check_Button;
-  end record;
 
-  type Column is record
-    The_Column : Gtk.Tree_View_Column.Gtk_Tree_View_Column;
-    Column_Nr  : Glib.Gint;
-    The_View   : Gtk.Tree_View.Gtk_Tree_View;
-  end record;
+  procedure Delete_Menu_Item (Item : Radio_Menu_Item);
 
-  type Separator is new Child with record
-    The_Separator : Gtk.Separator.Gtk_Separator;
-  end record;
+  procedure Dispose_Menu_Item (Item : in out Radio_Menu_Item);
+
+  procedure Create (Title               : String;
+                    Termination_Routine : Action_Routine;
+                    Metrics             : Window_Metrics;
+                    Always_Topmost      : Boolean);
+  -- Creates the main window for the application.
+
+  function Get_Persistent_Window_Metrics return Window_Metrics;
+
+  type Detached_Window_Information;
+  type Detached_Window is access all Detached_Window_Information;
+
+  function Create (Title    : String;
+                   Metrics  : Window_Metrics := Default_Metrics;
+                   On_Close : Detached_Close_Callback := null) return Detached_Window;
 
 end Gui;

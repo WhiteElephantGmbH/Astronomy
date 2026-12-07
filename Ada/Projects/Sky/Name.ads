@@ -19,6 +19,7 @@ with Ada.Containers.Doubly_Linked_Lists;
 with Earth;
 with Sky;
 with Space;
+with Text;
 with Time;
 
 package Name is
@@ -81,10 +82,15 @@ package Name is
   function Item_Of (List  : Id_List;
                     Image : String) return Id;
 
-  function Item_Of (List             : Id_List;
-                    Direction        : Space.Direction;
+  function Item_Of (Direction        : Space.Direction;
                     Search_Tolerance : Space.Distance;
                     Is_Jear_2000     : Boolean := False) return Id;
+
+  function Item_Of (List             : Id_List;
+                    Direction        : Space.Direction;
+                    Search_Tolerance : Space.Distance) return Id;
+
+  function Item_Of (Names : Text.Strings) return Id;
 
   function Item_Of (Moon_Feature : String) return Id;
 
