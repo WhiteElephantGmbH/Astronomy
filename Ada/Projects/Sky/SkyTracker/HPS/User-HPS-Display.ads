@@ -15,12 +15,10 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Gui;
-
-private package User.Display is
+private package User.HPS.Display is
 
   procedure Show (Information : Telescope.Display_Data);
 
   procedure Define_Page (Group : Gui.Group);
 
-end User.Display;
+end User.HPS.Display;

@@ -32,7 +32,7 @@ with Stellarium;
 with Sun;
 with Targets;
 with Traces;
-with User;
+with User.HPS;
 with Weather;
 
 package body Telescope is
@@ -234,7 +234,7 @@ package body Telescope is
 
   function Actual_Target_Direction return Space.Direction is
   begin
-    if User.In_Setup_Mode and then Space.Direction_Is_Known (The_Next_Star) then
+    if User.HPS.In_Setup_Mode and then Space.Direction_Is_Known (The_Next_Star) then
       return The_Next_Star;
     elsif Next_Get_Direction = null then
       return Space.Unknown_Direction;
@@ -404,7 +404,7 @@ package body Telescope is
     begin
       Ten_Micron.Startup_If_Disconnected;
       The_Information := Ten_Micron.Get;
-      if The_Information.Status /= Disconnected and then User.In_Setup_Mode then
+      if The_Information.Status /= Disconnected and then User.HPS.In_Setup_Mode then
         Alignment.Update_Info;
       end if;
     end Get_Information;
@@ -696,7 +696,7 @@ package body Telescope is
           when Picture.Not_Solved =>
             Ten_Micron.End_Solving;
             The_Phase := Capture;
-            if User.In_Setup_Mode then
+            if User.HPS.In_Setup_Mode then
               User.Perform_Goto;
             end if;
           end;
@@ -704,7 +704,7 @@ package body Telescope is
           raise Program_Error;
         end case;
       when Focusing =>
-        if User.In_Setup_Mode then
+        if User.HPS.In_Setup_Mode then
           case Focus.Actual_State is
           when Focus.Evaluated =>
             Ten_Micron.End_Focusing;

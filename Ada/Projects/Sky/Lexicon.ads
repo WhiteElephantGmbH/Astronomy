@@ -1224,7 +1224,6 @@ package Lexicon is
     Lee,
     Legendre,
     Lehmann,
-    Lenard,
     Lepaute,
     Letronne,
     Lexell,

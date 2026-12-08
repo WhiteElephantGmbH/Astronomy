@@ -23,25 +23,25 @@ with Focuser_Client;
 with Space;
 with Text;
 
-package body User.Setup is
+package body User.HPS.Setup is
 
   Command_Label : constant String := "Command";
 
-  Setup_Action_Button  : Gui.Button;
-  Setup_Control_Button : Gui.Button;
-  Setup_Command_Box    : Gui.Plain_Combo_Box;
-  Picture_Ra           : Gui.Plain_Edit_Box;
-  Picture_Dec          : Gui.Plain_Edit_Box;
-  Align_Points         : Gui.Plain_Edit_Box;
-  Az_Pole_Box          : Gui.Plain_Edit_Box;
-  Alt_Pole_Box         : Gui.Plain_Edit_Box;
-  Pole_Error_Box       : Gui.Plain_Edit_Box;
-  Pole_Angle_Box       : Gui.Plain_Edit_Box;
-  Ortho_Error_Box      : Gui.Plain_Edit_Box;
-  Az_Knob_Left_Box     : Gui.Plain_Edit_Box;
-  Alt_Knob_Down_Box    : Gui.Plain_Edit_Box;
-  Modeling_Terms_Box   : Gui.Plain_Edit_Box;
-  Rms_Error_Box        : Gui.Plain_Edit_Box;
+  Action_Button      : Gui.Button;
+  Control_Button     : Gui.Button;
+  Setup_Command_Box  : Gui.Plain_Combo_Box;
+  Picture_Ra         : Gui.Plain_Edit_Box;
+  Picture_Dec        : Gui.Plain_Edit_Box;
+  Align_Points       : Gui.Plain_Edit_Box;
+  Az_Pole_Box        : Gui.Plain_Edit_Box;
+  Alt_Pole_Box       : Gui.Plain_Edit_Box;
+  Pole_Error_Box     : Gui.Plain_Edit_Box;
+  Pole_Angle_Box     : Gui.Plain_Edit_Box;
+  Ortho_Error_Box    : Gui.Plain_Edit_Box;
+  Az_Knob_Left_Box   : Gui.Plain_Edit_Box;
+  Alt_Knob_Down_Box  : Gui.Plain_Edit_Box;
+  Modeling_Terms_Box : Gui.Plain_Edit_Box;
+  Rms_Error_Box      : Gui.Plain_Edit_Box;
 
   Camera_Model_Box : Gui.Plain_Edit_Box;
   Camera_State_Box : Gui.Plain_Edit_Box;
@@ -55,31 +55,30 @@ package body User.Setup is
   The_Setup_Command : Setup_Command;
 
   The_Alignment_Points : Natural := 0;
-  Alignment_Is_Ready   : Boolean := False;
 
   Is_Focusing : Boolean := False;
 
-  Perform_Setup_Action  : Procedure_Access := No_Operation'access;
-  Perform_Setup_Control : Procedure_Access := No_Operation'access;
+  Perform_Action  : Procedure_Access := No_Operation'access;
+  Perform_Control : Procedure_Access := No_Operation'access;
 
 
   procedure Perform_Align is
   begin
     Signal_Action (Align);
-    Setup_Command_Is_Active := False;
+    Set_Setup_Active;
   end Perform_Align;
 
 
   procedure Perform_Clear is
   begin
-    Setup_Command_Is_Active := False;
+    Set_Setup_Active;
     Alignment.Clear;
   end Perform_Clear;
 
 
-  procedure Perform_Setup_Command is
+  procedure Perform_Command is
   begin
-    Setup_Command_Is_Active := True;
+    Set_Setup_Active;
     Log.Write ("Setup Command - " & Text.Legible_Of (The_Setup_Command'image));
     case The_Setup_Command is
     when Auto_Focus =>
@@ -98,95 +97,79 @@ package body User.Setup is
   exception
   when Occurrance: others =>
     Log.Termination (Occurrance);
-  end Perform_Setup_Command;
+  end Perform_Command;
 
 
-  procedure Define_Buttons is
+  procedure Define_Buttons (Left  : Left_Button;
+                            Right : Right_Button) is
 
-    procedure Disable_Action is
-    begin
-      Disable (Setup_Action_Button);
-      Perform_Setup_Action := No_Operation'access;
-    end Disable_Action;
-
-    procedure Disable_Control is
-    begin
-      Disable (Setup_Control_Button);
-      Perform_Setup_Control := No_Operation'access;
-    end Disable_Control;
 
     procedure Enable_Action (The_Text   : String;
                              The_Action : Procedure_Access) is
     begin
-      Enable (Setup_Action_Button, The_Text);
-      Perform_Setup_Action := The_Action;
+      Enable (Action_Button, The_Text);
+      Perform_Action := The_Action;
     end Enable_Action;
+
+    procedure Enable_Command is
+    begin
+      Enable (Action_Button, "Do");
+      Perform_Action := Perform_Command'access;
+    end Enable_Command;
 
     procedure Enable_Control (The_Text    : String;
                               The_Control : Procedure_Access) is
     begin
-      Enable (Setup_Control_Button, The_Text);
-      Perform_Setup_Control := The_Control;
+      Enable (Control_Button, The_Text);
+      Perform_Control := The_Control;
     end Enable_Control;
 
-    procedure Enable_Command is
-    begin
-      Enable_Action ("Do", Perform_Setup_Command'access);
-    end Enable_Command;
-
-    procedure Enable_Stop is
-    begin
-      Enable_Control ("Stop", Perform_Stop'access);
-    end Enable_Stop;
-
-  begin -- Define_Setup_Buttons
-    case The_Status is
-    when Disconnected | Error_State | Inhibited | Unparking =>
-      Disable_Action;
-      Disable_Control;
-    when Parked =>
-      Disable_Action;
-      Enable_Control ("Unpark", Perform_Unpark'access);
-    when Parking | Homing | Following | Transit_State | Positioned =>
-      Disable_Action;
-      Enable_Stop;
-    when Stopped | Outside =>
-      if Alignment.Ready then
-        Enable_Action ("Align", Perform_Align'access);
-      else
+  begin -- Define_Buttons
+    case Left is
+    when Disable =>
+      Disable (Action_Button);
+      Perform_Action := No_Operation'access;
+      case Right is
+      when Disable =>
+        Disable (Control_Button);
+      when Park =>
+        Enable_Control ("Park", Perform_Park'access);
+      when Stop =>
+        Enable_Control ("Stop", Perform_Stop'access);
+      when Unpark =>
+        Enable_Control ("Unpark", Perform_Unpark'access);
+      end case;
+    when Commands =>
+      case Right is
+      when Park =>
+        Enable_Command;
+        if Alignment.Ready then
+          Enable_Action ("Align", Perform_Align'access);
+          if Alignment.Star_Count > 0 then
+            Enable_Control ("Clear", Perform_Clear'access);
+            return;
+          end if;
+        end if;
+        Enable_Control ("Park", Perform_Park'access);
+      when Stop =>
         case The_Setup_Command is
         when Auto_Focus =>
-          Disable_Action;
+          if not Setup_Is_Active then
+            Enable_Command;
+          end if;
         when Build_Pointing_Model =>
-          Enable_Command;
+          Disable (Action_Button);
         when Take_Darks | Take_Flats =>
-          Disable_Action;
+          if Processing_Enabled then
+            Enable_Command;
+          else
+            Disable (Action_Button);
+          end if;
         end case;
-      end if;
-      if Alignment.Star_Count > 0 then
-        Enable_Control ("Clear", Perform_Clear'access);
-      else
-        Enable_Control ("Park", Perform_Park'access);
-      end if;
-    when Tracking =>
-      case The_Setup_Command is
-      when Auto_Focus =>
-        if not Setup_Command_Is_Active then
-          Enable_Command;
-        end if;
-      when Build_Pointing_Model =>
-        Disable_Action;
-      when Take_Darks | Take_Flats =>
-        if Processing_Is_Enabled then
-          Enable_Command;
-        else
-          Disable_Action;
-        end if;
+        Enable_Control ("Stop", Perform_Stop'access);
+      when others =>
+        raise Program_Error;
       end case;
-      Enable_Stop;
-    when Capturing | Focusing | Slewing | Solving =>
-      Disable_Action;
-      Enable_Stop;
     end case;
   end Define_Buttons;
 
@@ -222,7 +205,7 @@ package body User.Setup is
       when Focus.No_Focuser | Focus.Undefined | Focus.Focused =>
         if Is_Focusing then
           Is_Focusing := False;
-          Setup_Command_Is_Active := False;
+          Set_Setup_Active;
         end if;
       when Focus.Starting | Focus.Positioning | Focus.Capturing | Focus.Evaluated | Focus.Failed =>
         null;
@@ -237,8 +220,6 @@ package body User.Setup is
       Gui.Set_Text (Picture_Dec, "");
       Gui.Set_Text (Picture_Ra, "");
     end if;
-    Align_Change := The_Alignment_Points /= Information.Align_Points or Alignment.Ready /= Alignment_Is_Ready;
-    Alignment_Is_Ready := Alignment.Ready;
     The_Alignment_Points := Information.Align_Points;
     Gui.Set_Text (Align_Points, Image_Of (The_Alignment_Points'image, No_Value_For => "0"));
     declare
@@ -273,25 +254,23 @@ package body User.Setup is
   end Show;
 
 
-  procedure Handle_Setup_Action is
+  procedure Handle_Action is
   begin
-    Perform_Setup_Action.all;
-  end Handle_Setup_Action;
+    Perform_Action.all;
+  end Handle_Action;
 
 
-  procedure Handle_Setup_Control is
+  procedure Handle_Control is
   begin
-    Perform_Setup_Control.all;
-  end Handle_Setup_Control;
+    Perform_Control.all;
+  end Handle_Control;
 
 
   procedure Handle_Setup_Command_Change is
-
     Setup_Command_Image : constant String := Text.Identifier_Of (Gui.Contents_Of (Setup_Command_Box));
-
-  begin -- Handle_Setup_Command_Change
+  begin
     The_Setup_Command := Setup_Command'value(Setup_Command_Image);
-    Setup_Command_Change := True;
+    Set_New_Setup_Command;
   end Handle_Setup_Command_Change;
 
 
@@ -299,22 +278,22 @@ package body User.Setup is
 
     Button_Group : constant Gui.Group := Gui.Create (Group, Gui.Horizontal);
 
-    First_Setup_Command : constant Setup_Command := (if Focuser_Client.Server_Exists then
-                                                       Setup_Command'first
-                                                     else
-                                                       Setup_Command_No_Fucuser'first);
+    First_Command : constant Setup_Command := (if Focuser_Client.Server_Exists then
+                                                 Setup_Command'first
+                                               else
+                                                 Setup_Command_No_Fucuser'first);
   begin
-    Setup_Action_Button := Gui.Create (Button_Group, Handler => Handle_Setup_Action'access);
-    Gui.Disable (Setup_Action_Button);
-    Setup_Control_Button := Gui.Create (Button_Group, Handler => Handle_Setup_Control'access);
-    Gui.Disable (Setup_Control_Button);
+    Action_Button := Gui.Create (Button_Group, Handler => Handle_Action'access);
+    Gui.Disable (Action_Button);
+    Control_Button := Gui.Create (Button_Group, Handler => Handle_Control'access);
+    Gui.Disable (Control_Button);
 
     Setup_Command_Box := Gui.Create (Group, Command_Label, Handle_Setup_Command_Change'access);
 
-    for Value in First_Setup_Command .. Setup_Command'last  loop
+    for Value in First_Command .. Setup_Command'last  loop
       Gui.Add_Text (Setup_Command_Box, Text.Legible_Of (Value'img));
     end loop;
-    The_Setup_Command := First_Setup_Command;
+    The_Setup_Command := First_Command;
     Gui.Select_Text (Setup_Command_Box, Text.Legible_Of (The_Setup_Command'img));
 
     Picture_Ra := Gui.Create (Group, "Picture RA");
@@ -342,4 +321,4 @@ package body User.Setup is
     end if;
   end Define_Page;
 
-end User.Setup;
+end User.HPS.Setup;

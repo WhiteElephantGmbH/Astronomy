@@ -15,12 +15,17 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-private package User.Setup is
+private package User.HPS.Setup is
 
-  procedure Define_Buttons;
+  type Left_Button is (Disable, Commands);
+
+  type Right_Button is (Disable, Stop, Park, Unpark);
+
+  procedure Define_Buttons (Left  : Left_Button;
+                            Right : Right_Button);
 
   procedure Show (Information : Telescope.Setup_Data);
 
   procedure Define_Page (Group : Gui.Group);
 
-end User.Setup;
+end User.HPS.Setup;

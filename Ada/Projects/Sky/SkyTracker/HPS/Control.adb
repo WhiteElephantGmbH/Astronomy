@@ -35,7 +35,7 @@ with Targets;
 with Telescope;
 with Time;
 with Traces;
-with User;
+with User.HPS;
 
 package body Control is
 
@@ -65,7 +65,7 @@ package body Control is
 
     procedure Put_Goto (The_Direction : Space.Direction);
 
-    procedure Put (The_Action : User.Action);
+    procedure Put (The_Action : User.HPS.Action);
 
     procedure Signal_New_Telescope_Data;
 
@@ -79,7 +79,7 @@ package body Control is
 
   private
     The_New_Direction      : Space.Direction;
-    Next_Command           : User.Command_Action := User.Command_Action'pred(User.Close); -- not Close
+    Next_Command           : User.HPS.Command_Action := User.HPS.Command_Action'pred(User.HPS.Close); -- not Close
     Has_New_Telescope_Data : Boolean := False;
     Has_New_Goto_Direction : Boolean := False;
     Define_Catalog_Pending : Boolean := False;
@@ -105,7 +105,7 @@ package body Control is
   end Goto_Handler;
 
 
-  procedure User_Action_Handler (The_Action : User.Action) is
+  procedure User_Action_Handler (The_Action : User.HPS.Action) is
   begin
     Action_Handler.Put (The_Action);
   end User_Action_Handler;
@@ -113,38 +113,38 @@ package body Control is
 
   protected body Action_Handler is
 
-    procedure Put (The_Action : User.Action) is
-      use type User.Action;
+    procedure Put (The_Action : User.HPS.Action) is
+      use type User.HPS.Action;
     begin
-      if Next_Command = User.Close then
+      if Next_Command = User.HPS.Close then
         return;
       end if;
       case The_Action is
-      when User.Define_Catalog =>
+      when User.HPS.Define_Catalog =>
         Define_Catalog_Pending := True;
-      when User.Define_Target =>
+      when User.HPS.Define_Target =>
         Define_Target_Pending := True;
-      when User.Update =>
+      when User.HPS.Update =>
         Update_Pending := True;
-      when User.Command_Action =>
+      when User.HPS.Command_Action =>
         Next_Command := The_Action;
         Command_Is_Pending := True;
       end case;
     end Put;
 
     procedure Put_Goto (The_Direction : Space.Direction) is
-      use type User.Action;
+      use type User.HPS.Action;
     begin
       The_New_Direction := The_Direction;
-      if Next_Command /= User.Close then
+      if Next_Command /= User.HPS.Close then
         Has_New_Goto_Direction := True;
       end if;
     end Put_Goto;
 
     procedure Signal_New_Telescope_Data is
-      use type User.Action;
+      use type User.HPS.Action;
     begin
-      if Next_Command /= User.Close then
+      if Next_Command /= User.HPS.Close then
         Has_New_Telescope_Data := True;
       end if;
     end Signal_New_Telescope_Data;
@@ -157,9 +157,9 @@ package body Control is
         or Define_Target_Pending
         or Has_New_Telescope_Data
     is
-      use type User.Action;
+      use type User.HPS.Action;
     begin -- Get
-      if Next_Command = User.Close then
+      if Next_Command = User.HPS.Close then
         The_Command := Close;
         Command_Is_Pending := False;
       elsif Define_Catalog_Pending then
@@ -176,27 +176,27 @@ package body Control is
         Has_New_Goto_Direction := False;
       elsif Command_Is_Pending then
         case Next_Command is
-        when User.Align =>
+        when User.HPS.Align =>
           The_Command := Align;
-        when User.Go_To =>
+        when User.HPS.Go_To =>
           The_Command := Go_To;
-        when User.Start_New_Model =>
+        when User.HPS.Start_New_Model =>
           The_Command := Start_New_Model;
-        when User.View =>
+        when User.HPS.View =>
           The_Command := View;
-        when User.Take_Darks =>
+        when User.HPS.Take_Darks =>
           The_Command := Take_Darks;
-        when User.Take_Flats =>
+        when User.HPS.Take_Flats =>
           The_Command := Take_Flats;
-        when User.Park =>
+        when User.HPS.Park =>
           The_Command := Park;
-        when User.Auto_Focus_Start =>
+        when User.HPS.Auto_Focus_Start =>
           The_Command := Start_Auto_Focus;
-        when User.Stop =>
+        when User.HPS.Stop =>
           The_Command := Stop;
-        when User.Unpark =>
+        when User.HPS.Unpark =>
           The_Command := Unpark;
-        when User.Close =>
+        when User.HPS.Close =>
           raise Program_Error; -- already handled
         end case;
         Command_Is_Pending := False;
@@ -294,7 +294,7 @@ package body Control is
     procedure Handle_Telescope_Information is
     begin
       The_Data := Telescope.Information;
-      User.Show (The_Data);
+      User.HPS.Show (The_Data);
       if Name.Is_Known (The_Neo_Target) then
         declare
           Neo_Tracking_Period : constant Time.Period := Neo.Tracking_Period_Of (The_Neo_Target);
@@ -486,9 +486,9 @@ package body Control is
                        Update   => User.Update_Targets'access,
                        Show     => User.Show'access,
                        Arriving => Neo.Is_Arriving'access);
-        User.Execute (Startup'access,
-                      User_Action_Handler'access,
-                      Termination'access);
+        User.HPS.Execute (Startup'access,
+                          User_Action_Handler'access,
+                          Termination'access);
         Clock.Finish;
       exception
       when others =>

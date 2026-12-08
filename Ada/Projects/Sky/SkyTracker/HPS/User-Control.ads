@@ -17,13 +17,20 @@ pragma Style_Astronomy;
 
 private package User.Control is
 
-  procedure Define_Buttons;
+  type Left_Button is (Disable, Go_To, View);
+
+  type Right_Button is (Disable, Park, Stop, Unpark);
+
+  procedure Define_Buttons (Left  : Left_Button;
+                            Right : Right_Button);
 
   procedure Define_Page (Group : Gui.Group);
 
   function Target_Image return String;
 
   procedure Set_Target (Image : String);
+
+  function Target_Defined return Boolean;
 
   procedure Set_Description (Image : String);
 

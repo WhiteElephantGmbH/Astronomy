@@ -26,7 +26,7 @@ with Space;
 with Text;
 with Time.Server;
 
-package body User.Display is
+package body User.HPS.Display is
 
   Target_Ra    : Gui.Plain_Edit_Box;
   Target_Dec   : Gui.Plain_Edit_Box;
@@ -195,4 +195,4 @@ package body User.Display is
     end if;
   end Define_Page;
 
-end User.Display;
+end User.HPS.Display;

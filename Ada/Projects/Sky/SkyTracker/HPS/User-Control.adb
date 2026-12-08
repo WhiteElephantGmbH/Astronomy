@@ -34,6 +34,10 @@ package body User.Control is
 
   The_Targets_Column : Gui.Column;
 
+  Target_Is_Defined : Boolean := False;
+
+  function Target_Defined return Boolean is (Target_Is_Defined);
+
 
   function Target_Image return String is
   begin
@@ -44,10 +48,10 @@ package body User.Control is
   procedure Set_Target (Image : String) is
   begin
     if Image = "" then
-      The_Target_Selection := No_Target;
+      Target_Is_Defined := False;
     else
       Log.Write ("Target: " & Image);
-      The_Target_Selection := Target_Object;
+      Target_Is_Defined := True;
     end if;
     Gui.Set_Text (Target, Image);
     Gui.Set_Text (Description, "");
@@ -107,25 +111,8 @@ package body User.Control is
   end Handle_Control;
 
 
-  procedure Perform_View is
-  begin
-    Signal_Action (View);
-  end Perform_View;
-
-
-  procedure Define_Buttons is
-
-    procedure Disable_Action is
-    begin
-      Disable (Action_Button);
-      Perform_Action := No_Operation'access;
-    end Disable_Action;
-
-    procedure Disable_Control is
-    begin
-      Disable (Control_Button);
-      Perform_Control := No_Operation'access;
-    end Disable_Control;
+  procedure Define_Buttons (Left  : Left_Button;
+                            Right : Right_Button) is
 
     procedure Enable_Action (The_Text   : String;
                              The_Action : Procedure_Access) is
@@ -141,70 +128,26 @@ package body User.Control is
       Perform_Control := The_Control;
     end Enable_Control;
 
-    procedure Enable_View is
-    begin
-      if The_Target_Selection = No_Target then
-        Disable_Action;
-      else
-        Enable_Action ("View", Perform_View'access);
-      end if;
-    end Enable_View;
-
-    procedure Enable_Goto is
-    begin
-      if The_Target_Selection = No_Target then
-        Disable_Action;
-      else
-        Enable_Action ("Goto", Perform_Goto'access);
-      end if;
-    end Enable_Goto;
-
-    procedure Enable_Park is
-    begin
-      Enable_Control ("Park", Perform_Park'access);
-    end Enable_Park;
-
-    procedure Enable_Stop is
-    begin
-      Enable_Control ("Stop", Perform_Stop'access);
-    end Enable_Stop;
-
   begin -- Define_Buttons
-    case The_Status is
-    when Disconnected | Error_State | Inhibited | Unparking =>
-      Disable_Action;
-      Disable_Control;
-    when Parked =>
-      Disable_Action;
+    case Left is
+    when Disable =>
+      Disable (Action_Button);
+      Perform_Action := No_Operation'access;
+    when Go_To =>
+      Enable_Action ("Goto", Perform_Goto'access);
+    when View =>
+      Enable_Action ("View", Perform_View'access);
+    end case;
+    case Right is
+    when Disable =>
+      Disable (Control_Button);
+      Perform_Control := No_Operation'access;
+    when Park =>
+      Enable_Control ("Park", Perform_Park'access);
+    when Stop =>
+      Enable_Control ("Stop", Perform_Stop'access);
+    when Unpark =>
       Enable_Control ("Unpark", Perform_Unpark'access);
-    when Slewing | Parking | Homing | Following | Transit_State | Positioned =>
-      Enable_Goto;
-      Enable_Stop;
-    when Stopped | Outside =>
-      Enable_Goto;
-      Enable_Park;
-    when Tracking =>
-      if Target_Is_Sun then
-        Enable_Goto;
-        Disable_Control;
-      else
-        case The_Mode is
-        when Normal =>
-          if Processing_Is_Enabled then
-            Enable_View;
-          else
-            Enable_Goto;
-          end if;
-        when Acquiring | Taking_Darks | Taking_Flats =>
-          Disable_Action;
-        when Building_Pointing_Model =>
-          Enable_Goto;
-        end case;
-        Enable_Stop;
-      end if;
-    when Capturing | Focusing | Solving =>
-      Disable_Action;
-      Enable_Stop;
     end case;
   end Define_Buttons;
 
@@ -239,7 +182,7 @@ package body User.Control is
     if Name_Id /= null then
       Set_Target (Name.Image_Of (Name_Id.all));
     end if;
-    Signal_Action (Define_Target);
+    Perform_Define_Target;
   exception
   when others =>
     Log.Error ("Select_Target failed");
