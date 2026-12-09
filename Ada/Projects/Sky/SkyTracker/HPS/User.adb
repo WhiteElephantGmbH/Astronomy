@@ -15,10 +15,10 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with User.HPS;
-with User.Control;
 with Targets;
 with Text;
+with User.HPS;
+with User.Control;
 
 package body User is
 
@@ -41,7 +41,6 @@ package body User is
   procedure Show (The_Target : Name.Id) renames HPS.Show_Target;
 
   procedure Go_To (The_Target : Name.Id) renames HPS.Goto_Target;
-
 
   function Target_Name return String is (Control.Target_Image);
 
@@ -92,15 +91,23 @@ package body User is
 
   procedure Perform_Define_Target renames HPS.Signal_Define_Target;
 
+  procedure Perform_Unpark renames HPS.Signal_Unpark;
+
+  procedure Perform_Startup renames No_Operation;
+
   procedure Perform_Goto renames HPS.Signal_Goto;
 
   procedure Perform_View renames HPS.Signal_View;
+
+  procedure Perform_Auto_Focus renames No_Operation;
+
+  procedure Perform_Model_Point renames No_Operation;
 
   procedure Perform_Stop renames HPS.Signal_Stop;
 
   procedure Perform_Park renames HPS.Signal_Park;
 
-  procedure Perform_Unpark renames HPS.Signal_Unpark;
+  procedure Perform_Shutdown renames No_Operation;
 
   function Window_Minimized return Boolean is (Gui.Application_Is_Minimized);
 

@@ -23,6 +23,7 @@ package body User.Control is
 
   Action_Button  : Gui.Button;
   Control_Button : Gui.Button;
+  Progress_Bar   : Gui.Progress_Bar;
   Target         : Gui.Plain_Edit_Box;
   Description    : Gui.Plain_Edit_Box;
   Target_List    : Gui.List_View;
@@ -114,6 +115,12 @@ package body User.Control is
   procedure Define_Buttons (Left  : Left_Button;
                             Right : Right_Button) is
 
+    procedure Disable_Action is
+    begin
+      Disable (Action_Button);
+      Perform_Action := No_Operation'access;
+    end Disable_Action;
+
     procedure Enable_Action (The_Text   : String;
                              The_Action : Procedure_Access) is
     begin
@@ -131,12 +138,21 @@ package body User.Control is
   begin -- Define_Buttons
     case Left is
     when Disable =>
-      Disable (Action_Button);
-      Perform_Action := No_Operation'access;
+      Disable_Action;
     when Go_To =>
-      Enable_Action ("Goto", Perform_Goto'access);
+      if Target_Is_Defined then
+        Enable_Action ("Goto", Perform_Goto'access);
+      else
+        Disable_Action;
+      end if;
+    when Auto_Focus =>
+      Enable_Action ("Auto Focus", Perform_Auto_Focus'access);
+    when Model_Point =>
+      Enable_Action ("Model Point", Perform_Model_Point'access);
     when View =>
       Enable_Action ("View", Perform_View'access);
+    when Startup =>
+      Enable_Action ("Startup", Perform_Startup'access);
     end case;
     case Right is
     when Disable =>
@@ -148,6 +164,8 @@ package body User.Control is
       Enable_Control ("Stop", Perform_Stop'access);
     when Unpark =>
       Enable_Control ("Unpark", Perform_Unpark'access);
+    when Shutdown =>
+      Enable_Control ("Shutdown", Perform_Shutdown'access);
     end case;
   end Define_Buttons;
 
@@ -189,9 +207,10 @@ package body User.Control is
   end Select_Target;
 
 
-  procedure Define_Page (Group : Gui.Group) is
+  procedure Define_Page (Group         : Gui.Group;
+                         Show_Progress : Boolean := False) is
 
-    Button_Group  : constant Gui.Group := Gui.Create (Group, Gui.Horizontal);
+    Button_Group : constant Gui.Group := Gui.Create (Group, Gui.Horizontal);
 
     Target_Label : constant String := Lexicon.Image_Of (Lexicon.Target);
 
@@ -200,10 +219,11 @@ package body User.Control is
     Gui.Disable (Action_Button);
     Control_Button := Gui.Create (Button_Group, Handler => Handle_Control'access);
     Gui.Disable (Control_Button);
-
+    if Show_Progress then
+      Progress_Bar := Gui.Create (Group);
+    end if;
     Target := Gui.Create (Group, Target_Label);
     Description := Gui.Create (Group);
-
     Target_List := Gui.Create (Parent            => Group,
                                Get_Text          => Display_Text_Handler'access,
                                Click_Handler     => Select_Target'access,
@@ -212,5 +232,11 @@ package body User.Control is
 
     The_Targets_Column := Gui.Add_Column (Target_List);
   end Define_Page;
+
+
+  procedure Show (The_Progress : Progress.Percent) is
+  begin
+    Gui.Report_Progress (Progress_Bar, Natural(The_Progress));
+  end Show;
 
 end User.Control;

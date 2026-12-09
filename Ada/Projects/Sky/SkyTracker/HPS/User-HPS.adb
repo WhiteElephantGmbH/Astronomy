@@ -16,6 +16,7 @@
 pragma Style_Astronomy;
 
 with Ada.Real_Time;
+with Alignment;
 with Application;
 with Name.Catalog;
 with Options;
@@ -50,9 +51,6 @@ package body User.HPS is
 
   The_Mode : Operation_Mode := Normal;
 
-  Align_Change : Boolean := False;
-
-
   Processing_Is_Enabled : Boolean := False;
 
   function Processing_Enabled return Boolean is (Processing_Is_Enabled);
@@ -64,21 +62,6 @@ package body User.HPS is
   begin
     Setup_Command_Change := True;
   end Set_New_Setup_Command;
-
-
-  Setup_Command_Is_Active : Boolean := False;
-
-  procedure Set_Setup_Active is
-  begin
-    Setup_Command_Is_Active := True;
-  end Set_Setup_Active;
-
-  function Setup_Is_Active return Boolean is (Setup_Command_Is_Active);
-
-
-  Target_Is_Sun : Boolean := False;
-
-  function Target_At_Sun return Boolean is (Target_Is_Sun);
 
 
   The_Page : Page := Is_Control;
@@ -148,83 +131,82 @@ package body User.HPS is
   end Signal_View;
 
 
-  procedure Define_Control_Buttons is
-    use all type Control.Left_Button;
-    use all type Control.Right_Button;
-  begin
-    case The_Status is
-    when Disconnected | Error_State | Inhibited | Unparking =>
-      Control.Define_Buttons (Disable, Disable);
-    when Parked =>
-      Control.Define_Buttons (Disable, Unpark);
-    when Slewing | Parking | Homing | Following | Transit_State | Positioned =>
-      Control.Define_Buttons (Go_To, Stop);
-    when Stopped | Outside =>
-      Control.Define_Buttons (Go_To, Park);
-    when Tracking =>
-      if Target_At_Sun then
-        Control.Define_Buttons (Go_To, Disable);
-      else
-        case The_Mode is
-        when Normal =>
-          if Processing_Enabled then
-            Control.Define_Buttons (View, Stop);
-          else
-            Control.Define_Buttons (Go_To, Stop);
-          end if;
-        when Acquiring | Taking_Darks | Taking_Flats =>
-          Control.Define_Buttons (Disable, Stop);
-        when Building_Pointing_Model =>
-          Control.Define_Buttons (Go_To, Stop);
-        end case;
-      end if;
-    when Capturing | Focusing | Solving =>
-      Control.Define_Buttons (Disable, Stop);
-    end case;
-  end Define_Control_Buttons;
-
-
-  procedure Define_Setup_Buttons is
-    use all type Setup.Left_Button;
-    use all type Setup.Right_Button;
-  begin
-    case The_Status is
-    when Disconnected | Error_State | Inhibited | Unparking =>
-      Setup.Define_Buttons (Disable, Disable);
-    when Parked =>
-      Setup.Define_Buttons (Disable, Unpark);
-    when Parking | Homing | Following | Transit_State | Positioned =>
-      Setup.Define_Buttons (Disable, Stop);
-    when Stopped | Outside =>
-      Setup.Define_Buttons (Commands, Park);
-    when Tracking =>
-      Setup.Define_Buttons (Commands, Stop);
-    when Capturing | Focusing | Slewing | Solving =>
-      Setup.Define_Buttons (Disable, Stop);
-    end case;
-  end Define_Setup_Buttons;
-
-
-
   procedure Show (Information : Telescope.Data) is
-  begin
+
+    procedure Define_Control_Buttons is
+      use all type Control.Left_Button;
+      use all type Control.Right_Button;
+    begin
+      case The_Status is
+      when Disconnected | Error_State | Inhibited | Unparking =>
+        Control.Define_Buttons (Disable, Disable);
+      when Parked =>
+        Control.Define_Buttons (Disable, Unpark);
+      when Slewing | Parking | Homing | Following | Transit_State | Positioned =>
+        Control.Define_Buttons (Go_To, Stop);
+      when Stopped | Outside =>
+        Control.Define_Buttons (Go_To, Park);
+      when Tracking =>
+        if Information.Target_Is_Sun then
+          Control.Define_Buttons (Go_To, Disable);
+        else
+          case The_Mode is
+          when Normal =>
+            if Processing_Enabled then
+              Control.Define_Buttons (View, Stop);
+            else
+              Control.Define_Buttons (Go_To, Stop);
+            end if;
+          when Acquiring | Taking_Darks | Taking_Flats =>
+            Control.Define_Buttons (Disable, Stop);
+          when Building_Pointing_Model =>
+            Control.Define_Buttons (Go_To, Stop);
+          end case;
+        end if;
+      when Capturing | Focusing | Solving =>
+        Control.Define_Buttons (Disable, Stop);
+      end case;
+    end Define_Control_Buttons;
+
+    procedure Define_Setup_Buttons is
+      use all type Setup.Left_Button;
+      use all type Setup.Right_Button;
+    begin
+      case The_Status is
+      when Disconnected | Error_State | Inhibited | Unparking =>
+        Setup.Define_Buttons (Disable, Disable);
+      when Parked =>
+        Setup.Define_Buttons (Disable, Unpark);
+      when Parking | Homing | Following | Transit_State | Positioned =>
+        Setup.Define_Buttons (Disable, Stop);
+      when Stopped | Outside =>
+        if Information.To_Setup.Align_Points > 3 and Alignment.Ready then
+          Setup.Define_Buttons (Align, Clear);
+        else
+          Setup.Define_Buttons (Disable, Park);
+        end if;
+      when Tracking =>
+        Setup.Define_Buttons (Commands, Stop);
+      when Capturing | Focusing | Slewing | Solving =>
+        Setup.Define_Buttons (Disable, Stop);
+      end case;
+    end Define_Setup_Buttons;
+
+  begin -- Show
     if (The_Status /= Information.Status)
       or (The_Mode /= Information.Mode)
       or (Processing_Is_Enabled /= Information.Processing_Enabled)
       or (Last_Target_Defined /= Control.Target_Defined)
-      or Align_Change
       or Setup_Command_Change
     then
-      Align_Change := False;
       Setup_Command_Change := False;
       The_Status := Information.Status;
       The_Mode := Information.Mode;
       Processing_Is_Enabled := Information.Processing_Enabled;
-      Target_Is_Sun := Information.Target_Is_Sun;
       Last_Target_Defined := Control.Target_Defined;
       Define_Control_Buttons;
       if Is_Expert_Mode then
-        Define_Setup_Buttons;
+       Define_Setup_Buttons;
       end if;
       Gui.Set_Status_Line (Information.Status'img & (
                            if The_Mode = Normal then "" else " [" & Text.Legible_Of (The_Mode'image) & ']'));
@@ -290,12 +272,8 @@ package body User.HPS is
                      The_Action_Handler      : Action_Handler;
                      The_Termination_Handler : not null access procedure) is
 
-    Windows_Width  : constant Natural := 260;
-    Windows_Height : constant Natural := 800;
-
     procedure Create_Interface is
-
-    begin -- Create_Interface
+    begin
       Name.Catalog.Create_Menu (Define_Catalog_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
       Options.Create_Menu;
@@ -321,6 +299,9 @@ package body User.HPS is
     when others =>
       Log.Error ("Termination failed");
     end Termination;
+
+    Windows_Width  : constant := 300;
+    Windows_Height : constant := 800;
 
   begin -- Execute
     Action_Routine := The_Action_Handler;

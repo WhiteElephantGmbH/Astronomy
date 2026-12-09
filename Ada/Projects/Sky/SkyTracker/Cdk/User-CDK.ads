@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                            (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                             *
+-- *                       (c) 2019 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -15,63 +15,40 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Gui;
-with Error;
-with Name;
+with Telescope;
 
-private with Traces;
+package User.CDK is
 
-package User is
+  type Action is (Define_Catalog, Define_Target,
+                  Startup, Shutdown, Stop, Go_To, Auto_Focus, Add_Model_Point, -- Button_Action
+                  Update, Close);
 
-  procedure Show_Description (Image : String);
+  subtype Button_Action is Action range Startup .. Add_Model_Point;
 
-  procedure Show (Visible_In : Duration);
+  type Action_Handler is access procedure (The_Action : Action);
 
-  procedure Show_Error (Message : String := Error.Message);
+  procedure Show (Information : Telescope.Data);
 
-  procedure Show (The_Target : Name.Id);
+  procedure Show_Target (Id : Name.Id);
 
-  procedure Go_To (The_Target : Name.Id);
+  procedure Goto_Target (Id : Name.Id);
 
-  procedure Perform_Goto;
+  procedure Execute (The_Startup_Handler     : not null access procedure;
+                     The_Action_Handler      : Action_Handler;
+                     The_Termination_Handler : not null access procedure);
 
-  procedure Perform_Stop;
+  procedure Signal_Define_Target;
 
-  function Target_Name return String;
+  procedure Signal_Startup;
 
-  procedure Clear_Target;
+  procedure Signal_Goto;
 
-  procedure Clear_Targets;
+  procedure Signal_Auto_Focus;
 
-  procedure Define (New_Targets : Name.Id_List_Access);
+  procedure Signal_Add_Model_Point;
 
-  procedure Update_Targets;
-  -- PRECONDITION: Targets defined
+  procedure Signal_Stop;
 
-  function Window_Minimized return Boolean;
+  procedure Signal_Shutdown;
 
-private
-
-  package Log is new Traces ("User");
-
-  type Procedure_Access is not null access procedure;
-
-  procedure No_Operation;
-
-  function Image_Of (Item         : String;
-                     No_Value_For : String := "") return String;
-
-  procedure Disable (The_Button : Gui.Button);
-
-  procedure Enable (The_Button : Gui.Button;
-                    The_Text   : String);
-
-  procedure Perform_Define_Target;
-  
-  procedure Perform_View;
-
-  procedure Perform_Park;
-
-  procedure Perform_Unpark;
-
-end User;
+end User.CDK;

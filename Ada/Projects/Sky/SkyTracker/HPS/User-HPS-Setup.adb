@@ -54,8 +54,6 @@ package body User.HPS.Setup is
 
   The_Setup_Command : Setup_Command;
 
-  The_Alignment_Points : Natural := 0;
-
   Is_Focusing : Boolean := False;
 
   Perform_Action  : Procedure_Access := No_Operation'access;
@@ -65,20 +63,20 @@ package body User.HPS.Setup is
   procedure Perform_Align is
   begin
     Signal_Action (Align);
-    Set_Setup_Active;
+    Setup_Command_Is_Active := False;
   end Perform_Align;
 
 
   procedure Perform_Clear is
   begin
-    Set_Setup_Active;
+    Setup_Command_Is_Active := False;
     Alignment.Clear;
   end Perform_Clear;
 
 
   procedure Perform_Command is
   begin
-    Set_Setup_Active;
+    Setup_Command_Is_Active := True;
     Log.Write ("Setup Command - " & Text.Legible_Of (The_Setup_Command'image));
     case The_Setup_Command is
     when Auto_Focus =>
@@ -103,19 +101,12 @@ package body User.HPS.Setup is
   procedure Define_Buttons (Left  : Left_Button;
                             Right : Right_Button) is
 
-
     procedure Enable_Action (The_Text   : String;
                              The_Action : Procedure_Access) is
     begin
       Enable (Action_Button, The_Text);
       Perform_Action := The_Action;
     end Enable_Action;
-
-    procedure Enable_Command is
-    begin
-      Enable (Action_Button, "Do");
-      Perform_Action := Perform_Command'access;
-    end Enable_Command;
 
     procedure Enable_Control (The_Text    : String;
                               The_Control : Procedure_Access) is
@@ -129,47 +120,22 @@ package body User.HPS.Setup is
     when Disable =>
       Disable (Action_Button);
       Perform_Action := No_Operation'access;
-      case Right is
-      when Disable =>
-        Disable (Control_Button);
-      when Park =>
-        Enable_Control ("Park", Perform_Park'access);
-      when Stop =>
-        Enable_Control ("Stop", Perform_Stop'access);
-      when Unpark =>
-        Enable_Control ("Unpark", Perform_Unpark'access);
-      end case;
+    when Align =>
+      Enable_Action ("Align", Perform_Align'access);
     when Commands =>
-      case Right is
-      when Park =>
-        Enable_Command;
-        if Alignment.Ready then
-          Enable_Action ("Align", Perform_Align'access);
-          if Alignment.Star_Count > 0 then
-            Enable_Control ("Clear", Perform_Clear'access);
-            return;
-          end if;
-        end if;
-        Enable_Control ("Park", Perform_Park'access);
-      when Stop =>
-        case The_Setup_Command is
-        when Auto_Focus =>
-          if not Setup_Is_Active then
-            Enable_Command;
-          end if;
-        when Build_Pointing_Model =>
-          Disable (Action_Button);
-        when Take_Darks | Take_Flats =>
-          if Processing_Enabled then
-            Enable_Command;
-          else
-            Disable (Action_Button);
-          end if;
-        end case;
-        Enable_Control ("Stop", Perform_Stop'access);
-      when others =>
-        raise Program_Error;
-      end case;
+      Enable_Action ("Do", Perform_Command'access);
+    end case;
+    case Right is
+    when Disable =>
+      Disable (Control_Button);
+    when Clear =>
+      Enable_Control ("Clear", Perform_Clear'access);
+    when Park =>
+      Enable_Control ("Park", Perform_Park'access);
+    when Stop =>
+      Enable_Control ("Stop", Perform_Stop'access);
+    when Unpark =>
+      Enable_Control ("Unpark", Perform_Unpark'access);
     end case;
   end Define_Buttons;
 
@@ -205,7 +171,7 @@ package body User.HPS.Setup is
       when Focus.No_Focuser | Focus.Undefined | Focus.Focused =>
         if Is_Focusing then
           Is_Focusing := False;
-          Set_Setup_Active;
+          Setup_Command_Is_Active := False;
         end if;
       when Focus.Starting | Focus.Positioning | Focus.Capturing | Focus.Evaluated | Focus.Failed =>
         null;
@@ -220,8 +186,7 @@ package body User.HPS.Setup is
       Gui.Set_Text (Picture_Dec, "");
       Gui.Set_Text (Picture_Ra, "");
     end if;
-    The_Alignment_Points := Information.Align_Points;
-    Gui.Set_Text (Align_Points, Image_Of (The_Alignment_Points'image, No_Value_For => "0"));
+    Gui.Set_Text (Align_Points, Image_Of (Information.Align_Points'image, No_Value_For => "0"));
     declare
       Info : Alignment.Information renames Information.Alignment_Info;
     begin

@@ -15,12 +15,9 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Error;
-with Name;
-with Progress;
 with Telescope;
 
-package User is
+package User.CDK is
 
   type Action is (Define_Catalog, Define_Target,
                   Startup, Shutdown, Stop, Go_To, Auto_Focus, Add_Model_Point, -- Button_Action
@@ -30,44 +27,28 @@ package User is
 
   type Action_Handler is access procedure (The_Action : Action);
 
-  subtype Percent is Progress.Percent;
-
-  procedure Show_Error (Message : String := Error.Message);
-
-  procedure Show (The_Progress : Percent);
-
-  procedure Show (Visible_In : Duration);
-
   procedure Show (Information : Telescope.Data);
 
-  procedure Show (The_Target : Name.Id);
+  procedure Show_Target (Id : Name.Id);
 
-  procedure Go_To (The_Target : Name.Id);
-
-  procedure Clear_Target;
+  procedure Goto_Target (Id : Name.Id);
 
   procedure Execute (The_Startup_Handler     : not null access procedure;
                      The_Action_Handler      : Action_Handler;
                      The_Termination_Handler : not null access procedure);
 
-  procedure Perform_Goto;
+  procedure Signal_Define_Target;
 
-  procedure Perform_Auto_Focus;
+  procedure Signal_Startup;
 
-  procedure Perform_Add_Model_Point;
+  procedure Signal_Goto;
 
-  procedure Perform_Stop;
+  procedure Signal_Auto_Focus;
 
-  procedure Clear_Targets;
+  procedure Signal_Add_Model_Point;
 
-  procedure Define (New_Targets : Name.Id_List_Access);
+  procedure Signal_Stop;
 
-  procedure Update_Targets;
+  procedure Signal_Shutdown;
 
-  function Target_Name return String;
-
-  procedure Show_Description (Image : String);
-
-  function Window_Minimized return Boolean;
-
-end User;
+end User.CDK;

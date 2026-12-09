@@ -27,7 +27,7 @@ with Neo;
 with Os.Application;
 with Os.Process;
 with Parameter;
-with Remote;
+with Progress;
 with Sky_Line;
 with Space;
 with Sssb;
@@ -37,7 +37,8 @@ with Targets;
 with Telescope;
 with Time;
 with Traces;
-with User;
+with User.CDK;
+with User.Control;
 
 package body Control is
 
@@ -61,7 +62,7 @@ package body Control is
 
   protected Action_Handler is
     procedure Put_Goto (The_Direction : Space.Direction);
-    procedure Put (The_Action : User.Action);
+    procedure Put (The_Action : User.CDK.Action);
     procedure Signal_New_Telescope_Data;
     function New_Direction return Space.Direction;
     entry Get (The_Command : out Command);
@@ -95,7 +96,7 @@ package body Control is
   end Goto_Handler;
 
 
-  procedure User_Action_Handler (The_Action : User.Action) is
+  procedure User_Action_Handler (The_Action : User.CDK.Action) is
   begin
     Action_Handler.Put (The_Action);
   end User_Action_Handler;
@@ -103,37 +104,37 @@ package body Control is
 
   protected body Action_Handler is
 
-    procedure Put (The_Action : User.Action) is
+    procedure Put (The_Action : User.CDK.Action) is
     begin
       if Next_Command = Close then
         return;
       end if;
       case The_Action is
-      when User.Define_Catalog =>
+      when User.CDK.Define_Catalog =>
         Define_Catalog_Pending := True;
-      when User.Define_Target =>
+      when User.CDK.Define_Target =>
         Define_Target_Pending := True;
-      when User.Startup =>
+      when User.CDK.Startup =>
         Next_Command := Startup;
         Command_Is_Pending := True;
-      when User.Shutdown =>
+      when User.CDK.Shutdown =>
         Next_Command := Shutdown;
         Command_Is_Pending := True;
-      when User.Go_To =>
+      when User.CDK.Go_To =>
         Next_Command := Go_To;
         Command_Is_Pending := True;
-      when User.Auto_Focus =>
+      when User.CDK.Auto_Focus =>
         Next_Command := Auto_Focus;
         Command_Is_Pending := True;
-      when User.Add_Model_Point =>
+      when User.CDK.Add_Model_Point =>
         Next_Command := Add_Model_Point;
         Command_Is_Pending := True;
-      when User.Stop =>
+      when User.CDK.Stop =>
         Next_Command := Stop;
         Command_Is_Pending := True;
-      when User.Update =>
+      when User.CDK.Update =>
         Update_Pending := True;
-      when User.Close =>
+      when User.CDK.Close =>
         Next_Command := Close;
         Command_Is_Pending := True;
       end case;
@@ -272,7 +273,7 @@ package body Control is
       use type Time.Ut;
     begin
       The_Data := Telescope.Information;
-      User.Show (The_Data);
+      User.CDK.Show (The_Data);
       if The_Data.Target_Lost then
         The_Landmark := Name.No_Id;
         The_Neo_Target := Name.No_Id;
@@ -304,14 +305,15 @@ package body Control is
           if The_Completion_Time <= Actual_Duration then
             The_Completion_Time := Actual_Duration;
           elsif Actual_Duration /= Time.In_The_Past then
-            User.Show (User.Percent(Float(Actual_Duration) * Float(User.Percent'last) / Float(The_Completion_Time)));
+            User.Control.Show
+              (Progress.Percent(Float(Actual_Duration) * Float(Progress.Percent'last) / Float(The_Completion_Time)));
           else
-            User.Show (The_Progress => 0);
+            User.Control.Show (The_Progress => 0);
           end if;
         end;
       when others =>
         The_Completion_Time := Time.In_The_Past;
-        User.Show (The_Progress => 0);
+        User.Control.Show (The_Progress => 0);
       end case;
       case The_Data.Status is
       when Telescope.Stopped
@@ -347,9 +349,6 @@ package body Control is
     Log.Write ("manager start");
     Http_Server.PWI4.Start;
     Handbox.Start (Handbox.PWI4.Handle'access);
-    if Remote.Configured then
-      Remote.Start;
-    end if;
     loop
       select Action_Handler.Get (The_Command);
         case The_Command is
@@ -418,7 +417,6 @@ package body Control is
           Http_Server.Shutdown;
           Targets.Stop;
           Telescope.Close;
-          Remote.Close;
           exit;
         end case;
       or
@@ -440,7 +438,6 @@ package body Control is
     Targets.Stop;
     Gui.Close;
     Telescope.Close;
-    Remote.Close;
     Action_Handler.Enable_Termination;
   end Manager;
 
@@ -504,9 +501,9 @@ package body Control is
                      Update   => User.Update_Targets'access,
                      Show     => User.Show'access,
                      Arriving => Neo.Is_Arriving'access);
-      User.Execute (Startup'access,
-                    User_Action_Handler'access,
-                    Termination'access);
+      User.CDK.Execute (Startup'access,
+                        User_Action_Handler'access,
+                        Termination'access);
       Stellarium.Shutdown;
     exception
     when others =>

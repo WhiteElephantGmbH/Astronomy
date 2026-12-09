@@ -15,29 +15,71 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-private package User.Control is
+with Gui;
+with Error;
+with Name;
 
-  type Left_Button is (Disable, Go_To, View);
+private with Traces;
 
-  type Right_Button is (Disable, Park, Stop, Unpark);
+package User is
 
-  procedure Define_Buttons (Left  : Left_Button;
-                            Right : Right_Button);
+  procedure Show_Description (Image : String);
 
-  procedure Define_Page (Group : Gui.Group);
+  procedure Show (Visible_In : Duration);
 
-  function Target_Image return String;
+  procedure Show_Error (Message : String := Error.Message);
 
-  procedure Set_Target (Image : String);
+  procedure Show (The_Target : Name.Id);
 
-  function Target_Defined return Boolean;
+  procedure Go_To (The_Target : Name.Id);
 
-  procedure Set_Description (Image : String);
+  procedure Perform_Goto;
 
-  procedure Clear_All_Targets;
+  procedure Perform_Stop;
 
-  procedure Define_New (Targets : Name.Id_List_Access);
+  function Target_Name return String;
 
-  procedure Update_Target_List;
+  procedure Clear_Target;
 
-end User.Control;
+  procedure Clear_Targets;
+
+  procedure Define (New_Targets : Name.Id_List_Access);
+
+  procedure Update_Targets;
+  -- PRECONDITION: Targets defined
+
+  function Window_Minimized return Boolean;
+
+private
+
+  package Log is new Traces ("User");
+
+  type Procedure_Access is not null access procedure;
+
+  procedure No_Operation;
+
+  function Image_Of (Item         : String;
+                     No_Value_For : String := "") return String;
+
+  procedure Disable (The_Button : Gui.Button);
+
+  procedure Enable (The_Button : Gui.Button;
+                    The_Text   : String);
+
+  procedure Perform_Define_Target;
+
+  procedure Perform_Startup;
+  
+  procedure Perform_View;
+
+  procedure Perform_Park;
+
+  procedure Perform_Unpark;
+
+  procedure Perform_Shutdown;
+
+  procedure Perform_Auto_Focus;
+
+  procedure Perform_Model_Point;
+  
+end User;

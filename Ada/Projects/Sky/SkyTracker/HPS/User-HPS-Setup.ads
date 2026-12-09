@@ -17,9 +17,9 @@ pragma Style_Astronomy;
 
 private package User.HPS.Setup is
 
-  type Left_Button is (Disable, Commands);
+  type Left_Button is (Disable, Align, Commands);
 
-  type Right_Button is (Disable, Stop, Park, Unpark);
+  type Right_Button is (Disable, Clear, Stop, Park, Unpark);
 
   procedure Define_Buttons (Left  : Left_Button;
                             Right : Right_Button);

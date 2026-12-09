@@ -59,15 +59,11 @@ package User.HPS is
 
 private
 
+  Setup_Command_Is_Active : Boolean := False;
+
   function Processing_Enabled return Boolean;
 
   procedure Set_New_Setup_Command;
-
-  procedure Set_Setup_Active;
-
-  function Setup_Is_Active return Boolean;
-
-  function Target_At_Sun return Boolean;
 
   procedure Signal_Action (The_Action : Action);
 
