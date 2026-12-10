@@ -55,6 +55,25 @@ package body Gui.Layout is
   end Append;
 
 
+  procedure Set_Enabled (Item : Element; Enabled : Boolean) is
+  begin
+    Item.Enabled := Enabled;
+  end Set_Enabled;
+
+
+  function Is_Enabled (Item : Element) return Boolean is
+    Ancestor : Element := Item;
+  begin
+    while Ancestor /= null loop
+      if not Ancestor.Enabled then
+        return False;
+      end if;
+      Ancestor := Ancestor.Parent;
+    end loop;
+    return True;
+  end Is_Enabled;
+
+
   procedure Align_Title (Row : Element) is
   begin
     if not Row.Is_Group or else Row.Arrangement /= Horizontal or else Row.First = null then

@@ -37,7 +37,8 @@ procedure Gui_Test is
   Speed_Value                                            : Gui.Value_Box;
   Speed_Index                                            : Natural := 1;
   Speed_Button_Size                                      : constant := 44;
-  Up, Left, Center, Right, Down                          : Gui.Button with Unreferenced;
+  Up                                                     : Gui.Button;
+  Left, Center, Right, Down                              : Gui.Button with Unreferenced;
 
   Slider_Page    : Gui.Page;
   Sliders        : Gui.Group;
@@ -675,8 +676,57 @@ procedure Gui_Test is
   end Change_Color_Mode;
 
 
+  Handbox_Enabled : Boolean := True;
+  Directions_Enabled : Boolean := True;
+  Up_Enabled : Boolean := True;
+
+  procedure Toggle_Handbox is
+  begin
+    Handbox_Enabled := not Handbox_Enabled;
+    if Handbox_Enabled then
+      Gui.Enable (Handbox);
+    else
+      Gui.Disable (Handbox);
+    end if;
+  end Toggle_Handbox;
+
+
+  procedure Toggle_Directions is
+  begin
+    Directions_Enabled := not Directions_Enabled;
+    if Directions_Enabled then
+      Gui.Enable (Direction_Buttons);
+    else
+      Gui.Disable (Direction_Buttons);
+    end if;
+  end Toggle_Directions;
+
+
+  procedure Toggle_Up is
+  begin
+    Up_Enabled := not Up_Enabled;
+    if Up_Enabled then
+      Gui.Enable (Up);
+    else
+      Gui.Disable (Up);
+    end if;
+  end Toggle_Up;
+
+
+  procedure Toggle_Group (Item : Gui.Information) is
+  begin
+    case Gui.Value_Of (Item) is
+    when 1 => Toggle_Handbox;
+    when 2 => Toggle_Directions;
+    when 3 => Toggle_Up;
+    when others => raise Program_Error;
+    end case;
+  end Toggle_Group;
+
+
   procedure Startup is
     Options  : constant Gui.Menu := Gui.Add_Menu ("Options");
+    Tests    : constant Gui.Menu := Gui.Add_Menu ("Group Tests");
     Column   : Gui.Group;
     Handlers : constant array (Tone) of Gui.Action_Routine :=
       [Shadows_Changed'unrestricted_access, Midtones_Changed'unrestricted_access,
@@ -686,6 +736,16 @@ procedure Gui_Test is
     if Gui.Is_Astronomy_Mode then
       Gui.Set (Astronomy_Item);
     end if;
+    declare
+      Unused : Gui.Plain_Menu_Item;
+    begin
+      Unused := Gui.Add_Menu_Item ("Toggle Handbox", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (1));
+      Unused := Gui.Add_Menu_Item ("Toggle Directions", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (2));
+      Unused := Gui.Add_Menu_Item ("Toggle Up", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (3));
+    end;
     Handbox := Gui.Create (Page, "Handbox");
     Speed := Gui.Create (Handbox, Gui.Horizontal, Equal_Cells => False, Title => "Speed");
     Slower := Gui.Create (Speed, Gui.Arrow_Left, Decrease_Speed'unrestricted_access,

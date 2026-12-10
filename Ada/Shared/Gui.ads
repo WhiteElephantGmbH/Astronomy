@@ -375,6 +375,10 @@ package Gui is
 
   function Is_Hidden (Control : Child'class) return Boolean;
 
+  procedure Enable (Item : Group);
+
+  procedure Disable (Item : Group);
+
   procedure Enable (Control : Child'class);
 
   procedure Disable (Control : Child'class);

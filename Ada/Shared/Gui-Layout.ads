@@ -30,6 +30,10 @@ private package Gui.Layout is
   procedure Append (Parent        : Element;
                     Child_Element : Element);
 
+  procedure Set_Enabled (Item : Element; Enabled : Boolean);
+
+  function Is_Enabled (Item : Element) return Boolean;
+
   procedure Align_Title (Row : Element);
 
   function Minimum (Item : Element) return Size;
@@ -42,6 +46,7 @@ private
 
   type Node is record
     Is_Group     : Boolean := False;
+    Enabled      : Boolean := True;
     Has_Title    : Boolean := False;
     Arrangement  : Direction := Vertical;
     Gap          : Natural := 0;

@@ -677,6 +677,7 @@ package body Gui is
     Next_Sibling             : Child_Information_Ptr := null;
     Buddy_Child              : Child_Information_Ptr := null;
     Is_Hidden                : Boolean := False;
+    Is_Individually_Enabled  : Boolean := True;
     Is_Buddy                 : Boolean := False;
     The_Action_Routine       : Action_Routine := null;
     Qualified_Action_Routine : Click_Routine := null;
@@ -5875,6 +5876,9 @@ package body Gui is
   end Create;
 
 
+  procedure Update_Enabled_Controls (Item : Page);
+
+
   procedure Finish_Layout is
     Client, Status : aliased Win32.Windef.RECT;
     Metrics        : constant Window_Metrics := Get_Window_Metrics;
@@ -5903,6 +5907,7 @@ package body Gui is
           Size : constant Layout.Size := Layout.Minimum (Item.Layout_Root);
         begin
           Required := (Natural'max (Required.Width, Size.Width), Natural'max (Required.Height, Size.Height));
+          Update_Enabled_Controls (Item);
         end;
       end;
     end loop;
@@ -6040,41 +6045,66 @@ package body Gui is
   end Set_Color;
 
 
-  procedure Enable (The_Child : Child_Information_Ptr) is
-                    Unused    : Win32.BOOL;
+  procedure Apply_Enabled (The_Child : Child_Information_Ptr; Enabled : Boolean) is
+    Unused : Win32.BOOL;
+    State  : constant Win32.BOOL := (if Enabled then Win32.TRUE else Win32.FALSE);
+    use type Win32.BOOL;
   begin
-    Unused := Win32.Winuser.EnableWindow (The_Child.The_Handle, Win32.TRUE);
-    if The_Child.The_Kind = Track_Bar_Child then
-      Unused := Invalidate_Window (The_Child.The_Handle, System.Null_Address, Win32.TRUE);
+    if Win32.Winuser.IsWindowEnabled (The_Child.The_Handle) /= State then
+      Unused := Win32.Winuser.EnableWindow (The_Child.The_Handle, State);
+      if The_Child.The_Kind = Track_Bar_Child then
+        Unused := Invalidate_Window (The_Child.The_Handle, System.Null_Address, Win32.TRUE);
+      end if;
     end if;
     if The_Child.Buddy_Child /= null then
-      Enable (The_Child.Buddy_Child);
+      Apply_Enabled (The_Child.Buddy_Child, Enabled);
     end if;
+  end Apply_Enabled;
+
+
+  procedure Update_Enabled (The_Child : Child_Information_Ptr) is
+  begin
+    Apply_Enabled (The_Child, The_Child.Is_Individually_Enabled and then Layout.Is_Enabled (The_Child.Layout_Node));
+  end Update_Enabled;
+
+
+  procedure Update_Enabled_Controls (Item : Page) is
+    The_Child : Child_Information_Ptr := Item.First_Child;
+  begin
+    while The_Child /= null loop
+      if not The_Child.Is_Buddy then
+        Update_Enabled (The_Child);
+      end if;
+      The_Child := The_Child.Next_Sibling;
+    end loop;
+  end Update_Enabled_Controls;
+
+
+  procedure Enable (Item : Group) is
+  begin
+    Layout.Set_Enabled (Item.Node, True);
+    Update_Enabled_Controls (Item.Owner);
   end Enable;
+
+
+  procedure Disable (Item : Group) is
+  begin
+    Layout.Set_Enabled (Item.Node, False);
+    Update_Enabled_Controls (Item.Owner);
+  end Disable;
 
 
   procedure Enable (Control : Child'class) is
   begin
-    Enable (Control.Ptr);
+    Control.Ptr.Is_Individually_Enabled := True;
+    Update_Enabled (Control.Ptr);
   end Enable;
-
-
-  procedure Disable (The_Child : Child_Information_Ptr) is
-                     Unused    : Win32.BOOL;
-  begin
-    Unused := Win32.Winuser.EnableWindow(The_Child.The_Handle, Win32.FALSE);
-    if The_Child.The_Kind = Track_Bar_Child then
-      Unused := Invalidate_Window (The_Child.The_Handle, System.Null_Address, Win32.TRUE);
-    end if;
-    if The_Child.Buddy_Child /= null then
-      Disable (The_Child.Buddy_Child);
-    end if;
-  end Disable;
 
 
   procedure Disable (Control : Child'class) is
   begin
-    Disable (Control.Ptr);
+    Control.Ptr.Is_Individually_Enabled := False;
+    Update_Enabled (Control.Ptr);
   end Disable;
 
 
