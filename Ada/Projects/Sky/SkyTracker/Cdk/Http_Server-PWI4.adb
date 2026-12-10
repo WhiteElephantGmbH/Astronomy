@@ -44,28 +44,8 @@ package body Http_Server.PWI4 is
 
 
   function Moving_Speed return String is
-
-    Arc_Delta : constant := 0.01;
-    type Arc is delta Arc_Delta range 0.0 .. 100.0 - Arc_Delta with Small => Arc_Delta;
-
-    use type Angle.Degrees;
-    use type Angle.Value;
-
-    Speed : Angle.Degrees := +Protected_Moving_Speed.Data;
-
   begin
-    if Speed = 0.0 then
-      return "";
-    elsif Speed >= 1.0 then
-      return Text.Trimmed (Arc(Speed)'image & Angle.Degree & "/s");
-    else
-      Speed := @ * 60.0;
-      if Speed >= 1.0 then
-        return Text.Trimmed (Arc(Speed)'image & "'/s");
-      else
-        return Text.Trimmed (Natural(Speed * 60.0)'image & """/s");
-      end if;
-    end if;
+    return Angle.Speed_Image_Of (Protected_Moving_Speed.Data);
   end Moving_Speed;
 
 

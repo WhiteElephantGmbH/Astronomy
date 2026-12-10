@@ -262,6 +262,7 @@ package body User.CDK is
       Last_Camera_Option := The_Camera_Option;
       Define_Control_Buttons;
     end if;
+    User.Control.Show (Information.Moving_Speed);
     Gui.Set_Status_Line (Information.Status'img);
   end Show;
 

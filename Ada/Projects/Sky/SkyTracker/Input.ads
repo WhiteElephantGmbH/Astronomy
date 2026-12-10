@@ -51,7 +51,7 @@ package Input is
 
   procedure Open (Execute : access procedure (Item : Command));
 
-  type Source is (Handbox, Server);
+  type Source is (Handbox, Server, Gui);
 
   procedure Put (The_Command : Command;
                  From        : Source);

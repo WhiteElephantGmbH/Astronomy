@@ -426,7 +426,7 @@ package Gui is
   -- Value Box functions --
   -------------------------
   function Create_Value (Parent        : Group;
-                         Initial_Text  : String;
+                         Initial_Text  : String := "";
                          Minimum_Width : Positive := 90;
                          Expand        : Boolean := True;
                          Compact       : Boolean := False) return Value_Box;

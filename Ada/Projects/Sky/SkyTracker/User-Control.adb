@@ -16,10 +16,156 @@
 pragma Style_Astronomy;
 
 with Ada.Unchecked_Conversion;
+with Input;
 with Lexicon;
 with Sky.Catalog;
 
 package body User.Control is
+
+  package Handbox is
+
+    procedure Show_Speed (Item : String);
+
+    procedure Create (Page_Group : Gui.Group);
+
+  end Handbox;
+
+
+  procedure Show (Moving_Speed : Angle.Value) is
+  begin
+    Handbox.Show_Speed (Angle.Speed_Image_Of (Moving_Speed));
+  end Show;
+
+
+  package body Handbox is
+
+    Speed_Value : Gui.Value_Box;
+
+    procedure Show_Speed (Item : String) is
+    begin
+      Gui.Set_Text (Speed_Value, Item);
+    end Show_Speed;
+
+
+    procedure Decrease_Speed is
+    begin
+      Input.Put (Input.Previous_Speed, Input.Gui);
+    end Decrease_Speed;
+
+
+    procedure Increase_Speed is
+    begin
+      Input.Put (Input.Next_Speed, Input.Gui);
+    end Increase_Speed;
+
+
+    procedure Center is
+    begin
+      Input.Put (Input.Go_Back, Input.Gui);
+    end Center;
+
+
+    procedure Move_Up (Event : Gui.Button_Event) is
+    begin
+      case Event is
+      when Gui.Pressed =>
+        Input.Put (Input.Move_Up, Input.Gui);
+      when Gui.Released =>
+        Input.Put (Input.End_Command, Input.Gui);
+      end case;
+    end Move_Up;
+
+
+    procedure Move_Down (Event : Gui.Button_Event) is
+    begin
+      case Event is
+      when Gui.Pressed =>
+        Input.Put (Input.Move_Down, Input.Gui);
+      when Gui.Released =>
+        Input.Put (Input.End_Command, Input.Gui);
+      end case;
+    end Move_Down;
+
+
+    procedure Move_Left (Event : Gui.Button_Event) is
+    begin
+      case Event is
+      when Gui.Pressed =>
+        Input.Put (Input.Move_Left, Input.Gui);
+      when Gui.Released =>
+        Input.Put (Input.End_Command, Input.Gui);
+      end case;
+    end Move_Left;
+
+
+    procedure Move_Right (Event : Gui.Button_Event) is
+    begin
+      case Event is
+      when Gui.Pressed =>
+        Input.Put (Input.Move_Right, Input.Gui);
+      when Gui.Released =>
+        Input.Put (Input.End_Command, Input.Gui);
+      end case;
+    end Move_Right;
+
+
+    procedure Create (Page_Group : Gui.Group) is
+
+      Button_Size : constant := 30;
+      Speed_Size  : constant := 90;
+
+      Group      : Gui.Group;
+      Speed      : Gui.Group;
+      Directions : Gui.Group;
+      Top        : Gui.Group;
+      Middle     : Gui.Group;
+      Bottom     : Gui.Group;
+      Dummy      : Gui.Button;
+
+    begin
+      Group := Gui.Create (Page_Group, Gui.Vertical, "Handbox", Equal_Cells => False);
+
+      Directions := Gui.Create (Group, Gui.Vertical);
+
+      Top := Gui.Create (Directions, Gui.Horizontal, Equal_Cells => False);
+      Gui.Space (Top);
+      Dummy := Gui.Create (Top, Gui.Arrow_Up,
+                           Handler     => Move_Up'unrestricted_access,
+                           Button_Size => Button_Size);
+      Gui.Space (Top);
+
+      Middle := Gui.Create (Directions, Gui.Horizontal, Equal_Cells => False);
+      Gui.Space (Middle);
+      Dummy := Gui.Create (Middle, Gui.Arrow_Left,
+                           Handler     => Move_Left'unrestricted_access,
+                           Button_Size => Button_Size);
+      Dummy := Gui.Create (Middle, Gui.Cross_Symbol,
+                           Handler     => Center'unrestricted_access,
+                           Button_Size => Button_Size);
+      Dummy := Gui.Create (Middle, Gui.Arrow_Right,
+                           Handler     => Move_Right'unrestricted_access,
+                           Button_Size => Button_Size);
+      Gui.Space (Middle);
+
+      Bottom := Gui.Create (Directions, Gui.Horizontal, Equal_Cells => False);
+      Gui.Space (Bottom);
+      Dummy := Gui.Create (Bottom, Gui.Arrow_Down,
+                           Handler     => Move_Down'unrestricted_access,
+                           Button_Size => Button_Size);
+      Gui.Space (Bottom);
+
+      Speed := Gui.Create (Group, Gui.Horizontal, "Speed", Equal_Cells => False);
+      Dummy := Gui.Create (Speed, Gui.Arrow_Left,
+                           Handler     => Decrease_Speed'unrestricted_access,
+                           Button_Size => Button_Size);
+      Speed_Value := Gui.Create_Value (Speed, Minimum_Width => Speed_Size);
+      Dummy := Gui.Create (Speed, Gui.Arrow_Right,
+                           Handler     => Increase_Speed'unrestricted_access,
+                           Button_Size => Button_Size);
+    end Create;
+
+  end Handbox;
+
 
   Action_Button  : Gui.Button;
   Control_Button : Gui.Button;
@@ -210,11 +356,12 @@ package body User.Control is
   procedure Define_Page (Group         : Gui.Group;
                          Show_Progress : Boolean := False) is
 
-    Button_Group : constant Gui.Group := Gui.Create (Group, Gui.Horizontal);
-
     Target_Label : constant String := Lexicon.Image_Of (Lexicon.Target);
+    Button_Group : Gui.Group;
 
   begin
+    Handbox.Create (Group);
+    Button_Group := Gui.Create (Group, Gui.Horizontal);
     Action_Button := Gui.Create (Button_Group, Handler => Handle_Action'access);
     Gui.Disable (Action_Button);
     Control_Button := Gui.Create (Button_Group, Handler => Handle_Control'access);

@@ -296,6 +296,31 @@ package body Angle is
   end Image_Of;
 
 
+  function Speed_Image_Of (The_Value : Value) return String is
+
+    Arc_Delta : constant := 0.01;
+    type Arc is delta Arc_Delta range 0.0 .. 100.0 - Arc_Delta with Small => Arc_Delta;
+
+    Speed : Degrees := +The_Value;
+
+    use type Degrees;
+
+  begin
+    if Speed = 0.0 then
+      return "";
+    elsif Speed >= 1.0 then
+      return Text.Trimmed (Arc(Speed)'image & Degree & "/s");
+    else
+      Speed := @ * 60.0;
+      if Speed >= 1.0 then
+        return Text.Trimmed (Arc(Speed)'image & "'/s");
+      else
+        return Text.Trimmed (Natural(Speed * 60.0)'image & """/s");
+      end if;
+    end if;
+  end Speed_Image_Of;
+
+
   function Value_Of (The_Image  : String;
                      With_Units : Units := Default_Degrees) return Value is
 

@@ -119,6 +119,8 @@ package Angle is
                      Decimals    : Decimal_Places := 1;
                      Show_Signed : Boolean := False) return String;
 
+  function Speed_Image_Of (The_Value : Value) return String;
+
   function Value_Of (The_Image  : String;
                      With_Units : Units := Default_Degrees) return Value;
 

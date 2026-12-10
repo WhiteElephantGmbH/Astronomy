@@ -213,7 +213,7 @@ package body User.HPS is
     end if;
     case The_Page is
     when Is_Control =>
-      null;
+      User.Control.Show (Information.To_Display.Moving_Speed);
     when Is_Display =>
       User.HPS.Display.Show (Information.To_Display);
     when Is_Setup =>

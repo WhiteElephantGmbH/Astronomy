@@ -15,9 +15,12 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Angle;
 with Progress;
 
 package User.Control is
+
+  procedure Show (Moving_Speed : Angle.Value);
 
   type Left_Button is (Disable, Go_To, Auto_Focus, Model_Point, View, Startup);
 
