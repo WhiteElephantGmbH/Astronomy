@@ -159,6 +159,7 @@ package body User.CDK is
       Define_Control_Buttons;
     end if;
     Control.Show (Information.Moving_Speed);
+    Control.Show (Information.M3.Position);
     Gui.Set_Status_Line (Information.Status'img);
   end Show;
 

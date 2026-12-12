@@ -3218,10 +3218,48 @@ package body Gui is
             Message = Win32.Winuser.WM_ERASEBKGND
       then
         return 1;
-      elsif Item.Is_Frame and then Message = Win32.Winuser.WM_ERASEBKGND then
+      elsif (Item.Is_Frame or Item.Is_Value_Box or Item.Is_Compact_Value) and then
+            Message = Win32.Winuser.WM_ENABLE
+      then
+        Ignored := Win32.Winuser.InvalidateRect (Hwnd, null, Win32.FALSE);
+        return 0;
+      elsif (Item.Is_Frame or Item.Is_Value_Box or Item.Is_Compact_Value) and then
+            Message = Win32.Winuser.WM_ERASEBKGND
+      then
         return 1;
+      elsif (Item.Is_Value_Box or Item.Is_Compact_Value) and then Message = Win32.Winuser.WM_PAINT then
+        declare
+          use type Win32.BOOL;
+          Paint : aliased Win32.Winuser.PAINTSTRUCT;
+          Dc    : constant Win32.Windef.HDC := Win32.Winuser.BeginPaint (Hwnd, Paint'access);
+          Size  : constant Win32.INT := Win32.Winuser.GetWindowTextLengthW (Hwnd);
+          Text  : aliased Wide_String (1 .. Integer(Size) + 1) with Unmodified;
+          Font  : constant System.Address := Font_Handle (Send_Message (Hwnd, Win32.Winuser.WM_GETFONT, 0, 0));
+          Old_Font : constant System.Address := Select_Font (Dc, Font);
+          Enabled  : constant Boolean := Win32.Winuser.IsWindowEnabled (Hwnd) /= Win32.FALSE;
+          Ink      : constant Gdi_Color := (if Enabled then Text_Color else Disabled_Text_Color);
+        begin
+          Ignored := Win32.Winuser.GetClientRect (Hwnd, Bounds'unchecked_access);
+          Ignored_Int := Win32.Winuser.FillRect (Dc, Bounds'unchecked_access, Astronomy_Brush);
+          Ignored_Int := Win32.Winuser.GetWindowTextW (Hwnd, Win32.Addr(Text), Size + 1);
+          Ignored_Color := Win32.Wingdi.SetTextColor (Dc, Ink);
+          Ignored_Color := Win32.Wingdi.SetBkColor (Dc, Background_Color);
+          Ignored_Int := Win32.Winuser.DrawTextW (Dc, Win32.Addr(Text), Size, Bounds'unchecked_access,
+                                                Win32.Winuser.DT_SINGLELINE + Win32.Winuser.DT_VCENTER +
+                                                Win32.Winuser.DT_CENTER + Win32.Winuser.DT_NOPREFIX);
+          Ignored_Font := Select_Font (Dc, Old_Font);
+          Ignored := Win32.Winuser.EndPaint (Hwnd, Paint'access);
+        end;
+        return 0;
+      elsif (Item.Is_Value_Box or Item.Is_Compact_Value or Item.Is_Frame) and then
+            Message = Win32.Winuser.WM_SETTEXT
+      then
+        Result := Def_Subclass_Proc (Hwnd, Message, Wparam, Lparam);
+        Ignored := Win32.Winuser.InvalidateRect (Hwnd, null, Win32.FALSE);
+        return Result;
       elsif Item.Is_Frame and then Message = Win32.Winuser.WM_PAINT then
         declare
+          use type Win32.BOOL;
           Paint : aliased Win32.Winuser.PAINTSTRUCT;
           Dc    : constant Win32.Windef.HDC := Win32.Winuser.BeginPaint (Hwnd, Paint'access);
           Size  : constant Win32.INT := Win32.Winuser.GetWindowTextLengthW (Hwnd);
@@ -3229,6 +3267,8 @@ package body Gui is
           Title : aliased Win32.Windef.RECT := (0, 0, 0, 0);
           Font  : constant System.Address := Font_Handle (Send_Message (Hwnd, Win32.Winuser.WM_GETFONT, 0, 0));
           Old_Font : constant System.Address := Select_Font (Dc, Font);
+          Enabled  : constant Boolean := Win32.Winuser.IsWindowEnabled (Hwnd) /= Win32.FALSE;
+          Ink      : constant Gdi_Color := (if Enabled then Text_Color else Disabled_Text_Color);
         begin
           Ignored := Win32.Winuser.GetClientRect (Hwnd, Bounds'unchecked_access);
           Ignored_Int := Win32.Winuser.FillRect (Dc, Bounds'unchecked_access, Astronomy_Brush);
@@ -3244,7 +3284,7 @@ package body Gui is
             Title.right := Title.right + 12;
             Ignored_Int := Win32.Winuser.FillRect (Dc, Title'unchecked_access, Astronomy_Brush);
             Title.left := 10;
-            Ignored_Color := Win32.Wingdi.SetTextColor (Dc, Text_Color);
+            Ignored_Color := Win32.Wingdi.SetTextColor (Dc, Ink);
             Ignored_Color := Win32.Wingdi.SetBkColor (Dc, Background_Color);
             Ignored_Int := Win32.Winuser.DrawTextW (Dc, Win32.Addr(Text), Size, Title'unchecked_access,
                                                     Win32.Winuser.DT_SINGLELINE + Win32.Winuser.DT_NOPREFIX);
@@ -3443,7 +3483,8 @@ package body Gui is
         end if;
       end;
     end if;
-    if The_Child.Is_Frame or The_Child.Is_Value_Box or The_Child.The_Kind = Check_Box_Child or
+    if The_Child.Is_Frame or The_Child.Is_Value_Box or The_Child.Is_Compact_Value or
+       The_Child.The_Kind = Check_Box_Child or
        The_Child.The_Kind = Combo_Box_Child or The_Child.The_Kind = Text_View_Child or
        The_Child.The_Kind = Progress_Bar_Child or The_Child.The_Kind = Edit_Box_Child or
        The_Child.The_Kind = List_View_Child or
@@ -5943,6 +5984,20 @@ package body Gui is
   end Set_Text;
 
 
+  procedure Set_Symbol (Control : Button;
+                        Symbol  : Button_Symbol) is
+    Ignored : Win32.BOOL with Unreferenced;
+  begin
+    if not Control.Ptr.Has_Symbol then
+      raise Program_Error;
+    end if;
+    if Control.Ptr.Symbol /= Symbol then
+      Control.Ptr.Symbol := Symbol;
+      Ignored := Win32.Winuser.InvalidateRect (Control.Ptr.The_Handle, null, Win32.FALSE);
+    end if;
+  end Set_Symbol;
+
+
   function Create_Value (Parent        : Group;
                          Initial_Text  : String := "";
                          Minimum_Width : Positive := 90;
@@ -6052,7 +6107,9 @@ package body Gui is
   begin
     if Win32.Winuser.IsWindowEnabled (The_Child.The_Handle) /= State then
       Unused := Win32.Winuser.EnableWindow (The_Child.The_Handle, State);
-      if The_Child.The_Kind = Track_Bar_Child then
+      if The_Child.The_Kind = Track_Bar_Child or The_Child.Is_Frame or
+         The_Child.Is_Value_Box or The_Child.Is_Compact_Value
+      then
         Unused := Invalidate_Window (The_Child.The_Handle, System.Null_Address, Win32.TRUE);
       end if;
     end if;

@@ -37,6 +37,12 @@ package User.Control is
 
   procedure Show (Moving_Speed : Angle.Value);
 
+  procedure Disable_M3;
+
+  procedure Enable_M3;
+
+  procedure Show (Position : Units.M3_Position);
+
   procedure Show (The_Progress : Progress.Percent);
 
   function Target_Image return String;

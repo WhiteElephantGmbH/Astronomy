@@ -20,7 +20,11 @@ with Input;
 with Lexicon;
 with Sky.Catalog;
 
+
 package body User.Control is
+
+  Button_Size : constant := 30;
+
 
   package Handbox is
 
@@ -52,6 +56,26 @@ package body User.Control is
       Last_Speed := Moving_Speed;
     end if;
   end Show;
+
+
+  package M3 is
+
+    procedure Create (Page_Group : Gui.Group);
+
+    procedure Show_Position (Item : Units.M3_Position);
+
+    procedure Enable;
+
+    procedure Disable;
+
+  end M3;
+
+
+  procedure Disable_M3 renames M3.Disable;
+
+  procedure Enable_M3 renames M3.Enable;
+
+  procedure Show (Position : Units.M3_Position) renames M3.Show_Position;
 
 
   package body Handbox is
@@ -145,7 +169,6 @@ package body User.Control is
 
     procedure Create (Page_Group : Gui.Group) is
 
-      Button_Size : constant := 30;
       Speed_Size  : constant := 90;
 
       Speed      : Gui.Group;
@@ -199,6 +222,66 @@ package body User.Control is
     end Create;
 
   end Handbox;
+
+
+  package body M3 is
+
+    The_Group  : Gui.Group;
+    The_Button : Gui.Button;
+    The_Value  : Gui.Value_Box;
+
+    Last_Position : Units.M3_Position := Units.Unknown;
+
+    procedure Show_Position (Item : Units.M3_Position) is
+      use all type Units.M3_Position;
+    begin
+      if Last_Position /= Item then
+        Last_Position := Item;
+        case Item is
+        when Camera =>
+          Gui.Set_Text (The_Value, Lexicon.Image_Of (Lexicon.Camera));
+          Gui.Set_Symbol (The_Button, Gui.Arrow_Left);
+        when Ocular =>
+          Gui.Set_Text (The_Value, Lexicon.Image_Of (Lexicon.Ocular));
+          Gui.Set_Symbol (The_Button, Gui.Arrow_Right);
+        when others =>
+          Gui.Set_Text (The_Value, "");
+          Gui.Set_Symbol (The_Button, Gui.Stop_Symbol);
+        end case;
+      end if;
+    end Show_Position;
+
+
+    procedure Enable is
+    begin
+      Gui.Enable (The_Group);
+    end Enable;
+
+
+    procedure Disable is
+    begin
+      Gui.Disable (The_Group);
+    end Disable;
+
+
+    procedure Rotate is
+    begin
+      Input.Put (Input.Rotate, Input.Gui);
+    end Rotate;
+
+
+    procedure Create (Page_Group : Gui.Group) is
+
+    begin
+      The_Group := Gui.Create (Page_Group, Gui.Horizontal, "M3", Equal_Cells => False);
+      The_Button := Gui.Create (The_Group, Gui.Stop_Symbol,
+                                Handler     => Rotate'unrestricted_access,
+                                Button_Size => Button_Size);
+      The_Value := Gui.Create_Value (The_Group);
+      Gui.Disable (The_Group);
+    end Create;
+
+  end M3;
 
 
   Action_Button  : Gui.Button;
@@ -395,6 +478,7 @@ package body User.Control is
 
   begin
     Handbox.Create (Group);
+    M3.Create (Group);
     Button_Group := Gui.Create (Group, Gui.Horizontal);
     Action_Button := Gui.Create (Button_Group, Handler => Handle_Action'access);
     Gui.Disable (Action_Button);

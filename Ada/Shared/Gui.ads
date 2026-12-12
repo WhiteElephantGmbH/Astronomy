@@ -427,6 +427,8 @@ package Gui is
   procedure Set_Text (Control    : Button;
                       Input_Text : String);
 
+  procedure Set_Symbol (Control : Button;
+                        Symbol  : Button_Symbol);
 
   -------------------------
   -- Value Box functions --

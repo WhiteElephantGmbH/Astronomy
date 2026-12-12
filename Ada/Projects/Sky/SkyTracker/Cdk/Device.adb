@@ -483,8 +483,8 @@ package body Device is
     Last_Mount_State   : Mount.State := Mount.Unknown;
     Last_Az_Position   : Degrees := 0.0;
     Last_Focuser_State : Focuser.State := Focuser.Unknown;
-    The_M3_Position    : M3.Position := M3.Unknown;
-    Last_M3_Position   : M3.Position := M3.Unknown;
+    The_M3_Position    : M3.Position := Units.Unknown;
+    Last_M3_Position   : M3.Position := Units.Unknown;
     The_Parameter      : Parameters;
 
     Simulated_Mount_Connected : Boolean := False;
@@ -517,7 +517,7 @@ package body Device is
       end if;
     end Simulate_Rotator_Moving;
 
-    Simulated_M3_Position : M3.Position := M3.Ocular;
+    Simulated_M3_Position : M3.Position := Units.Ocular;
 
     Default_Focuser_Position : constant Microns := Microns(6500);
 
@@ -648,15 +648,15 @@ package body Device is
           null;
         when Toggle =>
           case The_M3_Position is
-          when M3.Camera =>
+          when Units.Camera =>
             if Is_Simulation then
-              Simulated_M3_Position := M3.Ocular;
+              Simulated_M3_Position := Units.Ocular;
             else
               PWI4.M3.Turn (To => Parameter.M3_Ocular_Port);
             end if;
-          when M3.Ocular =>
+          when Units.Ocular =>
             if Is_Simulation then
-              Simulated_M3_Position := M3.Camera;
+              Simulated_M3_Position := Units.Camera;
             else
               PWI4.M3.Turn (To => Parameter.M3_Camera_Port);
             end if;
@@ -876,15 +876,15 @@ package body Device is
         if Is_Simulation and then The_Mount_State > Mount.Enabled then
           The_M3_Position := Simulated_M3_Position;
         else
-          The_M3_Position := M3.Unknown;
+          The_M3_Position := Units.Unknown;
         end if;
       when PWI4.Between =>
-        The_M3_Position := M3.Between;
+        The_M3_Position := Units.Between;
       when others =>
         if PWI4.M3.Actual_Port = Parameter.M3_Camera_Port then
-          The_M3_Position := M3.Camera;
+          The_M3_Position := Units.Camera;
         else
-          The_M3_Position := M3.Ocular;
+          The_M3_Position := Units.Ocular;
         end if;
       end case;
 

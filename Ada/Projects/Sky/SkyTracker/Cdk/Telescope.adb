@@ -37,6 +37,7 @@ with Sun;
 with System;
 with Targets;
 with Traces;
+with Units;
 with User;
 
 package body Telescope is
@@ -402,7 +403,7 @@ package body Telescope is
 
     The_Focuser_State : PWI4_Focuser.State := PWI4_Focuser.Unknown;
     The_Mount_State   : Mount.State := Mount.Unknown;
-    The_M3_Position   : M3.Position := M3.Unknown;
+    The_M3_Position   : M3.Position := Units.Unknown;
 
     use type PWI4_Focuser.State;
     use type Mount.State;
@@ -696,15 +697,15 @@ package body Telescope is
       use type Angle.Signed;
       Moving_Speed : constant Angle.Degrees := +(The_Speed);
       use type Angle.Degrees;
-      use type M3.Position;
       use type Device.Speed;
+      use type M3.Position;
     begin
       if The_State = Positioned then
         Mount.Set_Moving (Alt_Speed => Sideral_Correction_Alt,
                           Az_Speed  => Sideral_Correction_Az - Device.Speed(Moving_Speed * Seconds_Per_Hour));
       elsif Is_Fast_Tracking then
         Mount.Set_Rate_Transverse (Device.Speed(Moving_Speed * Seconds_Per_Hour));
-      elsif The_M3_Position = M3.Camera then
+      elsif The_M3_Position = Units.Camera then
         Mount.Set_Rate_Ra (-Device.Speed(Moving_Speed * Seconds_Per_Hour));
       else
         Mount.Set_Rate_Axis0 (Device.Speed(Moving_Speed * Seconds_Per_Hour));
@@ -716,15 +717,15 @@ package body Telescope is
       use type Angle.Signed;
       Moving_Speed : constant Angle.Degrees := +(The_Speed);
       use type Angle.Degrees;
-      use type M3.Position;
       use type Device.Speed;
+      use type M3.Position;
     begin
       if The_State = Positioned then
         Mount.Set_Moving (Alt_Speed => Sideral_Correction_Alt - Device.Speed(Moving_Speed * Seconds_Per_Hour),
                           Az_Speed  => Sideral_Correction_Az);
       elsif Is_Fast_Tracking then
         Mount.Set_Rate_Path (Device.Speed(Moving_Speed * Seconds_Per_Hour));
-      elsif The_M3_Position = M3.Camera then
+      elsif The_M3_Position = Units.Camera then
         Mount.Set_Rate_Dec (Device.Speed(Moving_Speed * Seconds_Per_Hour));
       else
         Mount.Set_Rate_Axis1 (-Device.Speed(Moving_Speed * Seconds_Per_Hour));

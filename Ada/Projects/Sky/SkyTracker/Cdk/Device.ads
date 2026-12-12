@@ -22,6 +22,7 @@ with PWI4;
 with Site;
 with Space;
 with Time;
+with Units;
 
 package Device is
 
@@ -189,12 +190,9 @@ package Device is
 
   package M3 is
 
-    type Position is (Unknown,
-                      Between,
-                      Ocular,
-                      Camera);
+    subtype Position is Units.M3_Position;
 
-    subtype Place is Position range Ocular .. Camera;
+    subtype Place is Units.M3_Place;
 
     type Position_Handler_Access is access procedure (The_Position : Position);
 

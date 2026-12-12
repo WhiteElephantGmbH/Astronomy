@@ -34,6 +34,10 @@ package Units is
 
   type Telescope_Model is (Unknown, Celestron_C11, CDK_700, RASA_11, T86SDQ);
 
+  type M3_Position is (Unknown, Between, Ocular, Camera);
+
+  subtype M3_Place is M3_Position range Ocular .. Camera;
+
   Celsius_Delta : constant := 0.1;
   type Celsius is delta  Celsius_Delta range -273.2 .. 999.9 with Small => Celsius_Delta;
 
