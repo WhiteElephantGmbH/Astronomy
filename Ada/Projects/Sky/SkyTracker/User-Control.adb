@@ -24,16 +24,33 @@ package body User.Control is
 
   package Handbox is
 
-    procedure Show_Speed (Item : String);
-
     procedure Create (Page_Group : Gui.Group);
+
+    function Is_Enabled return Boolean;
+
+    procedure Disable;
+
+    procedure Enable;
+
+    procedure Show_Speed (Item : String);
 
   end Handbox;
 
 
+  procedure Disable_Handbox renames Handbox.Disable;
+
+  procedure Enable_Handbox renames Handbox.Enable;
+
+
+  Last_Speed  : Angle.Value := Angle.Zero;
+
   procedure Show (Moving_Speed : Angle.Value) is
+    use type Angle.Value;
   begin
-    Handbox.Show_Speed (Angle.Speed_Image_Of (Moving_Speed));
+    if Handbox.Is_Enabled and then Moving_Speed /= Last_Speed then
+      Handbox.Show_Speed (Angle.Speed_Image_Of (Moving_Speed));
+      Last_Speed := Moving_Speed;
+    end if;
   end Show;
 
 
@@ -109,12 +126,28 @@ package body User.Control is
     end Move_Right;
 
 
+    The_Group : Gui.Group;
+
+    function Is_Enabled return Boolean is (Gui.Is_Enabled (The_Group));
+
+
+    procedure Disable is
+    begin
+      Gui.Disable (The_Group);
+    end Disable;
+
+
+    procedure Enable is
+    begin
+      Gui.Enable (The_Group);
+    end Enable;
+
+
     procedure Create (Page_Group : Gui.Group) is
 
       Button_Size : constant := 30;
       Speed_Size  : constant := 90;
 
-      Group      : Gui.Group;
       Speed      : Gui.Group;
       Directions : Gui.Group;
       Top        : Gui.Group;
@@ -123,9 +156,9 @@ package body User.Control is
       Dummy      : Gui.Button;
 
     begin
-      Group := Gui.Create (Page_Group, Gui.Vertical, "Handbox", Equal_Cells => False);
+      The_Group := Gui.Create (Page_Group, Gui.Vertical, "Handbox", Equal_Cells => False);
 
-      Directions := Gui.Create (Group, Gui.Vertical);
+      Directions := Gui.Create (The_Group, Gui.Vertical);
 
       Top := Gui.Create (Directions, Gui.Horizontal, Equal_Cells => False);
       Gui.Space (Top);
@@ -154,7 +187,7 @@ package body User.Control is
                            Button_Size => Button_Size);
       Gui.Space (Bottom);
 
-      Speed := Gui.Create (Group, Gui.Horizontal, "Speed", Equal_Cells => False);
+      Speed := Gui.Create (The_Group, Gui.Horizontal, "Speed", Equal_Cells => False);
       Dummy := Gui.Create (Speed, Gui.Arrow_Left,
                            Handler     => Decrease_Speed'unrestricted_access,
                            Button_Size => Button_Size);
@@ -162,6 +195,7 @@ package body User.Control is
       Dummy := Gui.Create (Speed, Gui.Arrow_Right,
                            Handler     => Increase_Speed'unrestricted_access,
                            Button_Size => Button_Size);
+      Gui.Disable (The_Group);
     end Create;
 
   end Handbox;
@@ -293,8 +327,6 @@ package body User.Control is
       end if;
     when Auto_Focus =>
       Enable_Action ("Auto Focus", Perform_Auto_Focus'access);
-    when Model_Point =>
-      Enable_Action ("Model Point", Perform_Model_Point'access);
     when View =>
       Enable_Action ("View", Perform_View'access);
     when Startup =>
@@ -353,11 +385,13 @@ package body User.Control is
   end Select_Target;
 
 
-  procedure Define_Page (Group         : Gui.Group;
-                         Show_Progress : Boolean := False) is
+  procedure Define_Page (Group     : Gui.Group;
+                         Telescope : Units.Telescope_Model := Units.Unknown) is
 
     Target_Label : constant String := Lexicon.Image_Of (Lexicon.Target);
     Button_Group : Gui.Group;
+
+    use all type Units.Telescope_Model;
 
   begin
     Handbox.Create (Group);
@@ -366,7 +400,7 @@ package body User.Control is
     Gui.Disable (Action_Button);
     Control_Button := Gui.Create (Button_Group, Handler => Handle_Control'access);
     Gui.Disable (Control_Button);
-    if Show_Progress then
+    if Telescope = CDK_700 then
       Progress_Bar := Gui.Create (Group);
     end if;
     Target := Gui.Create (Group, Target_Label);

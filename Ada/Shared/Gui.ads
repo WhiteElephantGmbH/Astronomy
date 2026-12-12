@@ -378,6 +378,8 @@ package Gui is
   procedure Enable (Item : Group);
 
   procedure Disable (Item : Group);
+  
+  function Is_Enabled (Item : Group) return Boolean;
 
   procedure Enable (Control : Child'class);
 

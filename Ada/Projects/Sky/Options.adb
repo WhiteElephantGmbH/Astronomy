@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Cwe;
 with Gui;
 with Lexicon;
 with Stellarium;
@@ -30,8 +31,7 @@ package body Options is
   function Is_Night_Vision return Boolean is (Night_Vision_Is_Set);
 
 
-  procedure Night_Vision_Handler (Unused_Item : Gui.Information) is
-    pragma Unreferenced (Unused_Item);
+  procedure Night_Vision_Handler is
   begin
     Night_Vision_Is_Set := Gui.Is_Set (Night_Vision_Menu);
     Log.Write ("Handler - Night vision: " & Is_Night_Vision'image);
@@ -49,13 +49,45 @@ package body Options is
   end Night_Vision_Handler;
 
 
-  procedure Create_Menu is
+  Cwe_Menu : Gui.Checked_Menu_Item;
+
+  procedure Cwe_Handler is
+  begin
+    if Cwe_Menu.Is_Set then
+      Cwe.Set (Cwe.On);
+    else
+      Cwe.Set (Cwe.Off);
+    end if;
+  end Cwe_Handler;
+
+
+  type Handler_Kind is (Cwe, Vision);
+
+  procedure Handler (Item : Gui.Information) is
+    Kind : constant Handler_Kind := Handler_Kind'val (Gui.Value_Of (Item));
+  begin
+    case Kind is
+    when Cwe =>
+      Cwe_Handler;
+    when Vision =>
+      Night_Vision_Handler;
+    end case;
+  end Handler;
+
+
+  procedure Create_Menu (Telescope : Units.Telescope_Model) is
     Options_Menu : constant Gui.Menu := Gui.Add_Menu (Lexicon.Image_Of (Lexicon.Option));
     Night_Vision : constant String := Lexicon.Image_Of (Lexicon.Night_Vision);
+    use all type Units.Telescope_Model;
   begin
-    Night_Vision_Menu := Gui.Add_Menu_Item (Night_Vision, Options_Menu, Night_Vision_Handler'access);
+    Night_Vision_Menu := Gui.Add_Menu_Item (Night_Vision, Options_Menu, Handler'access,
+                                            Gui.Information_Of (Handler_Kind'pos(Vision)));
     if Night_Vision_Is_Set then
       Gui.Set (Night_Vision_Menu);
+    end if;
+    if Telescope = CDK_700 then
+      Cwe_Menu := Gui.Add_Menu_Item ("CWE", Options_Menu, Handler'access,
+                                      Gui.Information_Of (Handler_Kind'pos(Cwe)));
     end if;
   end Create_Menu;
 

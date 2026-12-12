@@ -69,7 +69,7 @@ private
   procedure Perform_Define_Target;
 
   procedure Perform_Startup;
-  
+
   procedure Perform_View;
 
   procedure Perform_Park;
@@ -80,6 +80,4 @@ private
 
   procedure Perform_Auto_Focus;
 
-  procedure Perform_Model_Point;
-  
 end User;

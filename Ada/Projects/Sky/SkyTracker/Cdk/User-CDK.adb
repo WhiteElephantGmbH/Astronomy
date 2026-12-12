@@ -18,27 +18,19 @@ pragma Style_Astronomy;
 with Ada.Real_Time;
 with Application;
 with Cwe;
-with Gui.Radio_Menu_Of;
-with Lexicon;
 with Name.Catalog;
+with Options;
 with Targets.Filter;
-with Text;
+with Units;
 with User.Control;
 
 package body User.CDK is
 
   The_Status : Telescope.State := Telescope.Unknown;
 
-  subtype M3_Position  is Telescope.M3_Position;
-  use all type M3_Position;
-
-  The_M3_Position : M3_Position := Unknown;
-
   Action_Routine   : Action_Handler;
   The_Last_Action  : Action := Action'pred (Button_Action'first);
   Last_Action_Time : Ada.Real_Time.Time := Ada.Real_Time.Time_First;
-
-  New_Model_Point : Boolean := False;
 
   Last_Target_Defined : Boolean := not Control.Target_Defined;
 
@@ -77,7 +69,6 @@ package body User.CDK is
   procedure Signal_Goto is
   begin
     Cwe.New_Offset;
-    New_Model_Point := True;
     Signal_Action (Go_To);
   end Signal_Goto;
 
@@ -86,13 +77,6 @@ package body User.CDK is
   begin
     Signal_Action (Auto_Focus);
   end Signal_Auto_Focus;
-
-
-  procedure Signal_Add_Model_Point is
-  begin
-    Signal_Action (Add_Model_Point);
-    New_Model_Point := False;
-  end Signal_Add_Model_Point;
 
 
   procedure Signal_Stop is
@@ -105,81 +89,6 @@ package body User.CDK is
   begin
     Signal_Action (Shutdown);
   end Signal_Shutdown;
-
-
-  type Option_Group is (Ocular, Camera);
-
-  package Option_Menu is new Gui.Radio_Menu_Of (Option_Group);
-
-
-  type Ocular_Option is (Normal, Customer_Wow_Experience);
-
-  function Image_Of (The_Option : Ocular_Option) return String is
-  begin
-    case The_Option is
-    when Normal =>
-      return "Normal";
-    when Customer_Wow_Experience =>
-      return "CWE";
-    end case;
-  end Image_Of;
-
-
-  type Camera_Option is (Normal, Auto_Focus, Add_Model_Point);
-
-  function Image_Of (The_Option : Camera_Option) return String is
-  begin
-    return Text.Legible_Of (The_Option'image);
-  end Image_Of;
-
-
-  function Option_Images return Option_Menu.Images is
-    Ocular_Option_Images : Text.List;
-    Camera_Option_Images : Text.List;
-  begin
-    for Element in Ocular_Option loop
-      Ocular_Option_Images.Append (Image_Of (Element));
-    end loop;
-    for Element in Camera_Option loop
-      Camera_Option_Images.Append (Image_Of (Element));
-    end loop;
-    return [Ocular => Ocular_Option_Images.To_Vector,
-            Camera => Camera_Option_Images.To_Vector];
-  end Option_Images;
-
-
-  Last_Camera_Option : Camera_Option := Camera_Option'last;
-  The_Camera_Option  : Camera_Option := Normal;
-
-  procedure Option_Handler (The_Group  : Option_Group;
-                            The_Option : String) is
-  begin
-    Log.Write ("Group  : " & The_Group'image);
-    Log.Write ("Option : " & The_Option);
-    case The_Group is
-    when Ocular =>
-      Cwe.Set (To => (if The_Option = "CWE" then Cwe.On else Cwe.Off));
-      The_Camera_Option := Normal;
-    when Camera =>
-      The_Camera_Option := Camera_Option'value(Text.Identifier_Of (The_Option));
-      New_Model_Point := True;
-      Cwe.Set (Cwe.Off);
-    end case;
-  exception
-  when others =>
-    Log.Error ("Option_Handler");
-  end Option_Handler;
-
-
-  procedure Handle_Camera_Commands is
-  begin
-    case The_M3_Position is
-    when Camera =>
-      Option_Menu.Set (Camera);
-    when others =>
-      Option_Menu.Set (Ocular);
-    end case;
-  end Handle_Camera_Commands;
 
 
   procedure Show (Information : Telescope.Data) is
@@ -201,17 +110,21 @@ package body User.CDK is
     begin -- Define_Control_Buttons
       case The_Status is
       when Telescope.Unknown | Telescope.Mount_Error =>
+        Control.Disable_Handbox;
         Control.Define_Buttons (Disable, Disable);
       when Telescope.Disconnected =>
+        Control.Disable_Handbox;
         Control.Define_Buttons (Startup, Disable);
       when Telescope.Connected | Telescope.Enabled =>
         Control.Define_Buttons (Startup, Park_Or_Shutdown);
       when Telescope.Disconnecting | Telescope.Disabling | Telescope.Parking =>
+        Control.Disable_Handbox;
         Control.Define_Buttons (Disable, Stop);
       when Telescope.Connecting | Telescope.Enabling | Telescope.Homing =>
         Control.Define_Buttons (Disable, Stop);
       when Telescope.Stopped =>
         Control.Define_Buttons (Go_To, Park_Or_Shutdown);
+        Control.Enable_Handbox;
       when Telescope.Positioned | Telescope.Waiting =>
         Control.Define_Buttons (Go_To, Stop);
       when Telescope.Positioning | Telescope.Preparing | Telescope.Approaching | Telescope.Following =>
@@ -224,18 +137,7 @@ package body User.CDK is
         if Information.Target_Is_Sun then
           Control.Define_Buttons (Go_To, Park_Or_Shutdown);
         else
-          case The_Camera_Option is
-          when Normal =>
-            Control.Define_Buttons (Go_To, Stop);
-          when Auto_Focus =>
-            Control.Define_Buttons (Auto_Focus, Stop);
-          when Add_Model_Point =>
-            if New_Model_Point then
-              Control.Define_Buttons (Model_Point, Stop);
-            else
-              Control.Define_Buttons (Go_To, Stop);
-            end if;
-          end case;
+          Control.Define_Buttons (Go_To, Stop);
         end if;
       when Telescope.Capturing =>
         Control.Define_Buttons (Disable, Stop);
@@ -249,20 +151,14 @@ package body User.CDK is
     use type Telescope.State;
 
   begin -- Show
-    if Information.M3.Position /= The_M3_Position then
-      The_M3_Position := Information.M3.Position;
-      Handle_Camera_Commands;
-    end if;
     if (The_Status /= Information.Status) or
-       (Last_Target_Defined /= Control.Target_Defined) or
-       (Last_Camera_Option /= The_Camera_Option)
+       (Last_Target_Defined /= Control.Target_Defined)
     then
       The_Status := Information.Status;
       Last_Target_Defined := Control.Target_Defined;
-      Last_Camera_Option := The_Camera_Option;
       Define_Control_Buttons;
     end if;
-    User.Control.Show (Information.Moving_Speed);
+    Control.Show (Information.Moving_Speed);
     Gui.Set_Status_Line (Information.Status'img);
   end Show;
 
@@ -304,8 +200,9 @@ package body User.CDK is
     begin
       Name.Catalog.Create_Menu (Define_Catalog_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
-      Option_Menu.Create (Lexicon.Image_Of (Lexicon.Option), Option_Images, Option_Handler'access);
-      Control.Define_Page (Gui.Create (Dummy_Page, "Control"), Show_Progress => True);
+      Options.Create_Menu (Telescope => Units.CDK_700);
+      Control.Define_Page (Gui.Create (Dummy_Page, "Control"),
+                           Telescope => Units.CDK_700);
       The_Startup_Handler.all;
     exception
     when Item: others =>

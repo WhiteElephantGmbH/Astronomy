@@ -101,8 +101,6 @@ package body User is
 
   procedure Perform_Auto_Focus renames CDK.Signal_Auto_Focus;
 
-  procedure Perform_Model_Point renames CDK.Signal_Add_Model_Point;
-
   procedure Perform_Stop renames CDK.Signal_Stop;
 
   procedure Perform_Park renames CDK.Signal_Shutdown; -- parking on the way to shutdown

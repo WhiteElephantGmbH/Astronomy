@@ -17,20 +17,25 @@ pragma Style_Astronomy;
 
 with Angle;
 with Progress;
+with Units;
 
 package User.Control is
 
-  procedure Show (Moving_Speed : Angle.Value);
-
-  type Left_Button is (Disable, Go_To, Auto_Focus, Model_Point, View, Startup);
+  type Left_Button is (Disable, Go_To, Auto_Focus, View, Startup);
 
   type Right_Button is (Disable, Park, Stop, Unpark, Shutdown);
 
   procedure Define_Buttons (Left  : Left_Button;
                             Right : Right_Button);
 
-  procedure Define_Page (Group         : Gui.Group;
-                         Show_Progress : Boolean := False);
+  procedure Define_Page (Group     : Gui.Group;
+                         Telescope : Units.Telescope_Model := Units.Unknown);
+
+  procedure Disable_Handbox;
+
+  procedure Enable_Handbox;
+
+  procedure Show (Moving_Speed : Angle.Value);
 
   procedure Show (The_Progress : Progress.Percent);
 

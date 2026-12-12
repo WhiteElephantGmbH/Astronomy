@@ -6094,6 +6094,12 @@ package body Gui is
   end Disable;
 
 
+  function Is_Enabled (Item : Group) return Boolean is
+  begin
+    return Layout.Is_Enabled (Item.Node);
+  end Is_Enabled;
+
+
   procedure Enable (Control : Child'class) is
   begin
     Control.Ptr.Is_Individually_Enabled := True;
