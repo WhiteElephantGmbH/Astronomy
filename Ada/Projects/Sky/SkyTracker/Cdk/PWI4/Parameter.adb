@@ -20,7 +20,7 @@ with Application;
 with Camera.Parameter;
 with Cdk_700.Parameter;
 with Configuration;
-with Cwe;
+with Cwe.Parameter;
 with Device;
 with Doubly_Linked_Lists_Extension;
 with Error;
@@ -70,7 +70,6 @@ package body Parameter is
   Fans_On             : Boolean;
 
   The_Moving_Speeds : Section.Angles.List;
-  The_Cwe_Distance  : Angle.Degrees;
   The_PWI_Address   : Network.Ip_Address;
   The_PWI_Port      : Network.Port_Number;
 
@@ -272,7 +271,7 @@ package body Parameter is
       if Natural(The_Moving_Speeds.Length) < 2 then
         Error.Raise_With ("The speed list must contain at least two values");
       end if;
-      The_Cwe_Distance := Section.Degrees_Of (Cwe_Distance_Key, Cwe.Maximum_Distance);
+      Cwe.Parameter.Define (Section.Degrees_Of (Cwe_Distance_Key, Cwe.Maximum_Distance));
       Telescope.Define_Park_Position (Section.Direction_Of (Park_Position_Az_Key));
       Telescope.Define_Max_Focuser_Position (Value_Of (Focuser_Maximum_Key));
       Telescope.Define_Fucuser_Zoom_Size (Value_Of (Focuser_Zoom_Size_Key));
@@ -351,11 +350,5 @@ package body Parameter is
   begin
     return Extension.Elements_Of (The_Moving_Speeds);
   end Moving_Speeds;
-
-
-  function Cwe_Distance return Angle.Degrees is
-  begin
-    return The_Cwe_Distance;
-  end Cwe_Distance;
 
 end Parameter;

@@ -20,6 +20,8 @@ with Gui;
 with Lexicon;
 with Stellarium;
 with Traces;
+with Units;
+
 
 package body Options is
 
@@ -75,7 +77,7 @@ package body Options is
   end Handler;
 
 
-  procedure Create_Menu (Telescope : Units.Telescope_Model) is
+  procedure Create_Menu is
     Options_Menu : constant Gui.Menu := Gui.Add_Menu (Lexicon.Image_Of (Lexicon.Option));
     Night_Vision : constant String := Lexicon.Image_Of (Lexicon.Night_Vision);
     use all type Units.Telescope_Model;
@@ -85,7 +87,7 @@ package body Options is
     if Night_Vision_Is_Set then
       Gui.Set (Night_Vision_Menu);
     end if;
-    if Telescope = CDK_700 then
+    if Stellarium.Telescope_Model = CDK_700 then
       Cwe_Menu := Gui.Add_Menu_Item ("CWE", Options_Menu, Handler'access,
                                       Gui.Information_Of (Handler_Kind'pos(Cwe)));
     end if;

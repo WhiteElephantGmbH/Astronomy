@@ -406,7 +406,8 @@ package Gui is
                    Expand        : Boolean := False;
                    Button_Size   : Natural := Default_Button_Width) return Button;
 
-  type Button_Symbol is (Arrow_Up, Arrow_Down, Arrow_Left, Arrow_Right, Stop_Symbol, Cross_Symbol);
+  type Button_Symbol is (Arrow_Up, Arrow_Down, Arrow_Left, Arrow_Right, Stop_Symbol, Cross_Symbol,
+                         Empty, Arrow_Left_Right, Goto_Left, Goto_Right);
 
   function Create (Parent      : Group;
                    Symbol      : Button_Symbol;

@@ -120,6 +120,8 @@ package body Targets is
                      Update : access procedure;
                      Show   : access procedure (Target : Name.Id)) is
 
+    entry Started;
+
     entry Define_Catalog;
 
     entry Set (The_Selection : Selection);
@@ -161,6 +163,7 @@ package body Targets is
                                 Define => Define,
                                 Update => Update,
                                 Show   => Show);
+    The_Handler.Started;
     Is_Arriving := Arriving;
   end Start;
 
@@ -514,6 +517,7 @@ package body Targets is
   begin -- Handler
     Log.Write ("handler start");
     Stellarium.Remote_Startup (Moon.Terminator_Zone, Options.Is_Night_Vision, Maximum_Startup_Time);
+    accept Started;
     loop
       select
         accept Define_Catalog;

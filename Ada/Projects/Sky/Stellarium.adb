@@ -679,6 +679,9 @@ package body Stellarium is
   function Telescope_Name return String is
   begin
     return Client.Get.Telescope.Name.S;
+  exception
+  when Operation_Failed =>
+    return "";
   end Telescope_Name;
 
 

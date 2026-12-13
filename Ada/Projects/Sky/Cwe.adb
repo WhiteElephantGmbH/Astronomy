@@ -16,9 +16,7 @@
 pragma Style_Astronomy;
 
 with Ada.Numerics.Discrete_Random;
-with Angle;
 with Astro;
-with Parameter;
 with Traces;
 
 package body Cwe is
@@ -55,7 +53,6 @@ package body Cwe is
 
   function Adjustment return Earth.Direction is
     use Astro.MATLIB;
-    Distance     : constant Angle.Degrees := Parameter.Cwe_Distance;
     use type Angle.Value;
     use type Angle.Degrees;
   begin
@@ -63,8 +60,8 @@ package body Cwe is
     when Off =>
       return Earth.Unknown_Direction;
     when On =>
-      return Earth.Direction_Of (Alt => +Distance * CS(Angle.Degrees(The_Random_Angle)),
-                                 Az  => +Distance * SN(Angle.Degrees(The_Random_Angle)));
+      return Earth.Direction_Of (Alt => +The_Distance * CS(Angle.Degrees(The_Random_Angle)),
+                                 Az  => +The_Distance * SN(Angle.Degrees(The_Random_Angle)));
     end case;
   end Adjustment;
 

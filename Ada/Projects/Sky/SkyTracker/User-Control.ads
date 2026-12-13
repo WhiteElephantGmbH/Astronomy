@@ -28,18 +28,13 @@ package User.Control is
   procedure Define_Buttons (Left  : Left_Button;
                             Right : Right_Button);
 
-  procedure Define_Page (Group     : Gui.Group;
-                         Telescope : Units.Telescope_Model := Units.Unknown);
+  procedure Define_Page (Group : Gui.Group);
 
   procedure Disable_Handbox;
 
   procedure Enable_Handbox;
 
   procedure Show (Moving_Speed : Angle.Value);
-
-  procedure Disable_M3;
-
-  procedure Enable_M3;
 
   procedure Show (Position : Units.M3_Position);
 

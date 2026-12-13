@@ -15,11 +15,9 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Units;
-
 package Options is
 
-  procedure Create_Menu (Telescope : Units.Telescope_Model);
+  procedure Create_Menu;
 
   procedure Clear_Night_Vision;
 

@@ -140,13 +140,17 @@ package body User.HPS is
       case The_Status is
       when Disconnected | Error_State | Inhibited | Unparking =>
         Control.Define_Buttons (Disable, Disable);
+        Control.Disable_Handbox;
       when Parked =>
         Control.Define_Buttons (Disable, Unpark);
+        Control.Disable_Handbox;
       when Slewing | Parking | Homing | Following | Transit_State | Positioned =>
         Control.Define_Buttons (Go_To, Stop);
       when Stopped | Outside =>
         Control.Define_Buttons (Go_To, Park);
+        Control.Enable_Handbox;
       when Tracking =>
+        Control.Enable_Handbox;
         if Information.Target_Is_Sun then
           Control.Define_Buttons (Go_To, Disable);
         else
@@ -164,6 +168,7 @@ package body User.HPS is
           end case;
         end if;
       when Capturing | Focusing | Solving =>
+        Control.Disable_Handbox;
         Control.Define_Buttons (Disable, Stop);
       end case;
     end Define_Control_Buttons;

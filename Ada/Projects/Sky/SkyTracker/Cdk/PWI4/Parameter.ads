@@ -40,6 +40,4 @@ package Parameter is
 
   function Moving_Speeds return Angle.Values; -- in angle / s
 
-  function Cwe_Distance return Angle.Degrees;
-
 end Parameter;

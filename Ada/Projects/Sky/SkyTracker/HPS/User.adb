@@ -101,8 +101,6 @@ package body User is
 
   procedure Perform_Auto_Focus renames No_Operation;
 
-  procedure Perform_Model_Point renames No_Operation;
-
   procedure Perform_Stop renames HPS.Signal_Stop;
 
   procedure Perform_Park renames HPS.Signal_Park;

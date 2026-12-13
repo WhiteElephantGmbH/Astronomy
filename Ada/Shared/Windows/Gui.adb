@@ -4327,12 +4327,12 @@ package body Gui is
                          Py    : Win32.LONG := Dy;
     begin
       case The_Child.Symbol is
-      when Arrow_Up | Stop_Symbol | Cross_Symbol => null;
+      when Arrow_Up | Stop_Symbol | Cross_Symbol | Empty | Arrow_Left_Right | Goto_Left | Goto_Right => null;
       when Arrow_Down => Px := -Dx; Py := -Dy;
       when Arrow_Left => Px := Dy; Py := -Dx;
       when Arrow_Right => Px := -Dy; Py := Dx;
       end case;
-      Points(Index) := (X + Px * Symbol_Size / 200, Y + Py * Symbol_Size / 200);
+      Points(Index) := (X + Px * Symbol_Size / 120, Y + Py * Symbol_Size / 120);
     end Set_Point;
 
   begin -- Draw_Symbol_Button
@@ -4373,24 +4373,35 @@ package body Gui is
     X := (Bounds.left + Bounds.right) / 2;
     Y := (Bounds.top + Bounds.bottom) / 2;
     Symbol_Size := Win32.LONG'min (Bounds.right - Bounds.left, Bounds.bottom - Bounds.top);
-    declare
-      use type Layout.Element;
-    begin
-      if The_Child.Layout_Node /= null then
-        declare
-          Cell : constant Layout.Rectangle := Layout.Bounds (The_Child.Layout_Node);
-          Span : constant Natural := Natural'min (Cell.Width, Cell.Height);
-        begin
-          Symbol_Size := Win32.LONG'min (2 * Symbol_Size, Win32.LONG(Span));
-        end;
-      end if;
-    end;
     if Pressed then
       X := X + 1;
       Y := Y + 1;
     end if;
-    if Symbol_Size > 0 then
+    if Symbol_Size > 0 and then The_Child.Symbol /= Empty then
       case The_Child.Symbol is
+      when Empty => raise Program_Error;
+      when Goto_Left =>
+        Set_Point (1, -25, 0);
+        Set_Point (2, 25, -28);
+        Set_Point (3, 25, 28);
+        Count := 3;
+      when Goto_Right =>
+        Set_Point (1, 25, 0);
+        Set_Point (2, -25, 28);
+        Set_Point (3, -25, -28);
+        Count := 3;
+      when Arrow_Left_Right =>
+        Set_Point (1, -42, 0);
+        Set_Point (2, -17, -25);
+        Set_Point (3, -17, -10);
+        Set_Point (4, 17, -10);
+        Set_Point (5, 17, -25);
+        Set_Point (6, 42, 0);
+        Set_Point (7, 17, 25);
+        Set_Point (8, 17, 10);
+        Set_Point (9, -17, 10);
+        Set_Point (10, -17, 25);
+        Count := 10;
       when Stop_Symbol =>
         Set_Point (1, -25, -25);
         Set_Point (2, 25, -25);

@@ -21,7 +21,6 @@ with Cwe;
 with Name.Catalog;
 with Options;
 with Targets.Filter;
-with Units;
 with User.Control;
 
 package body User.CDK is
@@ -201,9 +200,8 @@ package body User.CDK is
     begin
       Name.Catalog.Create_Menu (Define_Catalog_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
-      Options.Create_Menu (Telescope => Units.CDK_700);
-      Control.Define_Page (Gui.Create (Dummy_Page, "Control"),
-                           Telescope => Units.CDK_700);
+      Options.Create_Menu;
+      Control.Define_Page (Gui.Create (Dummy_Page, "Control"));
       The_Startup_Handler.all;
     exception
     when Item: others =>

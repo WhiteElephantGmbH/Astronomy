@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Angle;
 with Earth;
 
 package Cwe is
@@ -28,5 +29,9 @@ package Cwe is
   procedure New_Offset;
 
   function Adjustment return Earth.Direction;
+
+private
+
+  The_Distance : Angle.Degrees := 0.0;
 
 end Cwe;

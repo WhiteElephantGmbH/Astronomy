@@ -19,7 +19,7 @@ with Ada.Unchecked_Conversion;
 with Input;
 with Lexicon;
 with Sky.Catalog;
-
+with Stellarium;
 
 package body User.Control is
 
@@ -64,16 +64,8 @@ package body User.Control is
 
     procedure Show_Position (Item : Units.M3_Position);
 
-    procedure Enable;
-
-    procedure Disable;
-
   end M3;
 
-
-  procedure Disable_M3 renames M3.Disable;
-
-  procedure Enable_M3 renames M3.Enable;
 
   procedure Show (Position : Units.M3_Position) renames M3.Show_Position;
 
@@ -211,11 +203,11 @@ package body User.Control is
       Gui.Space (Bottom);
 
       Speed := Gui.Create (The_Group, Gui.Horizontal, "Speed", Equal_Cells => False);
-      Dummy := Gui.Create (Speed, Gui.Arrow_Left,
+      Dummy := Gui.Create (Speed, Gui.Goto_Left,
                            Handler     => Decrease_Speed'unrestricted_access,
                            Button_Size => Button_Size);
       Speed_Value := Gui.Create_Value (Speed, Minimum_Width => Speed_Size);
-      Dummy := Gui.Create (Speed, Gui.Arrow_Right,
+      Dummy := Gui.Create (Speed, Gui.Goto_Right,
                            Handler     => Increase_Speed'unrestricted_access,
                            Button_Size => Button_Size);
       Gui.Disable (The_Group);
@@ -240,28 +232,23 @@ package body User.Control is
         case Item is
         when Camera =>
           Gui.Set_Text (The_Value, Lexicon.Image_Of (Lexicon.Camera));
-          Gui.Set_Symbol (The_Button, Gui.Arrow_Left);
+          Gui.Set_Symbol (The_Button, Gui.Goto_Left);
+          Gui.Enable (The_Group);
         when Ocular =>
           Gui.Set_Text (The_Value, Lexicon.Image_Of (Lexicon.Ocular));
-          Gui.Set_Symbol (The_Button, Gui.Arrow_Right);
-        when others =>
+          Gui.Set_Symbol (The_Button, Gui.Goto_Right);
+          Gui.Enable (The_Group);
+        when Between =>
           Gui.Set_Text (The_Value, "");
-          Gui.Set_Symbol (The_Button, Gui.Stop_Symbol);
+          Gui.Set_Symbol (The_Button, Gui.Arrow_Left_Right);
+          Gui.Disable (The_Group);
+        when Unknown =>
+          Gui.Set_Text (The_Value, "");
+          Gui.Set_Symbol (The_Button, Gui.Empty);
+          Gui.Disable (The_Group);
         end case;
       end if;
     end Show_Position;
-
-
-    procedure Enable is
-    begin
-      Gui.Enable (The_Group);
-    end Enable;
-
-
-    procedure Disable is
-    begin
-      Gui.Disable (The_Group);
-    end Disable;
 
 
     procedure Rotate is
@@ -274,7 +261,7 @@ package body User.Control is
 
     begin
       The_Group := Gui.Create (Page_Group, Gui.Horizontal, "M3", Equal_Cells => False);
-      The_Button := Gui.Create (The_Group, Gui.Stop_Symbol,
+      The_Button := Gui.Create (The_Group, Gui.Empty,
                                 Handler     => Rotate'unrestricted_access,
                                 Button_Size => Button_Size);
       The_Value := Gui.Create_Value (The_Group);
@@ -468,23 +455,26 @@ package body User.Control is
   end Select_Target;
 
 
-  procedure Define_Page (Group     : Gui.Group;
-                         Telescope : Units.Telescope_Model := Units.Unknown) is
+  procedure Define_Page (Group : Gui.Group) is
 
     Target_Label : constant String := Lexicon.Image_Of (Lexicon.Target);
     Button_Group : Gui.Group;
 
     use all type Units.Telescope_Model;
 
+    Is_Cdk_700 : constant Boolean := Stellarium.Telescope_Model = CDK_700;
+
   begin
     Handbox.Create (Group);
-    M3.Create (Group);
+    if Is_Cdk_700 then
+      M3.Create (Group);
+    end if;
     Button_Group := Gui.Create (Group, Gui.Horizontal);
     Action_Button := Gui.Create (Button_Group, Handler => Handle_Action'access);
     Gui.Disable (Action_Button);
     Control_Button := Gui.Create (Button_Group, Handler => Handle_Control'access);
     Gui.Disable (Control_Button);
-    if Telescope = CDK_700 then
+    if Is_Cdk_700 then
       Progress_Bar := Gui.Create (Group);
     end if;
     Target := Gui.Create (Group, Target_Label);
