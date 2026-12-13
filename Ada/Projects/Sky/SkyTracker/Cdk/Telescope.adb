@@ -87,8 +87,6 @@ package body Telescope is
 
     entry Auto_Focus;
 
-    entry Add_Model_Point;
-
     entry Rotator_Goto_Field (The_Angle : Device.Degrees);
 
     entry Rotator_Goto_Mech (The_Position : Device.Degrees);
@@ -112,9 +110,9 @@ package body Telescope is
   Control : Control_Access;
 
 
-  procedure Focuser_Goto (Position : Server.Distance) is
+  procedure Focuser_Goto (Position : Device.Microns) is
   begin
-    Control.Focuser_Goto (Device.Microns(Position));
+    Control.Focuser_Goto (Position);
   end Focuser_Goto;
 
 
@@ -150,16 +148,6 @@ package body Telescope is
        else
          (others => <>));
 
-    use type Device.Microns;
-
-    function Server_Focuser_Data return Server.Focuser_Data is
-      ((Exists       => The_Data.Focuser.Exists,
-        Moving       => The_Data.Focuser.Moving,
-        Max_Position => Natural(The_Data.Focuser.Max_Position),
-        Zoom_Size    => Natural(The_Data.Focuser.Zoom_Size),
-        Position     => (if The_Data.Focuser.Position > 0.0 then Natural(The_Data.Focuser.Position) else 0),
-        Set_Position => Focuser_Goto'access));
-
     function Server_Rotator_Data return Server.Rotator_Data is
      ((Exists             => The_Data.Focuser.Exists,
        Moving             => The_Data.Rotator.Moving,
@@ -176,7 +164,6 @@ package body Telescope is
     Server.Set_Moving (Speed => The_Data.Moving_Speed);
     Server.Set (Position => Server.Mirror_Position'val(Device.M3.Position'pos(The_Data.M3.Position)));
     Server.Set (Server_Mount_Data);
-    Server.Set (Server_Focuser_Data);
     Server.Set (Server_Rotator_Data);
   end Set_Server_Information;
 
@@ -283,22 +270,16 @@ package body Telescope is
   function Park_Position_Defined return Boolean is (Earth.Direction_Is_Known (The_Park_Position));
 
 
+  Min_Fucuser_Position : Device.Microns;
   Max_Fucuser_Position : Device.Microns;
 
-  procedure Define_Max_Focuser_Position (The_Position : Device.Microns) is
+  procedure Define_Focuser_Range (Min_Position : Device.Microns;
+                                  Max_Position : Device.Microns) is
   begin
-    Log.Write ("define max focuser position =>" & The_Position'image);
-    Max_Fucuser_Position := The_Position;
-  end Define_Max_Focuser_Position;
-
-
-  Fucuser_Zoom_Size : Device.Microns;
-
-  procedure Define_Fucuser_Zoom_Size (The_Size : Device.Microns) is
-  begin
-    Log.Write ("define focuser zoom size =>" & The_Size'image);
-    Fucuser_Zoom_Size := The_Size;
-  end Define_Fucuser_Zoom_Size;
+    Log.Write ("focuser range =>" & Min_Position'image & " .." & Max_Position'image );
+    Min_Fucuser_Position := Min_Position;
+    Max_Fucuser_Position := Max_Position;
+  end Define_Focuser_Range;
 
 
   function Defined_Camera return Boolean is
@@ -322,14 +303,6 @@ package body Telescope is
       Control.Auto_Focus;
     end if;
   end Evaluate_Focus;
-
-
-  procedure Add_Model_Point is
-  begin
-    if Defined_Camera then
-      Control.Add_Model_Point;
-    end if;
-  end Add_Model_Point;
 
 
   function Information return Data is
@@ -380,7 +353,6 @@ package body Telescope is
                    User_Adjust,
                    User_Setup,
                    Start_Auto_Focus,
-                   Start_Add_Model_Point,
                    Mount_Unknown,
                    Mount_Disconnected,
                    Mount_Error,
@@ -657,14 +629,6 @@ package body Telescope is
     end Auto_Focus_Start;
 
 
-    procedure Add_Model_Point_Start is
-    begin
-      Log.Write ("start add model point");
-      Camera.Capture (Picture.Filename);
-      The_State := Capturing;
-    end Add_Model_Point_Start;
-
-
     procedure Do_Park is
     begin
       The_Land_Position := Earth.Unknown_Direction;
@@ -733,15 +697,6 @@ package body Telescope is
     end Adjust_Second;
 
 
-    procedure Add_Target_J2000_Direction_To_Model is
-      Direction : constant Space.Direction := Targets.J2000_Direction_Of (Id);
-    begin
-      if Space.Direction_Is_Known (Direction) then
-        Mount.Add_To_Model (Direction);
-      end if;
-    end Add_Target_J2000_Direction_To_Model;
-
-
     procedure Offset_Handling is
       Speed : constant Angle.Value := Moving_Speeds(Moving_Index);
       use type Angle.Signed;
@@ -773,8 +728,6 @@ package body Telescope is
         null; -- not implemented
       when End_Time_Change =>
         null; -- not implemented
-      when Add_Point =>
-        Add_Target_J2000_Direction_To_Model;
       end case;
     end Offset_Handling;
 
@@ -1405,8 +1358,6 @@ package body Telescope is
         Setup_Handling;
       when Start_Auto_Focus =>
         Auto_Focus_Start;
-      when Start_Add_Model_Point =>
-        Add_Model_Point_Start;
       when others =>
         null;
       end case;
@@ -1548,9 +1499,6 @@ package body Telescope is
           accept Auto_Focus;
           The_Event := Start_Auto_Focus;
         or
-          accept Add_Model_Point;
-          The_Event := Start_Add_Model_Point;
-        or
           accept Rotator_Goto_Field (The_Angle : Device.Degrees) do
             Last_Rotator_Offset := Undefined_Offset;
             Rotator.Goto_Field (The_Angle);
@@ -1647,8 +1595,8 @@ package body Telescope is
             if The_State >= Stopped then
               PWI4_Focuser.Stored_Position := The_Data.Focuser.Position;
             end if;
+            The_Data.Focuser.Min_Position := Min_Fucuser_Position;
             The_Data.Focuser.Max_Position := Max_Fucuser_Position;
-            The_Data.Focuser.Zoom_Size := Fucuser_Zoom_Size;
             The_Data.Rotator.Moving := Rotator.Moving;
             The_Data.Rotator.Slewing := Rotator.Slewing;
             The_Data.Rotator.Field_Angle := Rotator.Field_Angle;

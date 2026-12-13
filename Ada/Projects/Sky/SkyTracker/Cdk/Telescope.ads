@@ -69,8 +69,8 @@ package Telescope is
   type Focuser_Data is record
     Exists       : Boolean;
     Moving       : Boolean;
+    Min_Position : Device.Microns;
     Max_Position : Device.Microns;
-    Zoom_Size    : Device.Microns;
     Position     : Device.Microns;
   end record;
 
@@ -107,13 +107,12 @@ package Telescope is
 
   function Park_Position_Defined return Boolean;
 
-  procedure Define_Max_Focuser_Position (The_Position : Device.Microns);
+  procedure Define_Focuser_Range (Min_Position : Device.Microns;
+                                  Max_Position : Device.Microns);
 
-  procedure Define_Fucuser_Zoom_Size (The_Size : Device.Microns);
+  procedure Focuser_Goto (Position : Device.Microns);
 
   procedure Evaluate_Focus;
-
-  procedure Add_Model_Point;
 
   procedure Startup;
 

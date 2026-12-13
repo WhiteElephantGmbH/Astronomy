@@ -32,15 +32,6 @@ package Http_Server.PWI4 is
 
   type Mirror_Position is (Unknown, Between, Ocular, Camera);
 
-  type Focuser_Data is record
-    Exists       : Boolean := False;
-    Moving       : Boolean := False;
-    Max_Position : Distance := 0;
-    Zoom_Size    : Distance := 0;
-    Position     : Distance := 0;
-    Set_Position : access procedure (Item : Distance);
-  end record;
-
   type Rotator_Data is record
     Exists             : Boolean := False;
     Moving             : Boolean := False;
@@ -61,8 +52,6 @@ package Http_Server.PWI4 is
   procedure Set (Data : Mount_Data);
 
   procedure Set (Position : Mirror_Position);
-
-  procedure Set (Data : Focuser_Data);
 
   procedure Set (Data : Rotator_Data);
 

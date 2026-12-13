@@ -896,8 +896,6 @@ package body Telescope is
               Start_Decrease_Time;
             when End_Time_Change =>
               End_Change_Time;
-            when Add_Point =>
-              null; -- not implemented
             when Next_Speed =>
               Ten_Micron.Execute (Ten_Micron.Increase_Moving_Rate);
             when Previous_Speed =>

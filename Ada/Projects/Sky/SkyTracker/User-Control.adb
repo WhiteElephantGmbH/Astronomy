@@ -455,6 +455,8 @@ package body User.Control is
   end Select_Target;
 
 
+  Is_Cdk_700 : Boolean := False;
+
   procedure Define_Page (Group : Gui.Group) is
 
     Target_Label : constant String := Lexicon.Image_Of (Lexicon.Target);
@@ -462,9 +464,8 @@ package body User.Control is
 
     use all type Units.Telescope_Model;
 
-    Is_Cdk_700 : constant Boolean := Stellarium.Telescope_Model = CDK_700;
-
   begin
+    Is_Cdk_700 := Stellarium.Telescope_Model = CDK_700;
     Handbox.Create (Group);
     if Is_Cdk_700 then
       M3.Create (Group);
@@ -491,7 +492,9 @@ package body User.Control is
 
   procedure Show (The_Progress : Progress.Percent) is
   begin
-    Gui.Report_Progress (Progress_Bar, Natural(The_Progress));
+    if Is_Cdk_700 then
+      Gui.Report_Progress (Progress_Bar, Natural(The_Progress));
+    end if;
   end Show;
 
 end User.Control;

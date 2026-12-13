@@ -33,10 +33,6 @@ def main():
 
     client = cc.Client(host=ip_address)
 
-    focuser_min = 1
-    focuser_max = 10000 # default
-    zoom_size   = 100   # default
-
     #events
     go_back                = client.go_back
     move_left              = client.move_left
@@ -52,15 +48,8 @@ def main():
 
     color0 = sg.theme_button_color()[0]
     color1 = sg.theme_button_color()[1]
-    red    = 'IndianRed1'
-
-    focuser_position      = focuser_min
-    last_focuser_position = focuser_position
     rotator_position      = 0
     last_rotator_position = rotator_position
-
-    lower_limit = focuser_min
-    upper_limit = focuser_max
 
     speed = [[sg.RealtimeButton(sg.SYMBOL_LEFT, key=previous_speed),
               sg.Text(size=(8,1), key='-SPEED-', pad=(0,0), font='Ani 13',
@@ -80,19 +69,12 @@ def main():
            sg.Text(size=(11,1), key='-M3-', pad=(0,0), font='Ani 14',
                    justification='c', background_color=color0, text_color=color1)]]
 
-    focuser = [[sg.RealtimeButton('🔎', key='zoom', font='Ani 11', size=(2,1)),
-                sg.Slider(key='focus', range=(lower_limit,upper_limit), default_value=focuser_position,
-                          size=(18,18), orientation='horizontal', font='Ani 12',
-                          enable_events=True)]]
-
     rotator = [[sg.Slider(key='angle', range=(-60,60), default_value=0,
                           size=(20,18), orientation='horizontal', font='Ani 12',
                           enable_events=True)]]
 
     layout = [[sg.Frame('', layout=handbox, element_justification='c')],
               [sg.Frame('M3', font='Ani 8', key='-FM3-', layout=m3, element_justification='c',
-                        visible=False)],
-              [sg.Frame('Focuser', font='Ani 8', key='-FFO-', layout=focuser, element_justification='c',
                         visible=False)],
               [sg.Frame('Rotator', font='Ani 8', key='-FRO-', layout=rotator, element_justification='c',
                         visible=False)]]
@@ -103,10 +85,9 @@ def main():
                        finalize=True,
                        element_justification='c',
                        location=(0,0),
-                       size=(253,380))
+                       size=(253,310))
     count = 0
     pressed = False
-    zoomed = False
     minimized = False
     rotation_homed = False
     derotation_requested = False
@@ -114,35 +95,14 @@ def main():
     while True:
         try:
             event, values = window.read(timeout=100)
-            if event == 'focus':
-                focuser_position = values['focus']
-            elif event == 'angle':
+            if event == 'angle':
                 rotator_position = values['angle']
             elif event != sg.TIMEOUT_EVENT:
                 # if not a timeout event, then it's a button that's being held down
                 if not pressed:
                     pressed = True
                     release_action = event in (move_up,  move_down, move_left, move_right)
-                    if event == 'zoom':
-                        if zoomed:
-                            zoomed = False
-                            lower_limit = focuser_min
-                            upper_limit = focuser_max
-                            window['zoom'].update(text='🔎')
-                        else:
-                            zoomed = True
-                            upper_limit = focuser_position + (zoom_size / 2)
-                            if upper_limit > focuser_max:
-                                lower_limit = focuser_max - zoom_size
-                                upper_limit = focuser_max
-                            else:
-                                lower_limit = focuser_position - (zoom_size / 2)
-                                if lower_limit < focuser_min:
-                                    lower_limit = focuser_min
-                                    upper_limit = focuser_min + zoom_size
-                            window['zoom'].update(text='⇔')
-                        window['focus'].update(range=(lower_limit,upper_limit))
-                    elif event == rotate:
+                    if event == rotate:
                         response = client.m3_rotate()
                     else:
                         response = client.mount_command (command = event)
@@ -168,40 +128,21 @@ def main():
                                 minimized = False
                         mount = info.mount()
                         m3 = info.m3()
-                        focuser = info.focuser()
                         rotator = info.rotator()
                         if mount.exists():
                             window['-SPEED-'].update(mount.speed())
                             if m3.exists():
                                 window['-FM3-'].update(visible=True)
                                 window['-M3-'].update(m3.position())
-                                if focuser.exists() and m3.at_camera():
+                                if m3.at_camera():
                                     rotation_homed = False
                                     window[rotate].update(sg.SYMBOL_LEFT)
-                                    window['-FFO-'].update(visible=True)
                                     window['-FRO-'].update(visible=True)
                                     if startup:
-                                        focuser_max = focuser.max_position()
-                                        zoom_size = focuser.zoom_size()
-                                        upper_limit = focuser_max
-                                        window['focus'].update(range=(lower_limit,upper_limit))
-                                        focuser_position = focuser.position()
-                                        last_focuser_position = focuser_position
-                                        window['focus'].update(value=focuser_position)
                                         rotator_position = 0
                                         last_rotator_position = rotator_position
                                         startup = False
                                     else:
-                                        if focuser_position != last_focuser_position:
-                                            last_focuser_position = focuser_position;
-                                            response = client.focuser_set_position (int(focuser_position))
-                                            window['zoom'].update(button_color=(color0, color1))
-                                        else:
-                                            if focuser.moving():
-                                                window['zoom'].update(button_color=(red, color1))
-                                            else:
-                                                window['focus'].update(value=focuser.position())
-                                                window['zoom'].update(button_color=(color0, color1))
                                         if rotator_position != last_rotator_position:
                                             last_rotator_position = rotator_position;
                                             derotation_requested = False
@@ -216,14 +157,12 @@ def main():
                                         rotation_homed = True
                                     window['angle'].update(value=0)
                                     window[rotate].update(sg.SYMBOL_RIGHT)
-                                    window['-FFO-'].update(visible=False)
                                     window['-FRO-'].update(visible=False)
                             else:
                                 window['-FM3-'].update(visible=False)
                         else:
                             window['-SPEED-'].update("")
                             window['-FM3-'].update(visible=False)
-                            window['-FFO-'].update(visible=False)
                             window['-FRO-'].update(visible=False)
                             startup = True
                             derotation_requested = False

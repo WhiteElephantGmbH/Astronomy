@@ -32,8 +32,6 @@ package body Http_Server.PWI4 is
 
   package Protected_Mirror_Position is new Protected_Storage (Mirror_Position);
 
-  package Protected_Focuser is new Protected_Storage (Focuser_Data);
-
   package Protected_Rotator is new Protected_Storage (Rotator_Data);
 
 
@@ -104,23 +102,6 @@ package body Http_Server.PWI4 is
       Log.Write ("M3 At_Camera : " & At_Camera'image);
     end Set_M3_Values;
 
-    procedure Set_Focuser_Values is
-      Focuser : constant JS.JSON_Value := JS.Create_Object;
-      Data    : constant Focuser_Data  := Protected_Focuser.Data;
-    begin
-      JS.Set_Field (Focuser, "exists", JS.Create (Data.Exists));
-      JS.Set_Field (Focuser, "moving", JS.Create (Data.Moving));
-      JS.Set_Field (Focuser, "max_position", JS.Create (Data.Max_Position));
-      JS.Set_Field (Focuser, "zoom_size", JS.Create (Data.Zoom_Size));
-      JS.Set_Field (Focuser, "position", JS.Create (Data.Position));
-      JS.Set_Field (Info, "focuser", Focuser);
-      Log.Write ("Focuser Exists        : " & Data.Exists'image);
-      Log.Write ("Focuser Moving        : " & Data.Moving'image);
-      Log.Write ("Focuser Max Position  :"  & Data.Max_Position'image);
-      Log.Write ("Focuser Zoom Size     :"  & Data.Zoom_Size'image);
-      Log.Write ("Focuser Position      :"  & Data.Position'image);
-    end Set_Focuser_Values;
-
     procedure Set_Rotator_Values is
       Rotator       : constant JS.JSON_Value := JS.Create_Object;
       Data          : constant Rotator_Data  := Protected_Rotator.Data;
@@ -143,7 +124,6 @@ package body Http_Server.PWI4 is
     Set_Control_Values (Info);
     Set_Mount_Values;
     Set_M3_Values;
-    Set_Focuser_Values;
     Set_Rotator_Values;
     return JS.Write (Info);
   end Information;
@@ -172,20 +152,6 @@ package body Http_Server.PWI4 is
           Log.Error ("Unknown Command: " & Command_Image);
           Input.Put (Input.End_Command, From => Input.Server);
           return AWS.Response.Acknowledge (AWS.Messages.S400, "unknown command");
-        end;
-      elsif Subsystem = "focuser" then
-        if Parts(2) /= "set" then
-          raise Program_Error;
-        end if;
-        declare
-          Value_Image : constant String := AWS.Status.Parameter (Data, "position");
-        begin
-          if Value_Image = "" then
-            return AWS.Response.Acknowledge (AWS.Messages.S400, "no position parameter");
-          end if;
-          Log.Write ("Focuser.Set_Position: " & Value_Image);
-          Protected_Focuser.Data.Set_Position (Natural'value(Value_Image));
-          return AWS.Response.Acknowledge (AWS.Messages.S200, "ok");
         end;
       elsif Subsystem = "rotator" then
         declare
@@ -258,8 +224,6 @@ package body Http_Server.PWI4 is
   procedure Set (Data : Mount_Data) renames Protected_Mount.Set;
 
   procedure Set (Position : Mirror_Position) renames Protected_Mirror_Position.Set;
-
-  procedure Set (Data : Focuser_Data) renames Protected_Focuser.Set;
 
   procedure Set (Data : Rotator_Data) renames Protected_Rotator.Set;
 
