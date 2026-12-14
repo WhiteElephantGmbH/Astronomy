@@ -70,28 +70,207 @@ package body User.Control is
   procedure Show (Position : Units.M3_Position) renames M3.Show_Position;
 
 
-  package Focuser is
+  generic
+    Title : String;
+    type Position_Type is delta <>;
+    Step : Long_Float;
+    Page_Step : Long_Float;
+    Initialize_To_Actual : Boolean;
+    type Command_Position is private;
+    type Goto_Handler is access procedure (Position : Command_Position);
+    with function Command_Position_Of (Position : Position_Type) return Command_Position;
+  package Position_Control is
 
     procedure Create (Page_Group : Gui.Group);
 
-    procedure Install (Handler      : Focuser_Goto_Handler;
-                       Min_Position : PWI4.Microns;
-                       Max_Position : PWI4.Microns);
+    procedure Install (Handler      : not null Goto_Handler;
+                       Min_Position : Position_Type;
+                       Max_Position : Position_Type) with Pre => Min_Position < Max_Position;
 
     procedure Update (Exists   : Boolean;
-                      Position : PWI4.Microns;
-                      Moving   : Boolean);
+                      Position : Position_Type;
+                      Moving   : Boolean;
+                      Enabled  : Boolean);
 
-  end Focuser;
+  end Position_Control;
 
 
-  procedure Define (Handler      : Focuser_Goto_Handler;
+  package body Position_Control is
+
+    The_Group     : Gui.Group;
+    The_Button    : Gui.Button;
+    The_Requested : Gui.Value_Box;
+    The_Actual    : Gui.Value_Box;
+    The_Slider    : Gui.Track_Bar;
+
+    The_Handler : Goto_Handler;
+    The_Minimum : Position_Type := 0.0;
+    The_Maximum : Position_Type := 0.0;
+    Requested   : Position_Type := 0.0;
+    Actual      : Position_Type := 0.0;
+
+    Is_Available : Boolean := False;
+    Is_Enabled   : Boolean := False;
+    Is_Moving    : Boolean := False;
+
+
+    procedure Show_Symbol is
+    begin
+      if not Is_Available then
+        Gui.Set_Symbol (The_Button, Gui.Empty);
+      elsif Is_Moving then
+        Gui.Set_Symbol (The_Button, Gui.Arrow_Left_Right);
+        Gui.Enable (The_Button);
+      elsif Requested < Actual then
+        Gui.Set_Symbol (The_Button, Gui.Goto_Left);
+        Gui.Enable (The_Button);
+      elsif Requested > Actual then
+        Gui.Set_Symbol (The_Button, Gui.Goto_Right);
+        Gui.Enable (The_Button);
+      else
+        Gui.Set_Symbol (The_Button, Gui.Stop_Symbol);
+        Gui.Disable (The_Button);
+      end if;
+    end Show_Symbol;
+
+
+    procedure Slider_Changed is
+    begin
+      if Is_Available then
+        Requested := Position_Type(Long_Float(The_Minimum) + Long_Float(Gui.Get_Position (The_Slider)) * Step);
+        Gui.Set_Text (The_Requested, Requested'image);
+        Show_Symbol;
+      end if;
+    end Slider_Changed;
+
+
+    procedure Go_To_Position is
+    begin
+      The_Handler (Command_Position_Of (Requested));
+    end Go_To_Position;
+
+
+    procedure Create (Page_Group : Gui.Group) is
+      Value_Field_Size : constant := 50;
+      Position_Group   : Gui.Group;
+    begin
+      The_Group := Gui.Create (Page_Group, Gui.Vertical, Title, Equal_Cells => False);
+      Position_Group := Gui.Create (The_Group, Gui.Horizontal, Equal_Cells => False);
+      The_Button := Gui.Create (Position_Group, Gui.Empty,
+                                Handler     => Go_To_Position'unrestricted_access,
+                                Button_Size => Button_Size);
+      The_Requested := Gui.Create_Value (Position_Group, Minimum_Width => Value_Field_Size);
+      The_Actual := Gui.Create_Value (Position_Group, Minimum_Width => Value_Field_Size);
+      The_Slider := Gui.Create (The_Group, Slider_Changed'unrestricted_access);
+      Gui.Disable (The_Group);
+    end Create;
+
+
+    procedure Install (Handler      : not null Goto_Handler;
+                       Min_Position : Position_Type;
+                       Max_Position : Position_Type) is
+    begin
+      The_Handler := Handler;
+      The_Minimum := Min_Position;
+      The_Maximum := Max_Position;
+      Gui.Define_Range (The_Slider, Positive((Long_Float(The_Maximum) - Long_Float(The_Minimum)) / Step));
+      Gui.Define_Page_Step (The_Slider, Positive(Page_Step / Step));
+    end Install;
+
+
+    procedure Update (Exists   : Boolean;
+                      Position : Position_Type;
+                      Moving   : Boolean;
+                      Enabled  : Boolean) is
+
+      Enable_Group : constant Boolean := Exists and Enabled;
+
+    begin
+      if Exists then
+        if not Is_Available or else Position /= Actual then
+          Actual := Position;
+          Gui.Set_Text (The_Actual, Actual'image);
+        end if;
+        if not Is_Available then
+          if Initialize_To_Actual then
+            Requested := Actual;
+          else
+            Requested := 0.0;
+          end if;
+          Requested := Position_Type'max (The_Minimum, Position_Type'min (Requested, The_Maximum));
+          Gui.Set_Position (The_Slider, Natural((Long_Float(Requested) - Long_Float(The_Minimum)) / Step));
+          Gui.Set_Text (The_Requested, Requested'image);
+        end if;
+      elsif Is_Available then
+        Actual := 0.0;
+        Gui.Set_Text (The_Actual, "");
+        Gui.Set_Text (The_Requested, "");
+      end if;
+      Is_Available := Exists;
+      Is_Moving := Moving;
+      Show_Symbol;
+      if Enable_Group /= Is_Enabled then
+        Is_Enabled := Enable_Group;
+        if Is_Enabled then
+          Gui.Enable (The_Group);
+        else
+          Gui.Disable (The_Group);
+        end if;
+      end if;
+    end Update;
+
+  end Position_Control;
+
+
+  function Command_Position_Of (Position : PWI4.Microns) return PWI4.Microns is
+  begin
+    return Position;
+  end Command_Position_Of;
+
+
+  function Command_Position_Of (Position : Degrees) return PWI4.Degrees is
+  begin
+    return PWI4.Degrees(Position);
+  end Command_Position_Of;
+
+
+  package Focuser is new Position_Control (Title               => "Focuser",
+                                           Position_Type       => PWI4.Microns,
+                                           Step                => PWI4.Microns_Delta,
+                                           Page_Step           => 50.0,
+                                           Initialize_To_Actual => True,
+                                           Command_Position    => PWI4.Microns,
+                                           Goto_Handler        => Focuser_Goto_Handler,
+                                           Command_Position_Of => Command_Position_Of);
+
+  package Rotator is new Position_Control (Title               => "Rotator",
+                                           Position_Type       => Degrees,
+                                           Step                => Degrees_Delta,
+                                           Page_Step           => 10.0,
+                                           Initialize_To_Actual => False,
+                                           Command_Position    => PWI4.Degrees,
+                                           Goto_Handler        => Rotator_Goto_Handler,
+                                           Command_Position_Of => Command_Position_Of);
+
+
+  procedure Define (Handler      : not null Focuser_Goto_Handler;
                     Min_Position : PWI4.Microns;
                     Max_Position : PWI4.Microns) renames Focuser.Install;
 
   procedure Show (Exists   : Boolean;
                   Position : PWI4.Microns;
-                  Moving   : Boolean) renames Focuser.Update;
+                  Moving   : Boolean;
+                  Enabled  : Boolean) renames Focuser.Update;
+
+
+  procedure Define (Handler   : not null Rotator_Goto_Handler;
+                    Min_Angle : Degrees;
+                    Max_Angle : Degrees) renames Rotator.Install;
+
+  procedure Show (Exists   : Boolean;
+                  Position : Degrees;
+                  Slewing  : Boolean;
+                  Enabled  : Boolean) renames Rotator.Update;
 
 
   package body Handbox is
@@ -185,7 +364,7 @@ package body User.Control is
 
     procedure Create (Page_Group : Gui.Group) is
 
-      Speed_Size  : constant := 90;
+      Speed_Size : constant := 90;
 
       Speed      : Gui.Group;
       Directions : Gui.Group;
@@ -293,134 +472,6 @@ package body User.Control is
     end Create;
 
   end M3;
-
-
-  package body Focuser is
-
-    The_Group     : Gui.Group;
-    The_Button    : Gui.Button;
-    The_Requested : Gui.Value_Box;
-    The_Actual    : Gui.Value_Box;
-    The_Slider    : Gui.Track_Bar;
-
-    The_Handler : Focuser_Goto_Handler;
-    The_Minimum : Natural := 0;
-    The_Maximum : Natural := 0;
-    Requested   : Natural := 0;
-    Actual      : Natural := 0;
-
-    Is_Created   : Boolean := False;
-    Is_Installed : Boolean := False;
-    Is_Available : Boolean := False;
-    Is_Moving    : Boolean := False;
-
-    procedure Show_Symbol is
-    begin
-      if not Is_Available then
-        Gui.Set_Symbol (The_Button, Gui.Empty);
-        Gui.Disable (The_Group);
-      elsif Is_Moving then
-        Gui.Set_Symbol (The_Button, Gui.Arrow_Left_Right);
-        Gui.Disable (The_Group);
-      else
-        Gui.Enable (The_Group);
-        if Requested < Actual then
-          Gui.Set_Symbol (The_Button, Gui.Goto_Left);
-          Gui.Enable (The_Button);
-        elsif Requested > Actual then
-          Gui.Set_Symbol (The_Button, Gui.Goto_Right);
-          Gui.Enable (The_Button);
-        else
-          Gui.Set_Symbol (The_Button, Gui.Stop_Symbol);
-          Gui.Disable (The_Button);
-        end if;
-      end if;
-    end Show_Symbol;
-
-
-    procedure Slider_Changed is
-    begin
-      if Is_Available and not Is_Moving then
-        Requested := The_Minimum + Gui.Get_Position (The_Slider);
-        Gui.Set_Text (The_Requested, Natural'image (Requested));
-        Show_Symbol;
-      end if;
-    end Slider_Changed;
-
-
-    procedure Go_To_Position is
-    begin
-      if Is_Available and not Is_Moving and Requested /= Actual then
-        The_Handler (PWI4.Microns (Requested));
-      end if;
-    end Go_To_Position;
-
-
-    procedure Create (Page_Group : Gui.Group) is
-      Value_Field_Size : constant := 50;
-      Position_Group   : Gui.Group;
-    begin
-      The_Group := Gui.Create (Page_Group, Gui.Vertical, "Focuser", Equal_Cells => False);
-      Position_Group := Gui.Create (The_Group, Gui.Horizontal, Equal_Cells => False);
-      The_Button := Gui.Create (Position_Group, Gui.Empty,
-                                Handler     => Go_To_Position'unrestricted_access,
-                                Button_Size => Button_Size);
-      The_Requested := Gui.Create_Value (Position_Group, Minimum_Width => Value_Field_Size);
-      The_Actual := Gui.Create_Value (Position_Group, Minimum_Width => Value_Field_Size);
-      The_Slider := Gui.Create (The_Group, Slider_Changed'unrestricted_access);
-      Gui.Disable (The_Group);
-      Is_Created := True;
-    end Create;
-
-
-    procedure Install (Handler      : Focuser_Goto_Handler;
-                       Min_Position : PWI4.Microns;
-                       Max_Position : PWI4.Microns) is
-      Minimum : constant Natural := Natural (Min_Position);
-      Maximum : constant Natural := Natural (Max_Position);
-    begin
-      if not Is_Created then
-        return;
-      end if;
-      if Handler = null or else Minimum >= Maximum then
-        raise Program_Error;
-      end if;
-      The_Handler := Handler;
-      if not Is_Installed or else Minimum /= The_Minimum or else Maximum /= The_Maximum then
-        The_Minimum := Minimum;
-        The_Maximum := Maximum;
-        Gui.Define_Range (The_Slider, Maximum - Minimum);
-        Is_Installed := True;
-        Is_Available := False;
-      end if;
-    end Install;
-
-
-    procedure Update (Exists   : Boolean;
-                      Position : PWI4.Microns;
-                      Moving   : Boolean) is
-    begin
-      if not Is_Created or else not Is_Installed then
-        return;
-      end if;
-      if Exists then
-        Actual := Natural (Position);
-        Gui.Set_Text (The_Actual, Natural'image (Actual));
-        if not Is_Available then
-          Requested := Natural'max (The_Minimum, Natural'min (Actual, The_Maximum));
-          Gui.Set_Position (The_Slider, Requested - The_Minimum);
-          Gui.Set_Text (The_Requested, Natural'image (Requested));
-        end if;
-      else
-        Gui.Set_Text (The_Actual, "");
-        Gui.Set_Text (The_Requested, "");
-      end if;
-      Is_Available := Exists;
-      Is_Moving := Moving;
-      Show_Symbol;
-    end Update;
-
-  end Focuser;
 
 
   Action_Button  : Gui.Button;
@@ -622,6 +673,7 @@ package body User.Control is
     if Is_Cdk_700 then
       M3.Create (Group);
       Focuser.Create (Group);
+      Rotator.Create (Group);
     end if;
     Button_Group := Gui.Create (Group, Gui.Horizontal);
     Action_Button := Gui.Create (Button_Group, Handler => Handle_Action'access);

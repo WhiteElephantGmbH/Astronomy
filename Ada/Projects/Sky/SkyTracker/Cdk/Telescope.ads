@@ -94,6 +94,8 @@ package Telescope is
     Completion_Time  : Time.Ut;
   end record;
 
+  Rotator_Normal_Position : constant Device.Degrees := 180.0;
+
   type Information_Update_Handler is access procedure;
 
   procedure Start (Update_Handler : Information_Update_Handler);
@@ -115,6 +117,8 @@ package Telescope is
   function Focuser_Max_Position return Device.Microns;
 
   procedure Focuser_Goto (Position : Device.Microns);
+
+  procedure Rotator_Goto (Offset : Device.Degrees);
 
   procedure Evaluate_Focus;
 

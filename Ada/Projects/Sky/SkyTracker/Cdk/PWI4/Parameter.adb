@@ -27,7 +27,6 @@ with Error;
 with Exposure;
 with File;
 with Focus.Parameter;
-with Http_Server.Parameter;
 with Language.Parameter;
 with Moon.Parameter;
 with Network.Tcp;
@@ -130,8 +129,6 @@ package body Parameter is
       Put (Park_Position_Az_Key & "  = " & (if Site.Location = Cdk_West then "255" else "75") & Angle.Degree);
       Put (Focuser_Minimum_Key & "   = 6000");
       Put (Focuser_Maximum_Key & "   = 10000");
-      Put ("");
-      Http_Server.Parameter.Defaults (Put'access, "Handbox", Port => 9000);
       Put ("");
       Sun.Parameter.Defaults (Put'access);
       Put ("");
@@ -275,7 +272,6 @@ package body Parameter is
       Telescope.Define_Park_Position (Section.Direction_Of (Park_Position_Az_Key));
       Telescope.Define_Focuser_Range (Min_Position => Value_Of (Focuser_Minimum_Key),
                                       Max_Position => Value_Of (Focuser_Maximum_Key));
-      Http_Server.Parameter.Define (Handle);
       Sun.Parameter.Define (Handle);
       Moon.Parameter.Define (Handle);
       Remote.Parameter.Define (Handle);

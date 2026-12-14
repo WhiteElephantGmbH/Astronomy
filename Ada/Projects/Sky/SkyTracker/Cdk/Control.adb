@@ -21,7 +21,6 @@ with Error;
 with Gui;
 with Handbox.PWI4;
 with Horizon;
-with Http_Server.PWI4;
 with Name;
 with Neo;
 with Os.Application;
@@ -343,7 +342,6 @@ package body Control is
 
   begin -- Manager
     Log.Write ("manager start");
-    Http_Server.PWI4.Start;
     Handbox.Start (Handbox.PWI4.Handle'access);
     loop
       select Action_Handler.Get (The_Command);
@@ -408,7 +406,6 @@ package body Control is
           Telescope_Information_Is_Handled := True;
         when Close =>
           Handbox.Finish;
-          Http_Server.Shutdown;
           Targets.Stop;
           Telescope.Close;
           exit;
@@ -428,7 +425,6 @@ package body Control is
   when Occurrence: others =>
     Log.Termination (Occurrence);
     Handbox.Finish;
-    Http_Server.Shutdown;
     Targets.Stop;
     Gui.Close;
     Telescope.Close;

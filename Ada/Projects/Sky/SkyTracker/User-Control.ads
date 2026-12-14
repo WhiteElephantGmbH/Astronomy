@@ -39,15 +39,34 @@ package User.Control is
 
   procedure Show (Position : Units.M3_Position);
 
-  type Focuser_Goto_Handler is access procedure (Position : PWI4.Microns); 
+  type Focuser_Goto_Handler is access procedure (Position : PWI4.Microns);
 
-  procedure Define (Handler      : Focuser_Goto_Handler;
+  use type PWI4.Microns;
+
+  procedure Define (Handler      : not null Focuser_Goto_Handler;
                     Min_Position : PWI4.Microns;
-                    Max_Position : PWI4.Microns);
+                    Max_Position : PWI4.Microns) with Pre => Min_Position < Max_Position;
 
   procedure Show (Exists   : Boolean;
                   Position : PWI4.Microns;
-                  Moving   : Boolean);
+                  Moving   : Boolean;
+                  Enabled  : Boolean);
+
+  Degrees_Delta : constant := 0.01;
+  Degrees_Limit : constant := 1000.0 - Degrees_Delta;
+
+  type Degrees is delta Degrees_Delta range -Degrees_Limit .. Degrees_Limit with Small => Degrees_Delta;
+
+  type Rotator_Goto_Handler is access procedure (Position : PWI4.Degrees);
+
+  procedure Define (Handler   : not null Rotator_Goto_Handler;
+                    Min_Angle : Degrees;
+                    Max_Angle : Degrees) with Pre => Min_Angle < Max_Angle;
+
+  procedure Show (Exists   : Boolean;
+                  Position : Degrees;
+                  Slewing  : Boolean;
+                  Enabled  : Boolean);
 
   procedure Show (The_Progress : Progress.Percent);
 

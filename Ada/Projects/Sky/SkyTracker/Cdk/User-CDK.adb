@@ -18,10 +18,12 @@ pragma Style_Astronomy;
 with Ada.Real_Time;
 with Application;
 with Cwe;
+with PWI4;
 with Name.Catalog;
 with Options;
 with Targets.Filter;
 with User.Control;
+with Units;
 
 package body User.CDK is
 
@@ -148,6 +150,11 @@ package body User.CDK is
     end Define_Control_Buttons;
 
     use type Telescope.State;
+    use type PWI4.Degrees;
+    use type Units.M3_Position;
+
+    At_Camera       : constant Boolean := Information.M3.Position = Units.Camera;
+    Normal_Position : constant PWI4.Degrees := Telescope.Rotator_Normal_Position;
 
   begin -- Show
     if (The_Status /= Information.Status) or
@@ -161,7 +168,12 @@ package body User.CDK is
     Control.Show (Information.M3.Position);
     Control.Show (Exists   => Information.Focuser.Exists,
                   Position => Information.Focuser.Position,
-                  Moving   => Information.Focuser.Moving);
+                  Moving   => Information.Focuser.Moving,
+                  Enabled  => At_Camera and Information.Status in Telescope.Is_Tracking);
+    Control.Show (Exists   => Information.Focuser.Exists,
+                  Position => User.Control.Degrees(Information.Rotator.Mech_Position - Normal_Position),
+                  Slewing  => Information.Rotator.Slewing,
+                  Enabled  => At_Camera and Information.Status in Telescope.Stopped | Telescope.Is_Tracking);
     Gui.Set_Status_Line (Information.Status'img);
   end Show;
 
@@ -200,6 +212,7 @@ package body User.CDK is
 
     procedure Create_Interface is
       Dummy_Page : Gui.Page;
+      use type User.Control.Degrees;
     begin
       Name.Catalog.Create_Menu (Define_Catalog_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
@@ -208,6 +221,9 @@ package body User.CDK is
       Control.Define (Telescope.Focuser_Goto'access,
                       Telescope.Focuser_Min_Position,
                       Telescope.Focuser_Max_Position);
+      Control.Define (Telescope.Rotator_Goto'access,
+                      Min_Angle => -60.0,
+                      Max_Angle => 60.0);
       The_Startup_Handler.all;
     exception
     when Item: others =>

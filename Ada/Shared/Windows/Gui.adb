@@ -2980,6 +2980,43 @@ package body Gui is
   end Status_Line_Proc;
 
 
+  function Track_Bar_Proc (Hwnd    : Win32.Windef.HWND;
+                           Message : Win32.UINT;
+                           Wparam  : Win32.WPARAM;
+                           Lparam  : Win32.LPARAM;
+                           Id      : System.Address;
+                           Data    : System.Address) return Win32.LRESULT
+    with Convention => Stdcall;
+
+
+  function Track_Bar_Proc (Hwnd    : Win32.Windef.HWND;
+                           Message : Win32.UINT;
+                           Wparam  : Win32.WPARAM;
+                           Lparam  : Win32.LPARAM;
+                           Id      : System.Address;
+                           Data    : System.Address) return Win32.LRESULT is
+    use type Win32.UINT;
+    use type Win32.WPARAM;
+    Item : constant Child_Information_Ptr := Child_Information_Ptr (Child_Information_Conversion.To_Pointer (Data));
+    Vk_Prior : constant Win32.WPARAM := 16#21#;
+    Vk_Next  : constant Win32.WPARAM := 16#22#;
+    Ignored  : Win32.BOOL with Unreferenced;
+  begin
+    if Message = Wm_Nc_Destroy then
+      Ignored := Remove_Window_Subclass (Hwnd, Track_Bar_Proc'access, Id);
+    elsif Item.Track_Direction = Horizontal and then
+      (Message = Win32.Winuser.WM_KEYDOWN or Message = Win32.Winuser.WM_KEYUP)
+    then
+      if Wparam = Vk_Prior then
+        return Def_Subclass_Proc (Hwnd, Message, Vk_Next, Lparam);
+      elsif Wparam = Vk_Next then
+        return Def_Subclass_Proc (Hwnd, Message, Vk_Prior, Lparam);
+      end if;
+    end if;
+    return Def_Subclass_Proc (Hwnd, Message, Wparam, Lparam);
+  end Track_Bar_Proc;
+
+
   function Surface_Proc (Hwnd    : Win32.Windef.HWND;
                          Message : Win32.UINT;
                          Wparam  : Win32.WPARAM;
@@ -3478,6 +3515,16 @@ package body Gui is
         use type Win32.BOOL;
       begin
         if Set_Window_Subclass (The_Child.The_Handle, List_View_Proc'access,
+                                System.Null_Address, The_Child.all'address) = Win32.FALSE then
+          raise Program_Error;
+        end if;
+      end;
+    end if;
+    if The_Child.The_Kind = Track_Bar_Child then
+      declare
+        use type Win32.BOOL;
+      begin
+        if Set_Window_Subclass (The_Child.The_Handle, Track_Bar_Proc'access,
                                 System.Null_Address, The_Child.all'address) = Win32.FALSE then
           raise Program_Error;
         end if;
@@ -5633,6 +5680,14 @@ package body Gui is
     Position := Get_Position (Bar);
     Set_Position (Bar, Position);
   end Define_Limits;
+
+
+  procedure Define_Page_Step (Bar  : Track_Bar;
+                              Step : Positive) is
+    Tbm_Setpagesize : constant := 16#0415#;
+  begin
+    Send_Message (Bar.Ptr.The_Handle, Tbm_Setpagesize, 0, Win32.LPARAM(Step));
+  end Define_Page_Step;
 
 
   procedure Define_Tic_Frequency (Bar       : Track_Bar;

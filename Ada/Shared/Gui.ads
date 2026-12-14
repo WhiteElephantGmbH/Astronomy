@@ -602,6 +602,9 @@ package Gui is
                            Minimum : Natural;
                            Maximum : Natural);
 
+  procedure Define_Page_Step (Bar  : Track_Bar;
+                              Step : Positive);
+
   procedure Define_Tic_Frequency (Bar       : Track_Bar;
                                   Frequency : Natural);
 

@@ -23,14 +23,12 @@ with Error;
 with Focus;
 with Focuser.IRF90;
 with Gui;
-with Http_Server.PWI4;
 with Input;
 with Neo;
 with Objects;
 with Parameter;
 with Picture;
 with Remote;
-with Text;
 with Site;
 with Stellarium;
 with Sun;
@@ -43,8 +41,6 @@ with User;
 package body Telescope is
 
   package Log is new Traces ("Telescope");
-
-  package Server renames Http_Server.PWI4;
 
   package Mount renames Device.Mount;
 
@@ -87,10 +83,6 @@ package body Telescope is
 
     entry Auto_Focus;
 
-    entry Rotator_Goto_Field (The_Angle : Device.Degrees);
-
-    entry Rotator_Goto_Mech (The_Position : Device.Degrees);
-
     entry Rotator_Goto (The_Offset : Device.Degrees);
 
     entry New_Mount_State (New_State : Mount.State);
@@ -116,56 +108,11 @@ package body Telescope is
   end Focuser_Goto;
 
 
-  procedure Rotator_Goto_Field_Angle (Item : Server.Degrees) is
+
+  procedure Rotator_Goto (Offset : Device.Degrees) is
   begin
-    Control.Rotator_Goto_Field (The_Angle => Device.Degrees(Item));
-  end Rotator_Goto_Field_Angle;
-
-
-  procedure Rotator_Goto_Mech_Position (Item : Server.Degrees) is
-  begin
-    Control.Rotator_Goto_Mech (The_Position => Device.Degrees(Item));
-  end Rotator_Goto_Mech_Position;
-
-
-  procedure Rotator_Goto_Offset (Item : Server.Degrees) is
-  begin
-    Control.Rotator_Goto (The_Offset => Device.Degrees(Item));
-  end Rotator_Goto_Offset;
-
-
-  procedure Set_Server_Information (The_Data : Data) is
-
-    function Control_Data return Http_Server.Control_Data is
-      ((Window_Minimized => User.Window_Minimized));
-
-    function Server_Mount_Data return Server.Mount_Data is
-      (if The_Data.Status > Homing then
-        (Exists       => True,
-         Axis0        => Server.Degrees(The_Data.Mount.Axis0),
-         Axis1        => Server.Degrees(The_Data.Mount.Axis1),
-         Model_Points => Natural(The_Data.Mount.Model_Points))
-       else
-         (others => <>));
-
-    function Server_Rotator_Data return Server.Rotator_Data is
-     ((Exists             => The_Data.Focuser.Exists,
-       Moving             => The_Data.Rotator.Moving,
-       Slewing            => The_Data.Rotator.Slewing,
-       Mech_Position      => Server.Degrees(The_Data.Rotator.Mech_Position),
-       Field_Angle        => Server.Degrees(The_Data.Rotator.Field_Angle),
-       Goto_Field_Angle   => Rotator_Goto_Field_Angle'access,
-       Goto_Mech_Position => Rotator_Goto_Mech_Position'access,
-       Goto_Offset        => Rotator_Goto_Offset'access));
-
-  begin -- Set_Server_Information
-    Http_Server.Set (Control_Data);
-    Server.Set_State (Text.Legible_Of (The_Data.Status'image));
-    Server.Set_Moving (Speed => The_Data.Moving_Speed);
-    Server.Set (Position => Server.Mirror_Position'val(Device.M3.Position'pos(The_Data.M3.Position)));
-    Server.Set (Server_Mount_Data);
-    Server.Set (Server_Rotator_Data);
-  end Set_Server_Information;
+    Control.Rotator_Goto (Offset);
+  end Rotator_Goto;
 
 
   procedure Mount_State_Handler (New_State : Mount.State) is
@@ -382,6 +329,8 @@ package body Telescope is
     The_Mount_State   : Mount.State := Mount.Unknown;
     The_M3_Position   : M3.Position := Units.Unknown;
 
+    The_Rotator_Offset : Device.Degrees := 0.0;
+
     use type PWI4_Focuser.State;
     use type Mount.State;
 
@@ -588,6 +537,15 @@ package body Telescope is
     begin
       Set_Moving_Speed (Moving_Index + Increment);
     end Change_Moving_Speed;
+
+
+    procedure Enable_Derotation is
+    begin
+      if The_State = Tracking then
+        Rotator.Goto_Field (Rotator.Field_Angle);
+      end if;
+    end Enable_Derotation;
+
 
     procedure Follow_New_Target is
       use type Angle.Value;
@@ -808,7 +766,8 @@ package body Telescope is
       M3.Turn_To_Occular;
       Mount.Find_Home (The_Completion_Time);
       PWI4_Focuser.Go_To (PWI4_Focuser.Stored_Position);
-      Rotator.Goto_Mech (180.0);
+      The_Rotator_Offset := 0.0;
+      Rotator.Goto_Mech (Rotator_Normal_Position);
       The_State := Homing;
     end Find_Home_And_Set_Defaults;
 
@@ -895,11 +854,15 @@ package body Telescope is
   --=============
 
     procedure Set_Tracking is
+      use type Units.M3_Position;
     begin
       if Is_Fast_Tracking then
         The_State := Following;
       else
         The_State := Tracking;
+        if The_M3_Position = Units.Camera then
+          Rotator.Goto_Field (Rotator.Field_Angle);
+        end if;
       end if;
     end Set_Tracking;
 
@@ -1437,15 +1400,13 @@ package body Telescope is
       end case;
     end Focusing_State;
 
+
     Has_New_Data : Boolean := True;
 
     The_Next_Time : Ada.Real_Time.Time;
 
-    Undefined_Offset : constant Device.Degrees := Device.Degrees'first;
-
-    Last_Rotator_Offset : Device.Degrees := Undefined_Offset;
-
     use type Ada.Real_Time.Time;
+    use type M3.Position;
     use type Device.Degrees;
 
   begin -- Control_Task
@@ -1504,21 +1465,9 @@ package body Telescope is
           accept Auto_Focus;
           The_Event := Start_Auto_Focus;
         or
-          accept Rotator_Goto_Field (The_Angle : Device.Degrees) do
-            Last_Rotator_Offset := Undefined_Offset;
-            Rotator.Goto_Field (The_Angle);
-          end Rotator_Goto_Field;
-        or
-          accept Rotator_Goto_Mech (The_Position : Device.Degrees) do
-            Last_Rotator_Offset := Undefined_Offset;
-            Rotator.Goto_Mech (The_Position);
-          end Rotator_Goto_Mech;
-        or
           accept Rotator_Goto (The_Offset : Device.Degrees) do
-            if The_Offset /= 0.0 or The_Offset /= Last_Rotator_Offset then
-              Last_Rotator_Offset := The_Offset;
-              Rotator.Go_To (The_Offset);
-            end if;
+            The_Rotator_Offset := The_Offset;
+            Rotator.Goto_Mech (Rotator_Normal_Position + The_Offset);
           end Rotator_Goto;
         or
           accept Execute (The_Command : Command) do
@@ -1553,9 +1502,6 @@ package body Telescope is
             when Mount.Stopped =>
               The_Event := Mount_Stopped;
             when Mount.Approaching =>
-             if not (The_State in Positioning | Parking) then
-                Last_Rotator_Offset := Undefined_Offset;
-              end if;
               Mount.Confirm_Goto;
               The_Event := Mount_Approach;
               Mount_Is_Stopped := False;
@@ -1587,8 +1533,15 @@ package body Telescope is
           accept New_M3_Position (New_Position : M3.Position) do
             Log.Write ("M3 Position " & New_Position'img);
             The_M3_Position := New_Position;
-            Last_Rotator_Offset := Undefined_Offset;
             Has_New_Data := True;
+            case The_M3_Position is
+            when Units.Camera =>
+              Enable_Derotation;
+            when Units.Ocular =>
+              Rotator.Goto_Mech (Rotator_Normal_Position + The_Rotator_Offset);
+            when others =>
+              null;
+            end case;
           end New_M3_Position;
         or
           accept Get (The_Data : out Data) do
@@ -1629,7 +1582,6 @@ package body Telescope is
             The_Data.Target_Lost := Target_Is_Lost;
             Target_Is_Lost := False;
             The_Data.Moving_Speed := Moving_Speeds(Moving_Index);
-            Set_Server_Information (The_Data);
           end Get;
         or
           delay until The_Next_Time;
