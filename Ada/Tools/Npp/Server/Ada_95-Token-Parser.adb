@@ -7883,6 +7883,23 @@ package body Ada_95.Token.Parser is
               Data.New_Formal_Access_Type (Id         => Defining_Identifier,
                                            To_Type    => Subtype_Indication_Part ((Data.Unit_Handle(Parameters), null)),
                                            Parameters => Parameters);
+            when Lexical.Is_Protected =>
+              case Next_Token.Element is
+              when Lexical.Is_Function | Lexical.Is_Procedure =>
+                Data.New_Formal_Protected_Subprogram_Access_Type
+                  (Id         => Defining_Identifier,
+                   Profile    => Subprogram_Profile (Data.Unit_Handle(Parameters),
+                                                     Parsed_Element_Is (Lexical.Is_Function)),
+                   Parameters => Parameters);
+              when others =>
+                Syntax_Error;
+              end case;
+            when Lexical.Is_Function | Lexical.Is_Procedure =>
+              Data.New_Formal_Subprogram_Access_Type
+                (Id         => Defining_Identifier,
+                 Profile    => Data.Used (Subprogram_Profile (Data.Unit_Handle(Parameters),
+                                                              Parsed_Element_Is (Lexical.Is_Function))),
+                 Parameters => Parameters);
             when others =>
               Not_Implemented ("Generic_Formal_Part (formal_access_type_definition)");
             end case;

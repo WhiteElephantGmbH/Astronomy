@@ -4764,6 +4764,31 @@ package body Ada_95.Token.Data is
   end New_Formal_Access_Type;
 
 
+  procedure New_Formal_Subprogram_Access_Type (Id         : Identifier_Handle;
+                                               Profile    : Subprogram_Profile;
+                                               Parameters : Formal_Block_Handle) is
+  begin
+    Declare_Formal_Type (To   => Parameters,
+                         Item => new Subprogram_Access_Type'(Location    => Id,
+                                                             Is_Used     => False,
+                                                             Parent      => Unit_Handle(Parameters),
+                                                             Parent_Type => null,
+                                                             Profile     => Profile));
+  end New_Formal_Subprogram_Access_Type;
+
+  procedure New_Formal_Protected_Subprogram_Access_Type (Id         : Identifier_Handle;
+                                                         Profile    : Subprogram_Profile;
+                                                         Parameters : Formal_Block_Handle) is
+  begin
+    Declare_Formal_Type (To   => Parameters,
+                         Item => new Protected_Subprogram_Access_Type'(Location    => Id,
+                                                                       Is_Used     => False,
+                                                                       Parent      => Unit_Handle(Parameters),
+                                                                       Parent_Type => null,
+                                                                       Profile     => Profile));
+  end New_Formal_Protected_Subprogram_Access_Type;
+
+
   procedure New_Formal_Array_Type (Id         : Identifier_Handle;
                                    Definition : Array_Definition_Handle;
                                    Parameters : Formal_Block_Handle) is

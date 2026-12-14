@@ -1485,6 +1485,15 @@ package Ada_95.Token.Data is
                                     To_Type    : Data_Handle;
                                     Parameters : Formal_Block_Handle);
 
+  procedure New_Formal_Subprogram_Access_Type (Id         : Identifier_Handle;
+                                               Profile    : Subprogram_Profile;
+                                               Parameters : Formal_Block_Handle);
+
+  procedure New_Formal_Protected_Subprogram_Access_Type (Id         : Identifier_Handle;
+                                                         Profile    : Subprogram_Profile;
+                                                         Parameters : Formal_Block_Handle);
+
+
   procedure New_Formal_Array_Type (Id         : Identifier_Handle;
                                    Definition : Array_Definition_Handle;
                                    Parameters : Formal_Block_Handle);
