@@ -282,6 +282,11 @@ package body Telescope is
   end Define_Focuser_Range;
 
 
+  function Focuser_Min_Position return Device.Microns is (Min_Fucuser_Position);
+
+  function Focuser_Max_Position return Device.Microns is (Max_Fucuser_Position);
+
+
   function Defined_Camera return Boolean is
   begin
     if Targets.Defined_Camera then

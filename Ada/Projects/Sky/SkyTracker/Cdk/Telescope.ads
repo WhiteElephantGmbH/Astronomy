@@ -110,6 +110,10 @@ package Telescope is
   procedure Define_Focuser_Range (Min_Position : Device.Microns;
                                   Max_Position : Device.Microns);
 
+  function Focuser_Min_Position return Device.Microns;
+
+  function Focuser_Max_Position return Device.Microns;
+
   procedure Focuser_Goto (Position : Device.Microns);
 
   procedure Evaluate_Focus;

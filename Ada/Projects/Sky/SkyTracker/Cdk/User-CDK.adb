@@ -159,6 +159,9 @@ package body User.CDK is
     end if;
     Control.Show (Information.Moving_Speed);
     Control.Show (Information.M3.Position);
+    Control.Show (Exists   => Information.Focuser.Exists,
+                  Position => Information.Focuser.Position,
+                  Moving   => Information.Focuser.Moving);
     Gui.Set_Status_Line (Information.Status'img);
   end Show;
 
@@ -202,6 +205,9 @@ package body User.CDK is
       Targets.Filter.Create_Menu (Update_Signal'access);
       Options.Create_Menu;
       Control.Define_Page (Gui.Create (Dummy_Page, "Control"));
+      Control.Define (Telescope.Focuser_Goto'access,
+                      Telescope.Focuser_Min_Position,
+                      Telescope.Focuser_Max_Position);
       The_Startup_Handler.all;
     exception
     when Item: others =>

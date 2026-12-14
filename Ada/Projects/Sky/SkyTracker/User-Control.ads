@@ -17,6 +17,7 @@ pragma Style_Astronomy;
 
 with Angle;
 with Progress;
+with PWI4;
 with Units;
 
 package User.Control is
@@ -37,6 +38,16 @@ package User.Control is
   procedure Show (Moving_Speed : Angle.Value);
 
   procedure Show (Position : Units.M3_Position);
+
+  type Focuser_Goto_Handler is access procedure (Position : PWI4.Microns); 
+
+  procedure Define (Handler      : Focuser_Goto_Handler;
+                    Min_Position : PWI4.Microns;
+                    Max_Position : PWI4.Microns);
+
+  procedure Show (Exists   : Boolean;
+                  Position : PWI4.Microns;
+                  Moving   : Boolean);
 
   procedure Show (The_Progress : Progress.Percent);
 
