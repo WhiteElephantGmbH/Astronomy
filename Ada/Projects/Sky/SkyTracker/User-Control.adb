@@ -227,31 +227,14 @@ package body User.Control is
     return Position;
   end Command_Position_Of;
 
-
-  function Command_Position_Of (Position : Degrees) return PWI4.Degrees is
-  begin
-    return PWI4.Degrees(Position);
-  end Command_Position_Of;
-
-
-  package Focuser is new Position_Control (Title               => "Focuser",
-                                           Position_Type       => PWI4.Microns,
-                                           Step                => PWI4.Microns_Delta,
-                                           Page_Step           => 50.0,
+  package Focuser is new Position_Control (Title                => "Focuser",
+                                           Position_Type        => PWI4.Microns,
+                                           Step                 => PWI4.Microns_Delta,
+                                           Page_Step            => 50.0,
                                            Initialize_To_Actual => True,
-                                           Command_Position    => PWI4.Microns,
-                                           Goto_Handler        => Focuser_Goto_Handler,
-                                           Command_Position_Of => Command_Position_Of);
-
-  package Rotator is new Position_Control (Title               => "Rotator",
-                                           Position_Type       => Degrees,
-                                           Step                => Degrees_Delta,
-                                           Page_Step           => 10.0,
-                                           Initialize_To_Actual => False,
-                                           Command_Position    => PWI4.Degrees,
-                                           Goto_Handler        => Rotator_Goto_Handler,
-                                           Command_Position_Of => Command_Position_Of);
-
+                                           Command_Position     => PWI4.Microns,
+                                           Goto_Handler         => Focuser_Goto_Handler,
+                                           Command_Position_Of  => Command_Position_Of);
 
   procedure Define (Handler      : not null Focuser_Goto_Handler;
                     Min_Position : PWI4.Microns;
@@ -262,6 +245,20 @@ package body User.Control is
                   Moving   : Boolean;
                   Enabled  : Boolean) renames Focuser.Update;
 
+
+  function Command_Position_Of (Position : Degrees) return PWI4.Degrees is
+  begin
+    return PWI4.Degrees(Position);
+  end Command_Position_Of;
+
+  package Rotator is new Position_Control (Title                => "Rotator",
+                                           Position_Type        => Degrees,
+                                           Step                 => Degrees_Delta,
+                                           Page_Step            => 10.0,
+                                           Initialize_To_Actual => False,
+                                           Command_Position     => PWI4.Degrees,
+                                           Goto_Handler         => Rotator_Goto_Handler,
+                                           Command_Position_Of  => Command_Position_Of);
 
   procedure Define (Handler   : not null Rotator_Goto_Handler;
                     Min_Angle : Degrees;
