@@ -34,6 +34,10 @@ private package Gui.Layout is
 
   function Is_Enabled (Item : Element) return Boolean;
 
+  procedure Set_Hidden (Item : Element; Hidden : Boolean);
+
+  function Is_Hidden (Item : Element) return Boolean;
+
   procedure Align_Title (Row : Element);
 
   function Minimum (Item : Element) return Size;
@@ -47,6 +51,7 @@ private
   type Node is record
     Is_Group     : Boolean := False;
     Enabled      : Boolean := True;
+    Hidden       : Boolean := False;
     Has_Title    : Boolean := False;
     Arrangement  : Direction := Vertical;
     Gap          : Natural := 0;

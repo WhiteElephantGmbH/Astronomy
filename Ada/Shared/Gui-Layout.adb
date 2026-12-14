@@ -74,6 +74,35 @@ package body Gui.Layout is
   end Is_Enabled;
 
 
+  procedure Set_Hidden (Item : Element; Hidden : Boolean) is
+  begin
+    Item.Hidden := Hidden;
+  end Set_Hidden;
+
+
+  function Is_Hidden (Item : Element) return Boolean is
+    Ancestor : Element := Item;
+  begin
+    while Ancestor /= null loop
+      if Ancestor.Hidden then
+        return True;
+      end if;
+      Ancestor := Ancestor.Parent;
+    end loop;
+    return False;
+  end Is_Hidden;
+
+
+  function Visible_From (Item : Element) return Element is
+    Result : Element := Item;
+  begin
+    while Result /= null and then Result.Hidden loop
+      Result := Result.Next;
+    end loop;
+    return Result;
+  end Visible_From;
+
+
   procedure Align_Title (Row : Element) is
   begin
     if not Row.Is_Group or else Row.Arrangement /= Horizontal or else Row.First = null then
@@ -93,7 +122,7 @@ package body Gui.Layout is
     then
       Peer := Row.Parent.First;
       while Peer /= null loop
-        if Peer.Has_Title then
+        if not Peer.Hidden and then Peer.Has_Title then
           Width := Natural'max (Width, Peer.First.Required.Width);
         end if;
         Peer := Peer.Next;
@@ -146,7 +175,7 @@ package body Gui.Layout is
 
   function Minimum (Item : Element) return Size is
     Outer         : constant Size := Margins (Item);
-    Child_Element : Element := Item.First;
+    Child_Element : Element := Visible_From (Item.First);
     Count         : Natural := 0;
     Total         : Natural := 0;
     Largest       : Natural := 0;
@@ -172,7 +201,7 @@ package body Gui.Layout is
       Total := Total + Along (Required, Item.Arrangement);
       Largest := Natural'max (Largest, Along (Required, Item.Arrangement));
       Cross := Natural'max (Cross, Across (Required, Item.Arrangement));
-      Child_Element := Child_Element.Next;
+      Child_Element := Visible_From (Child_Element.Next);
     end loop;
     if Item.Equal_Cells then
       Total := Count * Largest;
@@ -200,7 +229,7 @@ package body Gui.Layout is
 
     Required      : constant Size := Minimum (Item);
     Outer         : constant Size := Margins (Item);
-    Child_Element : Element := Item.First;
+    Child_Element : Element := Visible_From (Item.First);
     Count         : Natural := 0;
     Total_Weight  : Natural := 0;
     Largest       : Natural := 0;
@@ -241,10 +270,10 @@ package body Gui.Layout is
         The_Child.Arrangement = Item.Arrangement and then not The_Child.Equal_Cells
       then
         -- A fixed group may need extra space to fit its aspect-constrained children.
-        Member := The_Child.First;
+        Member := Visible_From (The_Child.First);
         while Member /= null loop
           Result := Result + Capacity (Member, Cross_Size - Across (Margins (The_Child), Item.Arrangement));
-          Member := Member.Next;
+          Member := Visible_From (Member.Next);
         end loop;
       end if;
       return Result;
@@ -274,7 +303,7 @@ package body Gui.Layout is
       Child_Size := Minimum (Child_Element);
       Total := Total + Along (Child_Size, Item.Arrangement);
       Largest := Natural'max (Largest, Along (Child_Size, Item.Arrangement));
-      Child_Element := Child_Element.Next;
+      Child_Element := Visible_From (Child_Element.Next);
     end loop;
     if Item.Equal_Cells then
       Total := Count * Largest;
@@ -286,19 +315,19 @@ package body Gui.Layout is
     end if;
     Extra := Available - Total;
     if not Item.Equal_Cells then
-      Child_Element := Item.First;
+      Child_Element := Visible_From (Item.First);
       while Child_Element /= null loop
         if Child_Element.Aspect_Ratio > 0.0 or else Child_Element.Weight = 0 then
           Reserved := Reserved + Natural'min (Extra - Reserved, Capacity (Child_Element, Cross));
         else
           Total_Weight := Total_Weight + Child_Element.Weight;
         end if;
-        Child_Element := Child_Element.Next;
+        Child_Element := Visible_From (Child_Element.Next);
       end loop;
     end if;
     Extra := Extra - Reserved;
     Limit := Reserved;
-    Child_Element := Item.First;
+    Child_Element := Visible_From (Item.First);
     while Child_Element /= null loop
       if Item.Equal_Cells then
         Extent := Largest;
@@ -330,7 +359,7 @@ package body Gui.Layout is
                        Height => Extent);
       end if;
       Arrange (Child_Element, Child_Area);
-      Child_Element := Child_Element.Next;
+      Child_Element := Visible_From (Child_Element.Next);
       if Child_Element /= null then
         Offset := Offset + Extent + Item.Gap;
       end if;

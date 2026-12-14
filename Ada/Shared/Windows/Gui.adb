@@ -1576,7 +1576,7 @@ package body Gui is
         return;
       end if;
       Position_Frames (Child.Next_Sibling);
-      if Child.Is_Frame then
+      if Child.Is_Frame and then not Layout.Is_Hidden (Child.Layout_Node) then
         declare
           R : constant Layout.Rectangle := Layout.Bounds (Child.Layout_Node);
         begin
@@ -1622,7 +1622,7 @@ package body Gui is
       if Item.Layout_Node = null then
         raise Program_Error with "stage 2: only grouped buttons supported";
       end if;
-      if not Item.Is_Frame then
+      if not Item.Is_Frame and then not Layout.Is_Hidden (Item.Layout_Node) then
         declare
           R : Layout.Rectangle := Layout.Bounds (Item.Layout_Node);
         begin
@@ -1964,7 +1964,7 @@ package body Gui is
     The_Child := The_Page.First_Child;
     loop
       exit when The_Child = null;
-      if not The_Child.Is_Hidden then
+      if not The_Child.Is_Hidden and then not Layout.Is_Hidden (The_Child.Layout_Node) then
         Unused := Win32.Winuser.ShowWindow(The_Child.The_Handle, Win32.Winuser.SW_SHOW);
       end if;
       The_Child := The_Child.Next_Sibling;
@@ -6203,6 +6203,42 @@ package body Gui is
   end Update_Enabled_Controls;
 
 
+  procedure Set_Hidden (Item : Group; Hidden : Boolean) is
+    The_Child : Child_Information_Ptr := Item.Owner.First_Child;
+    Unused    : Win32.BOOL with Unreferenced;
+  begin
+    Layout.Set_Hidden (Item.Node, Hidden);
+    if Item.Owner = Current_Page then
+      while The_Child /= null loop
+        if The_Child.Is_Hidden or else Layout.Is_Hidden (The_Child.Layout_Node) then
+          Unused := Win32.Winuser.ShowWindow (The_Child.The_Handle, Win32.Winuser.SW_HIDE);
+        end if;
+        The_Child := The_Child.Next_Sibling;
+      end loop;
+      Redraw_Main_Window;
+      Make_Visible (Item.Owner);
+    end if;
+  end Set_Hidden;
+
+
+  procedure Hide (Item : Group) is
+  begin
+    Set_Hidden (Item, True);
+  end Hide;
+
+
+  procedure Show (Item : Group) is
+  begin
+    Set_Hidden (Item, False);
+  end Show;
+
+
+  function Is_Hidden (Item : Group) return Boolean is
+  begin
+    return Layout.Is_Hidden (Item.Node);
+  end Is_Hidden;
+
+
   procedure Enable (Item : Group) is
   begin
     Layout.Set_Enabled (Item.Node, True);
@@ -6287,7 +6323,7 @@ package body Gui is
   begin
     if The_Child.Is_Hidden then
       Decrement (The_Child.Parent_Page.Population(The_Child.The_Kind));
-      if The_Child.Parent_Page = Current_Page then
+      if The_Child.Parent_Page = Current_Page and then not Layout.Is_Hidden (The_Child.Layout_Node) then
         Unused := Win32.Winuser.ShowWindow(The_Child.The_Handle, Win32.Winuser.SW_SHOW);
       end if;
       The_Child.Is_Hidden := False;

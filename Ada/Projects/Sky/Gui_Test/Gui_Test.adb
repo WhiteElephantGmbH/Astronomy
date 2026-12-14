@@ -713,12 +713,27 @@ procedure Gui_Test is
   end Toggle_Up;
 
 
+  procedure Toggle_Visibility (Item : Gui.Group) is
+  begin
+    if Gui.Is_Hidden (Item) then
+      Gui.Show (Item);
+    else
+      Gui.Hide (Item);
+    end if;
+  end Toggle_Visibility;
+
+
   procedure Toggle_Group (Item : Gui.Information) is
   begin
     case Gui.Value_Of (Item) is
     when 1 => Toggle_Handbox;
     when 2 => Toggle_Directions;
     when 3 => Toggle_Up;
+    when 4 => Toggle_Visibility (Handbox);
+    when 5 => Toggle_Visibility (Direction_Buttons);
+    when 6 => Toggle_Visibility (Speed);
+    when 7 => Toggle_Visibility (Slider_Group);
+    when 8 => Toggle_Visibility (Vertical_Group);
     when others => raise Program_Error;
     end case;
   end Toggle_Group;
@@ -745,6 +760,16 @@ procedure Gui_Test is
                                    Gui.Information_Of (2));
       Unused := Gui.Add_Menu_Item ("Toggle Up", Tests, Toggle_Group'unrestricted_access,
                                    Gui.Information_Of (3));
+      Unused := Gui.Add_Menu_Item ("Show/Hide Handbox", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (4));
+      Unused := Gui.Add_Menu_Item ("Show/Hide Directions", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (5));
+      Unused := Gui.Add_Menu_Item ("Show/Hide Speed", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (6));
+      Unused := Gui.Add_Menu_Item ("Show/Hide Horizontal Slider", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (7));
+      Unused := Gui.Add_Menu_Item ("Show/Hide Tones", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (8));
     end;
     Handbox := Gui.Create (Page, "Handbox");
     Speed := Gui.Create (Handbox, Gui.Horizontal, Equal_Cells => False, Title => "Speed");
