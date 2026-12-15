@@ -23,8 +23,6 @@ with File;
 with Focus;
 with Focuser.HPS;
 with Focuser_Client;
-with Handbox.HPS;
-with Http_Server.HPS;
 with Input;
 with Picture;
 with Remote;
@@ -40,8 +38,6 @@ package body Telescope is
   package Log is new Traces ("Telescope");
 
   package RT renames Ada.Real_Time;
-
-  package Server renames Http_Server.HPS;
 
   subtype Command is Input.Mount_Command;
 
@@ -87,27 +83,6 @@ package body Telescope is
   Signal_Information_Update : Information_Update_Handler;
 
 
-  procedure Set_Server_Information (The_Data : Data) is
-
-    function Control_Data return Http_Server.Control_Data is
-      ((Window_Minimized => User.Window_Minimized));
-
-    function Mount_Data return Server.Mount_Data is
-      (if not (The_Data.Status in Disconnected | Unknown) then
-         (Exists => True)
-       else
-         (others => <>));
-
-  begin -- Set_Server_Information
-    Http_Server.Set (Control_Data);
-    Server.Set_Moving (Speed => The_Data.To_Display.Moving_Speed);
-    Server.Set (Mount_Data);
-    if Focuser_Client.Server_Exists then
-      Server.Set (Focuser_Client.Actual_Data);
-    end if;
-  end Set_Server_Information;
-
-
   procedure Execute (The_Command : Input.Command) is
   begin
     case The_Command is
@@ -126,7 +101,6 @@ package body Telescope is
     Camera.Start;
     if Focuser_Client.Server_Exists then
       Focus.Start (Focuser.HPS.New_Device, Ten_Micron.Is_Simulation_Mode);
-      Handbox.Start (Handbox.HPS.Handle'access);
     end if;
     Input.Open (Execute'access);
     Signal_Information_Update := Update_Handler;
@@ -920,7 +894,6 @@ package body Telescope is
                          To_Setup => (Align_Points      => Alignment.Star_Count,
                                       Alignment_Info    => Alignment.Info,
                                       Picture_Direction => The_Picture_Direction));
-            Set_Server_Information (The_Data);
           end Get;
         or
           delay until Time.In_Future (0.5);
@@ -934,7 +907,6 @@ package body Telescope is
     end loop;
     Input.Close;
     if Focuser_Client.Server_Exists then
-      Handbox.Finish;
       Focus.Finish;
     end if;
     Camera.Finish;
@@ -944,7 +916,6 @@ package body Telescope is
     Log.Termination (Item);
     Input.Close;
     if Focuser_Client.Server_Exists then
-      Handbox.Finish;
       Focus.Finish;
     end if;
     Camera.Finish;

@@ -49,7 +49,7 @@ package Input is
 
   procedure Open (Execute : access procedure (Item : Command));
 
-  type Source is (Handbox, Server, Gui);
+  type Source is (Handbox, Gui);
 
   procedure Put (The_Command : Command;
                  From        : Source);
