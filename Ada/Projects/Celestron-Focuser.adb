@@ -127,7 +127,6 @@ package body Celestron.Focuser is
   function Speed return Rate is
     The_Rate : Rate;
   begin
-    The_Control.Request_Position;
     The_Control.Get_Speed (The_Rate);
     return The_Rate;
   end Speed;

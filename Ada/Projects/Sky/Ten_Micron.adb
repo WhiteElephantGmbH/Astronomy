@@ -1027,7 +1027,7 @@ package body Ten_Micron is
     Sideral_Tracking_Rate : constant Angle.Degrees := 15.0 / 3600.0; -- per second
     use type Angle.Value;
   begin
-    if The_Moving_Index = 0 then
+    if The_Moving_Index = Undefined then
       return Angle.Zero;
     elsif The_Moving_Index = Moving_Factors'last then
       return The_Maximum_Moving_Rate;

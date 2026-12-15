@@ -214,7 +214,7 @@ package body User.CDK is
       Name.Catalog.Create_Menu (Define_Catalog_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
       Options.Create_Menu;
-      Control.Define_Page (Gui.Create (Dummy_Page, "Control"));
+      Control.Define (Gui.Create (Dummy_Page, "Control"));
       Control.Define (Telescope.Focuser_Goto'access,
                       Telescope.Focuser_Min_Position,
                       Telescope.Focuser_Max_Position);
