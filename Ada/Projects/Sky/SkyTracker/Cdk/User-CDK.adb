@@ -23,7 +23,6 @@ with Name.Catalog;
 with Options;
 with Targets.Filter;
 with User.Control;
-with Units;
 
 package body User.CDK is
 
@@ -151,9 +150,7 @@ package body User.CDK is
 
     use type Telescope.State;
     use type PWI4.Degrees;
-    use type Units.M3_Position;
 
-    At_Camera       : constant Boolean := Information.M3.Position = Units.Camera;
     Normal_Position : constant PWI4.Degrees := Telescope.Rotator_Normal_Position;
 
   begin -- Show
@@ -169,11 +166,11 @@ package body User.CDK is
     Control.Show (Exists   => Information.Focuser.Exists,
                   Position => Information.Focuser.Position,
                   Moving   => Information.Focuser.Moving,
-                  Enabled  => At_Camera and Information.Status in Telescope.Is_Tracking);
+                  Enabled  => Information.Status in Telescope.Is_Tracking);
     Control.Show (Exists   => Information.Focuser.Exists,
                   Position => User.Control.Degrees(Information.Rotator.Mech_Position - Normal_Position),
                   Slewing  => Information.Rotator.Slewing,
-                  Enabled  => At_Camera and Information.Status in Telescope.Stopped | Telescope.Is_Tracking);
+                  Enabled  => Information.Status in Telescope.Stopped | Telescope.Is_Tracking);
     Gui.Set_Status_Line (Information.Status'img);
   end Show;
 

@@ -87,6 +87,10 @@ package body User.Control is
                        Min_Position : Position_Type;
                        Max_Position : Position_Type) with Pre => Min_Position < Max_Position;
 
+    procedure Hide;
+
+    procedure Show;
+
     procedure Update (Exists   : Boolean;
                       Position : Position_Type;
                       Moving   : Boolean;
@@ -163,6 +167,7 @@ package body User.Control is
       The_Actual := Gui.Create_Value (Position_Group, Minimum_Width => Value_Field_Size);
       The_Slider := Gui.Create (The_Group, Slider_Changed'unrestricted_access);
       Gui.Disable (The_Group);
+      Gui.Hide (The_Group);
     end Create;
 
 
@@ -176,6 +181,18 @@ package body User.Control is
       Gui.Define_Range (The_Slider, Positive((Long_Float(The_Maximum) - Long_Float(The_Minimum)) / Step));
       Gui.Define_Page_Step (The_Slider, Positive(Page_Step / Step));
     end Install;
+
+
+    procedure Hide is
+    begin
+      Gui.Hide (The_Group);
+    end Hide;
+
+
+    procedure Show is
+    begin
+      Gui.Show (The_Group);
+    end Show;
 
 
     procedure Update (Exists   : Boolean;
@@ -434,10 +451,14 @@ package body User.Control is
           Gui.Set_Text (The_Value, Lexicon.Image_Of (Lexicon.Camera));
           Gui.Set_Symbol (The_Button, Gui.Goto_Left);
           Gui.Enable (The_Group);
+          Focuser.Show;
+          Rotator.Show;
         when Ocular =>
           Gui.Set_Text (The_Value, Lexicon.Image_Of (Lexicon.Ocular));
           Gui.Set_Symbol (The_Button, Gui.Goto_Right);
           Gui.Enable (The_Group);
+          Focuser.Hide;
+          Rotator.Hide;
         when Between =>
           Gui.Set_Text (The_Value, "");
           Gui.Set_Symbol (The_Button, Gui.Arrow_Left_Right);
