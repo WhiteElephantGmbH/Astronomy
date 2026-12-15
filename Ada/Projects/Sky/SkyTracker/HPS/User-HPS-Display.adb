@@ -163,7 +163,7 @@ package body User.HPS.Display is
   end Show;
 
 
-  procedure Define_Page (Group : Gui.Group) is
+  procedure Define (Group : Gui.Group) is
   begin
     Target_Ra := Gui.Create (Group, "Target RA");
     Target_Dec := Gui.Create (Group, "Target Dec");
@@ -193,6 +193,6 @@ package body User.HPS.Display is
       Clock_Set := Gui.Create (Group, "Clock set");
       Mount_State := Gui.Create (Group, "Mount State");
     end if;
-  end Define_Page;
+  end Define;
 
 end User.HPS.Display;

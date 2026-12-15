@@ -415,6 +415,12 @@ package Gui is
   type Button_Symbol is (Arrow_Up, Arrow_Down, Arrow_Left, Arrow_Right, Stop_Symbol, Cross_Symbol,
                          Empty, Arrow_Left_Right, Goto_Left, Goto_Right);
 
+  procedure Create (Parent      : Group;
+                    Symbol      : Button_Symbol;
+                    Handler     : Action_Routine := null;
+                    Expand      : Boolean := False;
+                    Button_Size : Natural := Default_Symbol_Button_Size);
+
   function Create (Parent      : Group;
                    Symbol      : Button_Symbol;
                    Handler     : Action_Routine := null;
@@ -424,6 +430,12 @@ package Gui is
   type Button_Event is (Pressed, Released);
 
   type Button_Event_Handler is access procedure (Event : Button_Event);
+
+  procedure Create (Parent      : Group;
+                    Symbol      : Button_Symbol;
+                    Handler     : not null Button_Event_Handler;
+                    Expand      : Boolean := False;
+                    Button_Size : Natural := Default_Symbol_Button_Size);
 
   function Create (Parent      : Group;
                    Symbol      : Button_Symbol;

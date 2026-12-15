@@ -25,6 +25,8 @@ package Celestron.Focuser is
 
   subtype Rate is Natural range 1 .. 4;
 
+  function Image_Of (Item : Rate) return String;
+
   Default_Port_Number   : constant := 12000;
   Default_Home_Position : constant := 20376;
   Default_Backlash      : constant := 37;

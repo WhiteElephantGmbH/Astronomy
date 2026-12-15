@@ -43,6 +43,14 @@ package body Celestron.Focuser is
 
   use type Unsigned.Byte;
 
+
+  function Image_Of (Item : Rate) return String is
+    Image : constant String := Item'image;
+  begin
+    return Image(Image'first + 1 .. Image'last);
+  end Image_Of;
+
+
   task type Control is
     entry Start;
     entry Request_Exists;

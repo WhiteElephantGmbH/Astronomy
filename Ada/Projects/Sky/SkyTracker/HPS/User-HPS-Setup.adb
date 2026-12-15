@@ -239,7 +239,7 @@ package body User.HPS.Setup is
   end Handle_Setup_Command_Change;
 
 
-  procedure Define_Page (Group : Gui.Group) is
+  procedure Define (Group : Gui.Group) is
 
     Button_Group : constant Gui.Group := Gui.Create (Group, Gui.Horizontal);
 
@@ -284,6 +284,6 @@ package body User.HPS.Setup is
       Focus_HFD_Box := Gui.Create (Group, "Focus HFD");
       Focus_Position_Box := Gui.Create (Group, "Auto Focus");
     end if;
-  end Define_Page;
+  end Define;
 
 end User.HPS.Setup;

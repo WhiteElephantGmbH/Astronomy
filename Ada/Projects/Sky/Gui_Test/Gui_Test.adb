@@ -676,6 +676,32 @@ procedure Gui_Test is
   end Change_Color_Mode;
 
 
+  Resize_Page : Gui.Page;
+  Wide_Group  : Gui.Group;
+  Tall_Group  : Gui.Group;
+
+  procedure Test_Dynamic_Minimum is
+    Content : constant Gui.Group := Gui.Create (Resize_Page, "Resize");
+    Values  : Gui.Group;
+    Value   : Gui.Value_Box with Unreferenced;
+  begin
+    Gui.Create_Label (Content, "Dynamic minimum size test");
+    Wide_Group := Gui.Create (Content, Gui.Horizontal, "Wide group", Equal_Cells => False);
+    for Index in 1 .. 2 loop
+      Values := Gui.Create (Wide_Group, Gui.Horizontal, "Position" & Index'image, Equal_Cells => False);
+      Gui.Create (Values, Gui.Arrow_Left, Button_Size => 30);
+      Value := Gui.Create_Value (Values, "12500", Minimum_Width => 180);
+      Gui.Create (Values, Gui.Arrow_Right, Button_Size => 30);
+    end loop;
+    Tall_Group := Gui.Create (Content, Gui.Vertical, "Tall group", Equal_Cells => False);
+    for Index in 1 .. 16 loop
+      Value := Gui.Create_Value (Tall_Group, "Position" & Index'image, Minimum_Width => 90);
+    end loop;
+    Gui.Hide (Wide_Group);
+    Gui.Hide (Tall_Group);
+  end Test_Dynamic_Minimum;
+
+
   Handbox_Enabled : Boolean := True;
   Directions_Enabled : Boolean := True;
   Up_Enabled : Boolean := True;
@@ -734,6 +760,8 @@ procedure Gui_Test is
     when 6 => Toggle_Visibility (Speed);
     when 7 => Toggle_Visibility (Slider_Group);
     when 8 => Toggle_Visibility (Vertical_Group);
+    when 9 => Toggle_Visibility (Wide_Group);
+    when 10 => Toggle_Visibility (Tall_Group);
     when others => raise Program_Error;
     end case;
   end Toggle_Group;
@@ -770,6 +798,10 @@ procedure Gui_Test is
                                    Gui.Information_Of (7));
       Unused := Gui.Add_Menu_Item ("Show/Hide Tones", Tests, Toggle_Group'unrestricted_access,
                                    Gui.Information_Of (8));
+      Unused := Gui.Add_Menu_Item ("Show/Hide Wide Group", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (9));
+      Unused := Gui.Add_Menu_Item ("Show/Hide Tall Group", Tests, Toggle_Group'unrestricted_access,
+                                   Gui.Information_Of (10));
     end;
     Handbox := Gui.Create (Page, "Handbox");
     Speed := Gui.Create (Handbox, Gui.Horizontal, Equal_Cells => False, Title => "Speed");
@@ -838,6 +870,7 @@ procedure Gui_Test is
     Test_Progress;
     Test_Options;
     Test_Messages;
+    Test_Dynamic_Minimum;
     Test_Detached_Window;
     Gui.Set_Status_Line ("READY");
   end Startup;

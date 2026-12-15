@@ -29,7 +29,7 @@ package User.Control is
   procedure Define_Buttons (Left  : Left_Button;
                             Right : Right_Button);
 
-  procedure Define_Page (Group : Gui.Group);
+  procedure Define (Group : Gui.Group);
 
   procedure Disable_Handbox;
 

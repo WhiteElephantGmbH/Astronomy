@@ -23,9 +23,6 @@ with Stellarium;
 
 package body User.Control is
 
-  Button_Size : constant := 30;
-
-
   package Handbox is
 
     procedure Create (Page_Group : Gui.Group);
@@ -385,7 +382,6 @@ package body User.Control is
       Top        : Gui.Group;
       Middle     : Gui.Group;
       Bottom     : Gui.Group;
-      Dummy      : Gui.Button;
 
     begin
       The_Group := Gui.Create (Page_Group, Gui.Vertical, "Handbox", Equal_Cells => False);
@@ -394,39 +390,39 @@ package body User.Control is
 
       Top := Gui.Create (Directions, Gui.Horizontal, Equal_Cells => False);
       Gui.Space (Top);
-      Dummy := Gui.Create (Top, Gui.Arrow_Up,
-                           Handler     => Move_Up'unrestricted_access,
-                           Button_Size => Button_Size);
+      Gui.Create (Top, Gui.Arrow_Up,
+                  Handler     => Move_Up'unrestricted_access,
+                  Button_Size => Button_Size);
       Gui.Space (Top);
 
       Middle := Gui.Create (Directions, Gui.Horizontal, Equal_Cells => False);
       Gui.Space (Middle);
-      Dummy := Gui.Create (Middle, Gui.Arrow_Left,
-                           Handler     => Move_Left'unrestricted_access,
-                           Button_Size => Button_Size);
-      Dummy := Gui.Create (Middle, Gui.Cross_Symbol,
-                           Handler     => Center'unrestricted_access,
-                           Button_Size => Button_Size);
-      Dummy := Gui.Create (Middle, Gui.Arrow_Right,
-                           Handler     => Move_Right'unrestricted_access,
-                           Button_Size => Button_Size);
+      Gui.Create (Middle, Gui.Arrow_Left,
+                  Handler     => Move_Left'unrestricted_access,
+                  Button_Size => Button_Size);
+      Gui.Create (Middle, Gui.Cross_Symbol,
+                  Handler     => Center'unrestricted_access,
+                  Button_Size => Button_Size);
+      Gui.Create (Middle, Gui.Arrow_Right,
+                  Handler     => Move_Right'unrestricted_access,
+                  Button_Size => Button_Size);
       Gui.Space (Middle);
 
       Bottom := Gui.Create (Directions, Gui.Horizontal, Equal_Cells => False);
       Gui.Space (Bottom);
-      Dummy := Gui.Create (Bottom, Gui.Arrow_Down,
-                           Handler     => Move_Down'unrestricted_access,
-                           Button_Size => Button_Size);
+      Gui.Create (Bottom, Gui.Arrow_Down,
+                  Handler     => Move_Down'unrestricted_access,
+                  Button_Size => Button_Size);
       Gui.Space (Bottom);
 
       Speed := Gui.Create (The_Group, Gui.Horizontal, "Speed", Equal_Cells => False);
-      Dummy := Gui.Create (Speed, Gui.Goto_Left,
-                           Handler     => Decrease_Speed'unrestricted_access,
-                           Button_Size => Button_Size);
+      Gui.Create (Speed, Gui.Goto_Left,
+                  Handler     => Decrease_Speed'unrestricted_access,
+                  Button_Size => Button_Size);
       Speed_Value := Gui.Create_Value (Speed, Minimum_Width => Speed_Size);
-      Dummy := Gui.Create (Speed, Gui.Goto_Right,
-                           Handler     => Increase_Speed'unrestricted_access,
-                           Button_Size => Button_Size);
+      Gui.Create (Speed, Gui.Goto_Right,
+                  Handler     => Increase_Speed'unrestricted_access,
+                  Button_Size => Button_Size);
       Gui.Disable (The_Group);
     end Create;
 
@@ -678,7 +674,7 @@ package body User.Control is
 
   Is_Cdk_700 : Boolean := False;
 
-  procedure Define_Page (Group : Gui.Group) is
+  procedure Define (Group : Gui.Group) is
 
     Target_Label : constant String := Lexicon.Image_Of (Lexicon.Target);
     Button_Group : Gui.Group;
@@ -710,7 +706,7 @@ package body User.Control is
                                Proportional_Font => True);
 
     The_Targets_Column := Gui.Add_Column (Target_List);
-  end Define_Page;
+  end Define;
 
 
   procedure Show (The_Progress : Progress.Percent) is

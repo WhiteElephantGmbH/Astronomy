@@ -21,11 +21,11 @@ private package User.HPS.Setup is
 
   type Right_Button is (Disable, Clear, Stop, Park, Unpark);
 
+  procedure Define (Group : Gui.Group);
+
   procedure Define_Buttons (Left  : Left_Button;
                             Right : Right_Button);
 
   procedure Show (Information : Telescope.Setup_Data);
-
-  procedure Define_Page (Group : Gui.Group);
 
 end User.HPS.Setup;

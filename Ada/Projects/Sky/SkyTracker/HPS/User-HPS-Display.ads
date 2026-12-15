@@ -19,6 +19,6 @@ private package User.HPS.Display is
 
   procedure Show (Information : Telescope.Display_Data);
 
-  procedure Define_Page (Group : Gui.Group);
+  procedure Define (Group : Gui.Group);
 
 end User.HPS.Display;

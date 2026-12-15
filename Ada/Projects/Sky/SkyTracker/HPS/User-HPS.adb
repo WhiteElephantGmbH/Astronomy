@@ -25,13 +25,15 @@ with Ten_Micron;
 with Text;
 with User.Control;
 with User.HPS.Display;
+with User.HPS.Focuser;
 with User.HPS.Setup;
 
 package body User.HPS is
 
-  Control_Page : Gui.Page;
-  Display_Page : Gui.Page;
-  Setup_Page   : Gui.Page;
+  Control_Page  : Gui.Page;
+  Control_Group : Gui.Group;
+  Display_Page  : Gui.Page;
+  Setup_Page    : Gui.Page;
 
   type Page is (Is_Control, Is_Display, Is_Setup);
 
@@ -218,6 +220,7 @@ package body User.HPS is
     end if;
     case The_Page is
     when Is_Control =>
+      Focuser.Show;
       User.Control.Show (Information.To_Display.Moving_Speed);
     when Is_Display =>
       User.HPS.Display.Show (Information.To_Display);
@@ -282,11 +285,13 @@ package body User.HPS is
       Name.Catalog.Create_Menu (Define_Catalog_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
       Options.Create_Menu;
-      Control.Define_Page (Gui.Create (Control_Page, "Control", Enter_Control_Page'access));
+      Control_Group := Gui.Create (Control_Page, "Control", Enter_Control_Page'access);
+      Focuser.Define (Control_Group);
+      Control.Define (Control_Group);
       Is_Expert_Mode := Ten_Micron.Is_Expert_Mode;
       if Is_Expert_Mode then
-        Display.Define_Page (Gui.Create (Display_Page, "Display", Enter_Display_Page'access));
-        Setup.Define_Page (Gui.Create (Setup_Page, "Setup", Enter_Setup_Page'access));
+        Display.Define (Gui.Create (Display_Page, "Display", Enter_Display_Page'access));
+        Setup.Define (Gui.Create (Setup_Page, "Setup", Enter_Setup_Page'access));
       end if;
       The_Startup_Handler.all;
     exception

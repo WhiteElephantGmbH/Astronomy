@@ -1555,11 +1555,39 @@ package body Gui is
   end Size_List_Columns;
 
 
+  package Page_Conversion is new System.Address_To_Access_Conversions (Page_Information);
+
+  procedure Make_Visible (The_Page : Page);
+
+  function Required_Layout_Size return Layout.Size is
+    Required : Layout.Size;
+    Tab_Info : aliased Win32.Comctl.Tc_Item;
+    function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
+    function Convert is new Ada.Unchecked_Conversion (Win32.LPARAM, System.Address);
+  begin
+    for Index in 0 .. Nr_Of_Pages - 1 loop
+      Tab_Info.Mask := Win32.Comctl.Tcif_Param;
+      Send_Message (The_Tabs, Win32.Comctl.Tcm_Getitem, Win32.WPARAM(Index), Convert (Tab_Info'address));
+      declare
+        Item : constant Page := Page(Page_Conversion.To_Pointer (Convert (Tab_Info.Lparam)));
+        Size : constant Layout.Size := Layout.Minimum (Item.Layout_Root);
+      begin
+        Required := (Natural'max (Required.Width, Size.Width), Natural'max (Required.Height, Size.Height));
+      end;
+    end loop;
+    return Required;
+  end Required_Layout_Size;
+
+
+  Is_Resizing_Layout : Boolean := False;
+
+
   procedure Redraw_Layout is
     Client, Status : aliased Win32.Windef.RECT;
     Unused         : Win32.BOOL;
     Area           : Layout.Rectangle;
     Required       : Layout.Size;
+    Window_Size    : Window_Metrics;
     Tab_Area       : aliased Win32.Windef.RECT;
     function To_Lparam is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
     Item           : Child_Information_Ptr;
@@ -1588,24 +1616,39 @@ package body Gui is
     end Position_Frames;
 
   begin
-    if not Layout_Complete or else Application_Is_Minimized then
+    if not Layout_Complete or else Application_Is_Minimized or else Is_Resizing_Layout then
       return;
     end if;
-    Send_Message (The_Status_Line, Win32.Winuser.WM_SIZE, 0, 0);
-    Unused := Win32.Winuser.GetClientRect (Private_Window, Client'unchecked_access);
-    Unused := Win32.Winuser.GetWindowRect (Win32.Windef.HWND(The_Status_Line), Status'unchecked_access);
-    Area := (0, 0, Natural'max (0, Integer(Client.right)),
-                   Integer'max (0, Integer(Client.bottom - (Status.bottom - Status.top))));
-    if Nr_Of_Pages > 1 then
-      Tab_Area := (left => 0, top => 0, right => Win32.LONG(Area.Width), bottom => Win32.LONG(Area.Height));
-      Unused := Win32.Winuser.SetWindowPos (The_Tabs, System.Null_Address,
-                                           0, 0, Win32.INT(Area.Width), Win32.INT(Area.Height),
-                                           Win32.Winuser.SWP_NOZORDER + Win32.Winuser.SWP_SHOWWINDOW);
-      Send_Message (The_Tabs, Win32.Comctl.Tcm_Adjustrect, 0, To_Lparam (Tab_Area'address));
-      Area := (Natural'max (0, Integer(Tab_Area.left)), Natural'max (0, Integer(Tab_Area.top)),
-               Natural'max (0, Integer(Tab_Area.right - Tab_Area.left)),
-               Natural'max (0, Integer(Tab_Area.bottom - Tab_Area.top)));
-    end if;
+    Required := Required_Layout_Size;
+    for Attempt in 1 .. 2 loop
+      Send_Message (The_Status_Line, Win32.Winuser.WM_SIZE, 0, 0);
+      Unused := Win32.Winuser.GetClientRect (Private_Window, Client'unchecked_access);
+      Unused := Win32.Winuser.GetWindowRect (Win32.Windef.HWND(The_Status_Line), Status'unchecked_access);
+      Area := (0, 0, Natural'max (0, Integer(Client.right)),
+                     Integer'max (0, Integer(Client.bottom - (Status.bottom - Status.top))));
+      if Nr_Of_Pages > 1 then
+        Tab_Area := (left => 0, top => 0, right => Win32.LONG(Area.Width), bottom => Win32.LONG(Area.Height));
+        Unused := Win32.Winuser.SetWindowPos (The_Tabs, System.Null_Address,
+                                             0, 0, Win32.INT(Area.Width), Win32.INT(Area.Height),
+                                             Win32.Winuser.SWP_NOZORDER + Win32.Winuser.SWP_SHOWWINDOW);
+        Send_Message (The_Tabs, Win32.Comctl.Tcm_Adjustrect, 0, To_Lparam (Tab_Area'address));
+        Area := (Natural'max (0, Integer(Tab_Area.left)), Natural'max (0, Integer(Tab_Area.top)),
+                 Natural'max (0, Integer(Tab_Area.right - Tab_Area.left)),
+                 Natural'max (0, Integer(Tab_Area.bottom - Tab_Area.top)));
+      end if;
+      Window_Size := Get_Window_Metrics;
+      Minimum_Window := (Width  => Required.Width + Natural'max (0, Window_Size.Width - Area.Width),
+                         Height => Required.Height + Natural'max (0, Window_Size.Height - Area.Height));
+      exit when Area.Width >= Required.Width and then Area.Height >= Required.Height;
+      if Attempt = 2 or else Application_Is_Maximized then
+        exit;
+      end if;
+      Is_Resizing_Layout := True;
+      Set_Window_Metrics (Window_Size.X_Position, Window_Size.Y_Position,
+                          Natural'max (Window_Size.Width, Minimum_Window.Width),
+                          Natural'max (Window_Size.Height, Minimum_Window.Height));
+      Is_Resizing_Layout := False;
+    end loop;
     Required := Layout.Minimum (Current_Page.Layout_Root);
     if Area.Width < Required.Width or else Area.Height < Required.Height then
       return;
@@ -1664,6 +1707,7 @@ package body Gui is
                                          Win32.INT(Client.right),
                                          Win32.INT(Status.bottom - Status.top),
                                          Swp_Nocopybits);
+    Make_Visible (Current_Page);
   end Redraw_Layout;
 
 
@@ -1986,6 +2030,7 @@ package body Gui is
 
 
   procedure Display_Page (The_Page : Page) is
+    use type Layout.Element;
   begin
     Make_Invisible (Current_Page);
     Current_Page := The_Page;
@@ -2004,7 +2049,9 @@ package body Gui is
         Item := Item.Next_Sibling;
       end loop;
     end;
-    Make_Visible (Current_Page);
+    if not Layout_Complete or else Current_Page.Layout_Root = null then
+      Make_Visible (Current_Page);
+    end if;
     Redraw_Main_Window;
     if Current_Page.The_Action /= null then -- Signal page change
       Execute (Current_Page.The_Action);
@@ -2012,7 +2059,6 @@ package body Gui is
   end Display_Page;
 
 
-  package Page_Conversion is new System.Address_To_Access_Conversions (Page_Information);
 
 
   procedure Save_List_Columns is
@@ -5930,6 +5976,17 @@ package body Gui is
   end Titled_Parent;
 
 
+  procedure Create (Parent      : Group;
+                    Symbol      : Button_Symbol;
+                    Handler     : Action_Routine := null;
+                    Expand      : Boolean := False;
+                    Button_Size : Natural := Default_Symbol_Button_Size) is
+    Dummy : Button;
+  begin
+    Dummy := Create (Parent, Symbol, Handler, Expand, Button_Size);
+  end Create;
+
+
   function Create (Parent        : Group;
                    Initial_Value : String := "";
                    Handler       : Action_Routine := null;
@@ -5946,6 +6003,17 @@ package body Gui is
     Result.Ptr.Layout_Node := Layout.Control ((Width, 30), Weight => (if Expand then 1 else 0));
     Layout.Append (Parent.Node, Result.Ptr.Layout_Node);
     return Result;
+  end Create;
+
+
+  procedure Create (Parent      : Group;
+                    Symbol      : Button_Symbol;
+                    Handler     : not null Button_Event_Handler;
+                    Expand      : Boolean := False;
+                    Button_Size : Natural := Default_Symbol_Button_Size) is
+    Dummy : Button;
+  begin
+    Dummy := Create (Parent, Symbol, Handler, Expand, Button_Size);
   end Create;
 
 
@@ -6215,8 +6283,9 @@ package body Gui is
         end if;
         The_Child := The_Child.Next_Sibling;
       end loop;
+    end if;
+    if Layout_Complete then
       Redraw_Main_Window;
-      Make_Visible (Item.Owner);
     end if;
   end Set_Hidden;
 

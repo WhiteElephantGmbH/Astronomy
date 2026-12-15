@@ -54,6 +54,8 @@ private
 
   package Log is new Traces ("User");
 
+  Button_Size : constant := 30;
+
   type Procedure_Access is not null access procedure;
 
   procedure No_Operation;
