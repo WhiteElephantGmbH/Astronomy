@@ -35,6 +35,10 @@ package body User.Control is
 
     procedure Show_Speed (Item : String);
 
+    procedure Show_Time_Offset (Item : String);
+
+    procedure Hide_Time_Delta;
+
   end Handbox;
 
 
@@ -43,16 +47,35 @@ package body User.Control is
   procedure Enable_Handbox renames Handbox.Enable;
 
 
-  Last_Speed  : Angle.Value := Angle.Zero;
+  Last_Speed : Angle.Value := Angle.Zero;
 
   procedure Show (Moving_Speed : Angle.Value) is
     use type Angle.Value;
   begin
     if Handbox.Is_Enabled and then Moving_Speed /= Last_Speed then
-      Handbox.Show_Speed (Angle.Speed_Image_Of (Moving_Speed));
       Last_Speed := Moving_Speed;
+      Handbox.Show_Speed (Angle.Speed_Image_Of (Moving_Speed));
     end if;
   end Show;
+
+
+  Last_Time_Offset : Units.Time_Offset := Units.Time_Offset'first;
+
+  procedure Show (Time_Offset : Units.Time_Offset) is
+    use type Units.Time_Offset;
+  begin
+    if Handbox.Is_Enabled and then Time_Offset /= Last_Time_Offset then
+      Last_Time_Offset := Time_Offset;
+      Handbox.Show_Time_Offset (Units.Image_Of (Time_Offset));
+    end if;
+  end Show;
+
+
+  procedure Hide_Time_Offset is
+  begin
+    Handbox.Hide_Time_Delta;
+    Last_Time_Offset := Units.Time_Offset'first;
+  end Hide_Time_Offset;
 
 
   package M3 is
@@ -182,13 +205,17 @@ package body User.Control is
 
     procedure Hide is
     begin
-      Gui.Hide (The_Group);
+      if not Gui.Is_Hidden (The_Group) then
+        Gui.Hide (The_Group);
+      end if;
     end Hide;
 
 
     procedure Show is
     begin
-      Gui.Show (The_Group);
+      if Gui.Is_Hidden (The_Group) then
+        Gui.Show (The_Group);
+      end if;
     end Show;
 
 
@@ -286,26 +313,6 @@ package body User.Control is
 
   package body Handbox is
 
-    Speed_Value : Gui.Value_Box;
-
-    procedure Show_Speed (Item : String) is
-    begin
-      Gui.Set_Text (Speed_Value, Item);
-    end Show_Speed;
-
-
-    procedure Decrease_Speed is
-    begin
-      Input.Put (Input.Previous_Speed, Input.Gui);
-    end Decrease_Speed;
-
-
-    procedure Increase_Speed is
-    begin
-      Input.Put (Input.Next_Speed, Input.Gui);
-    end Increase_Speed;
-
-
     procedure Center is
     begin
       Input.Put (Input.Go_Back, Input.Gui);
@@ -356,6 +363,64 @@ package body User.Control is
     end Move_Right;
 
 
+    Speed_Value : Gui.Value_Box;
+
+    procedure Show_Speed (Item : String) is
+    begin
+      Gui.Set_Text (Speed_Value, Item);
+    end Show_Speed;
+
+
+    procedure Decrease_Speed is
+    begin
+      Input.Put (Input.Previous_Speed, Input.Gui);
+    end Decrease_Speed;
+
+
+    procedure Increase_Speed is
+    begin
+      Input.Put (Input.Next_Speed, Input.Gui);
+    end Increase_Speed;
+
+
+    Time_Delta       : Gui.Group;
+    Time_Delta_Value : Gui.Value_Box;
+
+    procedure Show_Time_Offset (Item : String) is
+    begin
+      Gui.Set_Text (Time_Delta_Value, Item);
+      Gui.Show (Time_Delta);
+    end Show_Time_Offset;
+
+
+    procedure Hide_Time_Delta is
+    begin
+      Gui.Hide (Time_Delta);
+    end Hide_Time_Delta;
+
+
+    procedure Decrease_Time (Event : Gui.Button_Event) is
+    begin
+      case Event is
+      when Gui.Pressed =>
+        Input.Put (Input.Start_Time_Decrease, Input.Gui);
+      when Gui.Released =>
+        Input.Put (Input.End_Time_Change, Input.Gui);
+      end case;
+    end Decrease_Time;
+
+
+    procedure Increase_Time (Event : Gui.Button_Event) is
+    begin
+      case Event is
+      when Gui.Pressed =>
+        Input.Put (Input.Start_Time_Increase, Input.Gui);
+      when Gui.Released =>
+        Input.Put (Input.End_Time_Change, Input.Gui);
+      end case;
+    end Increase_Time;
+
+
     The_Group : Gui.Group;
 
     function Is_Enabled return Boolean is (Gui.Is_Enabled (The_Group));
@@ -375,13 +440,11 @@ package body User.Control is
 
     procedure Create (Page_Group : Gui.Group) is
 
-      Speed_Size : constant := 90;
-
-      Speed      : Gui.Group;
       Directions : Gui.Group;
       Top        : Gui.Group;
       Middle     : Gui.Group;
       Bottom     : Gui.Group;
+      Speed      : Gui.Group;
 
     begin
       The_Group := Gui.Create (Page_Group, Gui.Vertical, "Handbox", Equal_Cells => False);
@@ -419,10 +482,21 @@ package body User.Control is
       Gui.Create (Speed, Gui.Goto_Left,
                   Handler     => Decrease_Speed'unrestricted_access,
                   Button_Size => Button_Size);
-      Speed_Value := Gui.Create_Value (Speed, Minimum_Width => Speed_Size);
+      Speed_Value := Gui.Create_Value (Speed);
       Gui.Create (Speed, Gui.Goto_Right,
                   Handler     => Increase_Speed'unrestricted_access,
                   Button_Size => Button_Size);
+
+      Time_Delta := Gui.Create (The_Group, Gui.Horizontal, "Time Δ", Equal_Cells => False);
+      Gui.Create (Time_Delta, Gui.Goto_Left,
+                  Handler     => Decrease_Time'unrestricted_access,
+                  Button_Size => Button_Size);
+      Time_Delta_Value := Gui.Create_Value (Time_Delta);
+      Gui.Create (Time_Delta, Gui.Goto_Right,
+                  Handler     => Increase_Time'unrestricted_access,
+                  Button_Size => Button_Size);
+      Gui.Hide (Time_Delta);
+
       Gui.Disable (The_Group);
     end Create;
 

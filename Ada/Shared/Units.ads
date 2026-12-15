@@ -133,4 +133,11 @@ package Units is
   end record
   with Dynamic_Predicate => Minimum <= Maximum;
 
+  Time_Delta        : constant := 0.0001;
+  Time_Offset_Limit : constant := 10.0 - Time_Delta;
+
+  type Time_Offset is delta Time_Delta range -Time_Offset_Limit .. Time_Offset_Limit with Small => Time_Delta;
+
+  function Image_Of (Value : Time_Offset) return String; -- in milliseconds
+
 end Units;

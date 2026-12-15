@@ -280,7 +280,7 @@ package body Telescope is
     The_Timer_State : Timer_State := Stopped;
 
     The_Start_Time : RT.Time;
-    The_Delta_Time : Time_Offset := 0.0;
+    The_Delta_Time : Units.Time_Offset := 0.0;
 
     The_Next_Update_Time : RT.Time := RT.Clock;
 
@@ -303,11 +303,11 @@ package body Telescope is
 
     procedure Update_Offset (Now         : RT.Time;
                              Time_Change : Duration) is
-      Offset : Time_Offset;
-      use type Time_Offset;
+      Offset : Units.Time_Offset;
+      use type Units.Time_Offset;
     begin
       The_Start_Time := Now;
-      Offset := Time_Offset(Time_Change / 200.0);
+      Offset := Units.Time_Offset(Time_Change / 200.0);
       if Ten_Micron.Updated (Offset) then
         The_Delta_Time := @ + Offset;
         The_Start_Time := Now;
@@ -884,6 +884,7 @@ package body Telescope is
                          Mode               => The_Mode,
                          Target_Is_Sun      => Target_Is_Sun,
                          Processing_Enabled => Processing_Is_Enabled,
+                         Has_Time_Control   => Is_Satellite and not Ten_Micron.Is_Legacy,
                          To_Display => (Target_Direction => Actual_Target_Direction,
                                         Actual_Direction => The_Information.Direction,
                                         Actual_Position  => The_Information.Position,

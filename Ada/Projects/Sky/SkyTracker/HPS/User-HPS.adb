@@ -222,6 +222,11 @@ package body User.HPS is
     when Is_Control =>
       Focuser.Show;
       User.Control.Show (Information.To_Display.Moving_Speed);
+      if Information.Has_Time_Control then
+        User.Control.Show (Information.To_Display.Time_Delta);
+      else
+        User.Control.Hide_Time_Offset;
+      end if;
     when Is_Display =>
       User.HPS.Display.Show (Information.To_Display);
     when Is_Setup =>

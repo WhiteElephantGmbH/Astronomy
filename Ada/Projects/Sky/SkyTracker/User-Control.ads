@@ -37,6 +37,10 @@ package User.Control is
 
   procedure Show (Moving_Speed : Angle.Value);
 
+  procedure Show (Time_Offset : Units.Time_Offset);
+
+  procedure Hide_Time_Offset;
+
   procedure Show (Position : Units.M3_Position);
 
   type Focuser_Goto_Handler is access procedure (Position : PWI4.Microns);

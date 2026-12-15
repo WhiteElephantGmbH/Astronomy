@@ -39,7 +39,6 @@ package body User.HPS.Display is
   Dec_Axis     : Gui.Plain_Edit_Box;
   Lmst         : Gui.Plain_Edit_Box;
   Local_Time   : Gui.Plain_Edit_Box;
-  Time_Offset  : Gui.Plain_Edit_Box;
   Air_Pressure : Gui.Plain_Edit_Box;
   Temperature  : Gui.Plain_Edit_Box;
   Server_Time  : Gui.Plain_Edit_Box;
@@ -72,7 +71,6 @@ package body User.HPS.Display is
     end Clear_Actual_Values;
 
     use type Time.Ut;
-    use type Telescope.Time_Offset;
 
     The_Actual_Direction : Earth.Direction;
 
@@ -146,11 +144,6 @@ package body User.HPS.Display is
       end if;
       Gui.Set_Text (Local_Time, Time.Image_Of (Information.Universal_Time, Time_Only => True));
     end if;
-    if Information.Time_Delta = 0.0 then
-      Gui.Set_Text (Time_Offset, "");
-    else
-      Gui.Set_Text (Time_Offset, Telescope.Image_Of (Information.Time_Delta));
-    end if;
     if Refraction.New_Air_Pressure then
       Gui.Set_Text (Air_Pressure, Image_Of (Refraction.Air_Pressure));
     end if;
@@ -182,8 +175,6 @@ package body User.HPS.Display is
     Lmst := Gui.Create (Group, "LMST");
 
     Local_Time := Gui.Create (Group, "Local Time");
-
-    Time_Offset := Gui.Create (Group, "Time Δ");
 
     Air_Pressure := Gui.Create (Group, "Air Pressure");
     Temperature := Gui.Create (Group, "Temperature");

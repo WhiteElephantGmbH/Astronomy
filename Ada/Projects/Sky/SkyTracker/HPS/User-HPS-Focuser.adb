@@ -25,14 +25,31 @@ package body User.HPS.Focuser is
   Rate_Value     : Gui.Value_Box;
   Position_Value : Gui.Value_Box;
 
+  Undefined : constant Natural := Natural'last;
+
+  The_Rate     : Natural := Undefined;
+  The_Position : Natural := Undefined;
+
   procedure Show (Data : Celestron.Focuser.Data) is
   begin
     if Data.Exists then
-      Gui.Set_Text (Rate_Value, Celestron.Focuser.Image_Of (Data.Speed));
-      Gui.Set_Text (Position_Value, Focal.Image_Of (Data.Position));
-      Gui.Show (The_Group);
+      if The_Rate /= Data.Speed then
+        The_Rate := Data.Speed;
+        Gui.Set_Text (Rate_Value, Celestron.Focuser.Image_Of (The_Rate));
+      end if;
+      if The_Position /= Data.Position then
+        The_Position := Data.Position;
+        Gui.Set_Text (Position_Value, Focal.Image_Of (The_Position));
+      end if;
+      if Gui.Is_Hidden (The_Group) then
+        Gui.Show (The_Group);
+      end if;
     else
-      Gui.Hide (The_Group);
+      The_Rate := Undefined;
+      The_Position := Undefined;
+      if not Gui.Is_Hidden (The_Group) then
+        Gui.Hide (The_Group);
+      end if;
     end if;
   end;
 
