@@ -32,7 +32,6 @@ with Moon.Parameter;
 with Network.Tcp;
 with Os.System;
 with Picture.Parameter;
-with Remote.Parameter;
 with Section;
 with Sensitivity;
 with Satellite.Parameter;
@@ -133,8 +132,6 @@ package body Parameter is
       Sun.Parameter.Defaults (Put'access);
       Put ("");
       Moon.Parameter.Defaults (Put'access);
-      Put ("");
-      Remote.Parameter.Defaults (Put'access, (if Site.Location = Cdk_West then "cdk_West" else "cdk_Ost"));
       Put ("");
       Camera.Parameter.Defaults (Put'access, Exposure.Value ("4"), Sensitivity.Default);
       Put ("");
@@ -274,7 +271,6 @@ package body Parameter is
                                       Max_Position => Value_Of (Focuser_Maximum_Key));
       Sun.Parameter.Define (Handle);
       Moon.Parameter.Define (Handle);
-      Remote.Parameter.Define (Handle);
       Camera.Parameter.Define (Handle);
       Focus.Parameter.Define (Handle);
       Picture.Parameter.Define (Handle);

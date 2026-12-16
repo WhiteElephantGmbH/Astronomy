@@ -29,7 +29,6 @@ with Language.Parameter;
 with Moon.Parameter;
 with Picture.Parameter;
 with Sensitivity;
-with Remote.Parameter;
 with Satellite.Parameter;
 with Stellarium.Parameter;
 with Sun.Parameter;
@@ -70,8 +69,6 @@ package body Parameter is
       Put ("");
       Picture.Parameter.Defaults (Put'access);
       Put ("");
-      Remote.Parameter.Defaults (Put'access, "apo");
-      Put ("");
       Alignment.Parameter.Defaults (Put'access);
       Put ("");
       Satellite.Parameter.Defaults (Put'access);
@@ -97,7 +94,6 @@ package body Parameter is
       Focuser_Client.Parameter.Define (Handle);
       Sun.Parameter.Define (Handle);
       Moon.Parameter.Define (Handle);
-      Remote.Parameter.Define (Handle);
       Picture.Parameter.Define (Handle);
       Alignment.Parameter.Define (Handle);
       Satellite.Parameter.Define (Handle);

@@ -25,7 +25,6 @@ with Focuser.HPS;
 with Focuser_Client;
 with Input;
 with Picture;
-with Remote;
 with Stellarium;
 with Sun;
 with Targets;
@@ -750,16 +749,6 @@ package body Telescope is
             when Normal =>
               Set_Tracking_Rates;
               Ten_Micron.Slew_To (Actual_Target_Direction, Target_Kind);
-              if Name.Is_Known (Next_Id) then
-                case Name.Kind_Of (Next_Id) is
-                when Name.Axis_Position =>
-                  Remote.Define (Target => "");
-                when others =>
-                  Remote.Define (Target => Name.Image_Of (Next_Id));
-                end case;
-              else
-                Remote.Define (Target => "");
-              end if;
             when Building_Pointing_Model =>
               Goto_Next_Model_Star;
             when others =>
@@ -816,7 +805,6 @@ package body Telescope is
           end Prepare_Tle;
         or
           accept Park do
-            Remote.Define (Target => "");
             Set_Sideral_Rates;
             Ten_Micron.Park;
           end Park;
@@ -828,7 +816,6 @@ package body Telescope is
           end Start_Auto_Focus;
         or
           accept Stop do
-            Remote.Define (Target => "");
             case The_Information.Status is
             when Solving =>
               Picture.Stop_Solving;
@@ -845,7 +832,6 @@ package body Telescope is
            end Stop;
         or
           accept Unpark do
-            Remote.Define (Target => "");
             Ten_Micron.Unpark;
             Update_Time_And_Weather_Data;
           end Unpark;
@@ -900,7 +886,6 @@ package body Telescope is
           delay until Time.In_Future (0.5);
           Update_Handling;
         end select;
-        Remote.Define (Is_On_Target => The_Information.Status in Tracking | Following);
       exception
       when Item: others =>
         Log.Termination (Item);
