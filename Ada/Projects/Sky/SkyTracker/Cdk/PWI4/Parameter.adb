@@ -20,14 +20,13 @@ with Application;
 with Camera.Parameter;
 with Cdk_700.Parameter;
 with Configuration;
-with Cwe;
+with Cwe.Parameter;
 with Device;
 with Doubly_Linked_Lists_Extension;
 with Error;
 with Exposure;
 with File;
 with Focus.Parameter;
-with Http_Server.Parameter;
 with Language.Parameter;
 with Moon.Parameter;
 with Network.Tcp;
@@ -60,8 +59,8 @@ package body Parameter is
   Moving_Speed_List_Key : constant String := "Moving Speed List";
   Cwe_Distance_Key      : constant String := "CWE Distance";
   Park_Position_Az_Key  : constant String := "Park Position Az";
+  Focuser_Minimum_Key   : constant String := "Focuser Minimum";
   Focuser_Maximum_Key   : constant String := "Focuser Maximum";
-  Focuser_Zoom_Size_Key : constant String := "Focuser Zoom Size";
   Ip_Address_Key        : constant String := Section.Ip_Address_Key;
 
   Is_In_Shutdown_Mode : Boolean := False;
@@ -70,7 +69,6 @@ package body Parameter is
   Fans_On             : Boolean;
 
   The_Moving_Speeds : Section.Angles.List;
-  The_Cwe_Distance  : Angle.Degrees;
   The_PWI_Address   : Network.Ip_Address;
   The_PWI_Port      : Network.Port_Number;
 
@@ -129,10 +127,8 @@ package body Parameter is
       Put (Moving_Speed_List_Key & " = 30""/s, 3'/s, 20'/s, 2°/s");
       Put (Cwe_Distance_Key & "      = 30'");
       Put (Park_Position_Az_Key & "  = " & (if Site.Location = Cdk_West then "255" else "75") & Angle.Degree);
+      Put (Focuser_Minimum_Key & "   = 6000");
       Put (Focuser_Maximum_Key & "   = 10000");
-      Put (Focuser_Zoom_Size_Key & " = 300");
-      Put ("");
-      Http_Server.Parameter.Defaults (Put'access, "Handbox", Port => 9000);
       Put ("");
       Sun.Parameter.Defaults (Put'access);
       Put ("");
@@ -272,12 +268,10 @@ package body Parameter is
       if Natural(The_Moving_Speeds.Length) < 2 then
         Error.Raise_With ("The speed list must contain at least two values");
       end if;
-      The_Cwe_Distance := Section.Degrees_Of (Cwe_Distance_Key, Cwe.Maximum_Distance);
+      Cwe.Parameter.Define (Section.Degrees_Of (Cwe_Distance_Key, Cwe.Maximum_Distance));
       Telescope.Define_Park_Position (Section.Direction_Of (Park_Position_Az_Key));
-      Telescope.Define_Max_Focuser_Position (Value_Of (Focuser_Maximum_Key));
-      Telescope.Define_Fucuser_Zoom_Size (Value_Of (Focuser_Zoom_Size_Key));
-
-      Http_Server.Parameter.Define (Handle);
+      Telescope.Define_Focuser_Range (Min_Position => Value_Of (Focuser_Minimum_Key),
+                                      Max_Position => Value_Of (Focuser_Maximum_Key));
       Sun.Parameter.Define (Handle);
       Moon.Parameter.Define (Handle);
       Remote.Parameter.Define (Handle);
@@ -351,11 +345,5 @@ package body Parameter is
   begin
     return Extension.Elements_Of (The_Moving_Speeds);
   end Moving_Speeds;
-
-
-  function Cwe_Distance return Angle.Degrees is
-  begin
-    return The_Cwe_Distance;
-  end Cwe_Distance;
 
 end Parameter;

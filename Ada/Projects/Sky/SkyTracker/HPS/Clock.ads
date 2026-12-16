@@ -22,6 +22,8 @@ private with Traces;
 
 package Clock is
 
+  function Exists return Boolean;
+
   procedure Start;
 
   procedure Define_Time;

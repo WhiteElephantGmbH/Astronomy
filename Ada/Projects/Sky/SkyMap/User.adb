@@ -18,7 +18,7 @@ pragma Style_Astronomy;
 with Angle;
 with Application;
 with Error;
-with Gui.Registered;
+with Gui;
 with Map;
 with Parameter;
 with Site;
@@ -118,27 +118,11 @@ package body User is
     Windows_Height : constant Natural := 400;
 
     procedure Create_Interface is
-
-      Separation    : constant := 12;
-      Date_And_Time : constant String := "Datum und Zeit"; -- largest text
-
-      Title_Size : constant Natural := Gui.Text_Size_Of (Date_And_Time) + Separation;
-      Text_Size  : constant Natural := Gui.Text_Size_Of ("31.12.2399 23:59:59.9") + Separation;
-
-    begin -- Create_Interface
-      Generator_Page := Gui.Add_Page (The_Title  => "Main",
-                                      The_Style  => [Gui.Buttons_Fill_Horizontally => True,
-                                                     Gui.Buttons_Fill_Vertically   => False]);
-      Generate_Button := Gui.Create (Generator_Page, "Generiere Sternkarte", Generate'access);
-      Longitude := Gui.Create (Generator_Page, "Längengrad", "",
-                               Is_Modifiable  => True,
-                               The_Size       => Text_Size,
-                               The_Title_Size => Title_Size);
-
-      Latitude := Gui.Create (Generator_Page, "Breitengrad", "",
-                              Is_Modifiable  => True,
-                              The_Size       => Text_Size,
-                              The_Title_Size => Title_Size);
+      Group : constant Gui.Group := Gui.Create (Generator_Page, "Main");
+    begin
+      Generate_Button := Gui.Create (Group, "Generiere Sternkarte", Generate'access);
+      Longitude := Gui.Create (Group, "Längengrad", Is_Modifiable  => True);
+      Latitude := Gui.Create (Group, "Breitengrad", Is_Modifiable  => True);
       if Site.Is_Defined then
         Gui.Set_Text (Longitude, Image_Of (Site.Longitude));
         Gui.Set_Text (Latitude, Image_Of (Site.Latitude));
@@ -146,13 +130,8 @@ package body User is
         Gui.Set_Text (Longitude, Default_Longitude);
         Gui.Set_Text (Latitude, Default_Latitude);
       end if;
-      Date_Time := Gui.Create (Generator_Page, Date_And_Time, "",
-                               Is_Modifiable  => True,
-                               The_Size       => Text_Size,
-                               The_Title_Size => Title_Size);
-      Paper_Format := Gui.Create (Generator_Page, "Papier Format",
-                                  The_Size       => Text_Size,
-                                  The_Title_Size => Title_Size);
+      Date_Time := Gui.Create (Group, "Datum und Zeit", Is_Modifiable  => True);
+      Paper_Format := Gui.Create (Group, "Papier Format");
       for Value in Map.Paper_Format'range loop
         Gui.Add_Text (Paper_Format, Value'image);
       end loop;
@@ -178,13 +157,13 @@ package body User is
     end Termination;
 
   begin -- Execute
-    Gui.Registered.Execute (The_Application_Name    => Title,
-                            The_Version             => Version,
-                            The_Startup_Routine     => Create_Interface'access,
-                            The_Termination_Routine => Termination'access,
-                            Initial_Metrics         => (Width  => Windows_Width,
-                                                        Height => Windows_Height,
-                                                        others => <>));
+    Gui.Execute (Application_Name    => Title,
+                 Version             => Version,
+                 Startup_Routine     => Create_Interface'access,
+                 Termination_Routine => Termination'access,
+                 Initial_Metrics     => (Width  => Windows_Width,
+                                         Height => Windows_Height,
+                                         others => <>));
     Log.Write ("Teminated");
   end Execute;
 

@@ -53,6 +53,11 @@ package Os.Process is
   --       is set to equal the current folder of the parent (creating process)
 
 
+  procedure Disable_Close_Button (Process_Id : Id);
+  --
+  -- Procedure to disable the Close button of the windows of a detached process.
+
+
   procedure Terminate_With (Process_Id : Id);
   --
   -- Procedure to terminate a detached process.

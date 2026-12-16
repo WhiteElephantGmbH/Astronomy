@@ -32,7 +32,13 @@ package Units is
     when Canon_Model    => "cr2",
     when QHY_Model      => "fits");
 
+  type Telescope_Kind is (Cdk, Hps);
+
   type Telescope_Model is (Unknown, Celestron_C11, CDK_700, RASA_11, T86SDQ);
+
+  type M3_Position is (Unknown, Between, Ocular, Camera);
+
+  subtype M3_Place is M3_Position range Ocular .. Camera;
 
   Celsius_Delta : constant := 0.1;
   type Celsius is delta  Celsius_Delta range -273.2 .. 999.9 with Small => Celsius_Delta;
@@ -128,5 +134,12 @@ package Units is
     Minimum, Maximum : Solar_Elevation := 0;
   end record
   with Dynamic_Predicate => Minimum <= Maximum;
+
+  Time_Delta        : constant := 0.0001;
+  Time_Offset_Limit : constant := 10.0 - Time_Delta;
+
+  type Time_Offset is delta Time_Delta range -Time_Offset_Limit .. Time_Offset_Limit with Small => Time_Delta;
+
+  function Image_Of (Value : Time_Offset) return String; -- in milliseconds
 
 end Units;

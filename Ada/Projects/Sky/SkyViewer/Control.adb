@@ -29,12 +29,16 @@ with Os.Application;
 with Os.Process;
 with Rt;
 with Siril;
+with Siril_Interface;
 with Traces;
 with User;
 
 package body Control is
 
   package Log is new Traces ("Control");
+
+  package SI is new Siril_Interface ("processor");
+  package Session is new Siril (SI);
 
   package SIO renames Ada.Streams.Stream_IO;
 
@@ -126,14 +130,14 @@ package body Control is
   end Action_Handler;
 
 
-  procedure Progress (Command  : String;
-                      Progress : Siril.Percent) is
-    use type Siril.Percent;
+  procedure Progress (Item     : String;
+                      Progress : Session.Percent) is
+    use type Session.Percent;
   begin
-    if Progress = Siril.Start then
-      Log.Write (Command & " Started");
-    elsif Progress = Siril.Complete then
-      Log.Write (Command & " complete");
+    if Progress = Session.Start then
+      Log.Write (Item & " Started");
+    elsif Progress = Session.Complete then
+      Log.Write (Item & " complete");
     else
       null;
     end if;
@@ -160,25 +164,26 @@ package body Control is
       end loop;
     end Delete;
 
-    procedure Generate_Jpec is
+    procedure Generate_Jpeg is
     begin
-      Delete (Image.Jpec_Filename);
-      Siril.Open (Progress'unrestricted_access);
-      Siril.Change_Directory (Image.Work_Directory);
-      Siril.Load (Image.Fits_Filename);
-      Siril.Transfer (User.Tones);
-      Siril.Set (User.Saturation);
-      Siril.Save_Jpeg (Image.Picture_Name);
-      Siril.Close;
+      Delete (Image.Jpeg_Filename);
+      Session.Open (Progress'unrestricted_access);
+      Session.Change_Directory (Image.Work_Directory);
+      Session.Load (Image.Fits_Filename);
+      Session.Transfer (User.Actual_Tones);
+      Session.Set (User.Actual_Saturation);
+      Session.Save_Jpeg (Image.Picture_Name);
+      Session.Close;
       Log.Write ("Generated new picture");
+      User.Show_Picture (Image.Jpeg_Filename);
     exception
     when others =>
       Log.Error ("Generate picture failed");
-      Siril.Close;
+      Session.Close;
       raise;
-    end Generate_Jpec;
+    end Generate_Jpeg;
 
-    procedure Send_Jpec is
+    procedure Send_Jpeg is
 
       procedure Check (Result : AWS.Response.Data) is
         Status : constant AWS.Messages.Status_Code := AWS.Response.Status_Code (Result);
@@ -192,7 +197,7 @@ package body Control is
       function Read_File return Ada.Streams.Stream_Element_Array is
         The_File : SIO.File_Type;
       begin
-        SIO.Open (The_File, SIO.In_File, Image.Jpec_Filename);
+        SIO.Open (The_File, SIO.In_File, Image.Jpeg_Filename);
         declare
           Size : constant Ada.Streams.Stream_Element_Offset := Ada.Streams.Stream_Element_Offset (SIO.Size (The_File));
           Data : Ada.Streams.Stream_Element_Array (1 .. Size);
@@ -204,11 +209,11 @@ package body Control is
         end;
       end Read_File;
 
-    begin -- Send_Jpec
+    begin -- Send_Jpeg
       Check (AWS.Client.Post (URL          => "http://192.168.178.20:8000/image",
                               Data         => Read_File,
                               Content_Type => "image/jpeg"));
-    end Send_Jpec;
+    end Send_Jpeg;
 
     The_Command : Command;
 
@@ -219,11 +224,11 @@ package body Control is
       Action_Handler.Get (The_Command);
       case The_Command is
       when View =>
-        Generate_Jpec;
-        Send_Jpec;
+        Generate_Jpeg;
+        Send_Jpeg;
       when New_Picture =>
-        Generate_Jpec;
-        Send_Jpec;
+        Generate_Jpeg;
+        Send_Jpeg;
       when Close =>
         exit;
       end case;

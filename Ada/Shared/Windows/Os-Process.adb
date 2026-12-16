@@ -189,6 +189,84 @@ package body Os.Process is
   end Created;
 
 
+  procedure Disable_Close_Button (Process_Id : Id) is
+    use type System.Address;
+    use type Win32.BOOL;
+    use type Win32.DWORD;
+
+    type Window_Callback is access function (Window : System.Address;
+                                             Data   : System.Address) return Win32.BOOL
+      with Convention => Stdcall;
+
+    function Enum_Windows (Callback : Window_Callback;
+                           Data     : System.Address) return Win32.BOOL
+      with Import, Convention => Stdcall, External_Name => "EnumWindows";
+
+    function Window_Process_Id (Window : System.Address;
+                                Pid    : access Win32.DWORD) return Win32.DWORD
+      with Import, Convention => Stdcall, External_Name => "GetWindowThreadProcessId";
+
+    function Is_Window_Visible (Window : System.Address) return Win32.BOOL
+      with Import, Convention => Stdcall, External_Name => "IsWindowVisible";
+
+    function Get_Window (Window : System.Address;
+                         Command : Win32.DWORD) return System.Address
+      with Import, Convention => Stdcall, External_Name => "GetWindow";
+
+    function Get_System_Menu (Window : System.Address;
+                              Revert : Win32.BOOL) return System.Address
+      with Import, Convention => Stdcall, External_Name => "GetSystemMenu";
+
+    function Enable_Menu_Item (Menu  : System.Address;
+                               Item  : Win32.DWORD;
+                               Flags : Win32.DWORD) return Win32.DWORD
+      with Import, Convention => Stdcall, External_Name => "EnableMenuItem";
+
+    function Draw_Menu_Bar (Window : System.Address) return Win32.BOOL
+      with Import, Convention => Stdcall, External_Name => "DrawMenuBar";
+
+    GW_OWNER  : constant := 4;
+    SC_CLOSE  : constant := 16#F060#;
+    MF_GRAYED : constant := 1;
+
+    Found : Boolean := False;
+
+    function Visit (Window : System.Address;
+                    Data   : System.Address) return Win32.BOOL
+      with Convention => Stdcall;
+
+    function Visit (Window : System.Address;
+                    Data   : System.Address) return Win32.BOOL is
+      pragma Unreferenced (Data);
+      Pid       : aliased Win32.DWORD := 0;
+      Thread_Id : constant Win32.DWORD := Window_Process_Id (Window, Pid'access);
+      Menu      : System.Address;
+    begin
+      if Thread_Id /= 0 and then Pid = Win32.DWORD(Process_Id.Value)
+        and then Is_Window_Visible (Window) /= Win32.FALSE
+        and then Get_Window (Window, GW_OWNER) = System.Null_Address
+      then
+        Menu := Get_System_Menu (Window, Win32.FALSE);
+        if Menu /= System.Null_Address then
+          if Enable_Menu_Item (Menu, SC_CLOSE, MF_GRAYED) /= Win32.DWORD'last then
+            if Draw_Menu_Bar (Window) /= Win32.FALSE then
+              Found := True;
+            end if;
+          end if;
+        end if;
+      end if;
+      return Win32.TRUE;
+    end Visit;
+
+  begin -- Disable_Close
+    if Process_Id.Is_Defined then
+      if Enum_Windows (Visit'unrestricted_access, System.Null_Address) = Win32.FALSE or else not Found then
+        Log.Write ("!!! Could not disable process Close button");
+      end if;
+    end if;
+  end Disable_Close_Button;
+
+
   procedure Terminate_With (Process_Id : Id) is
     SYNCHRONIZE       : constant := 16#00100000#;
     PROCESS_TERMINATE : constant := 1;

@@ -63,7 +63,7 @@ package body Input is
             Active_Command := End_Command;
             New_Command := True;
           end if;
-        when End_Command | Go_Back | Change_Speed | Spiral_Offset | Time_Change | Add_Point | Rotate =>
+        when End_Command | Go_Back | Change_Speed | Spiral_Offset | Time_Change | Rotate =>
           null;
         end case;
         if The_Command = Stop then

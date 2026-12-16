@@ -29,9 +29,15 @@ package body Ten_Micron is
   Last_State : State := Disconnected;
 
   Has_New_Alignment : Boolean := False;
-  Is_Legacy         : Boolean := False;
+  Is_Legacy_Version : Boolean := False;
 
   Actual_Rates : Tracking_Rate_Factors;
+
+
+  function Is_Legacy return Boolean is
+  begin
+    return Is_Legacy_Version;
+  end Is_Legacy;
 
 
   function Is_Expert_Mode return Boolean is
@@ -388,7 +394,7 @@ package body Ten_Micron is
           when others =>
             Error.Raise_With ("Incorrect firmware version " & Version);
           end;
-          Is_Legacy := The_Firmware_Version < 3.0;
+          Is_Legacy_Version := The_Firmware_Version < 3.0;
           Has_New_Alignment := True;
         end;
         Set_Ultra_Precision_Mode;
@@ -1021,7 +1027,7 @@ package body Ten_Micron is
     Sideral_Tracking_Rate : constant Angle.Degrees := 15.0 / 3600.0; -- per second
     use type Angle.Value;
   begin
-    if The_Moving_Index = 0 then
+    if The_Moving_Index = Undefined then
       return Angle.Zero;
     elsif The_Moving_Index = Moving_Factors'last then
       return The_Maximum_Moving_Rate;
@@ -1146,16 +1152,6 @@ package body Ten_Micron is
   end Alignment_Info;
 
 
-  function Image_Of (Value : Time_Offset) return String is
-
-    I : constant String := Value'image;
-    F : constant Natural := I'first;
-
-  begin
-    return (if Value < 0.0 then '-' else '+') & I(F + 1) & I(F + 3 .. F + 5) & '.' & I(F + 6);
-  end Image_Of;
-
-
   function Updated (Time_Change : Time_Offset) return Boolean is
   begin
     if Is_Legacy then
@@ -1163,7 +1159,7 @@ package body Ten_Micron is
       return False;
     else
       declare
-        Time_Image : constant String := Image_Of (Time_Change);
+        Time_Image : constant String := Units.Image_Of (Time_Change);
       begin
         return Execute (Lx200.Trajectory_Offset_Add, Parameter => "4," & Time_Image, Ok => "V", Failed => "E");
       end;

@@ -12,6 +12,7 @@ with Refraction;
 with Sky;
 with Space;
 with Time;
+with Units;
 
 private with Traces;
 
@@ -55,7 +56,7 @@ package Ten_Micron is
 
   Sideral_Rate_Factors : constant Tracking_Rate_Factors := (Dec => 0.0, Ra => 0.0);
 
-  type Time_Offset is delta 0.0001 range -9.9999 .. 9.9999 with Small => 0.0001;
+  subtype Time_Offset is Units.Time_Offset;
 
   Undefined_Pier : constant Character := ' ';
 
@@ -102,6 +103,8 @@ package Ten_Micron is
                    Move_End,
                    Increase_Moving_Rate,
                    Decrease_Moving_Rate);
+
+  function Is_Legacy return Boolean;
 
   function Is_Expert_Mode return Boolean;
 
@@ -167,8 +170,6 @@ package Ten_Micron is
   function Alignment_Info return Alignment_Data;
 
   function Updated (Time_Change : Time_Offset) return Boolean;
-
-  function Image_Of (Value : Time_Offset) return String;
 
   procedure Disconnect;
 

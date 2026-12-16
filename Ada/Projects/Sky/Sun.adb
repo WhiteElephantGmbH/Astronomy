@@ -64,6 +64,9 @@ package body Sun is
       return True;
     end if;
     return not Space.Angle_Between (The_Sun_Direction, To_Target, Smaller_Than => The_Safety_Angle);
+  exception
+  when others =>
+    return False;
   end Is_In_Safe_Distance;
 
 

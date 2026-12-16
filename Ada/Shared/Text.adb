@@ -1050,6 +1050,27 @@ package body Text is
   end Strings_Of;
 
 
+  function Strings_Of (Item      : Standard.String;
+                       Separator : Standard.String) return Strings is
+    The_Strings : Strings;
+    The_First   : Positive := Item'first;
+    The_Last    : Natural;
+  begin
+    while The_First <= Item'last - Separator'length + 1 loop
+      The_Last := Location_Of (Separator, Item, From => The_First);
+      exit when The_Last = Not_Found;
+      if The_Last /= The_First then
+        The_Strings.Append (Trimmed (Item(The_First .. The_Last - 1)));
+      end if;
+      The_First := The_Last + Separator'length;
+    end loop;
+    if The_First <= Item'last then
+      The_Strings.Append (Trimmed (Item(The_First .. Item'last)));
+    end if;
+    return The_Strings;
+  end Strings_Of;
+
+
   function Part (Item  : Strings;
                  From  : String_Index;
                  To    : String_Count) return Strings is
@@ -1063,6 +1084,20 @@ package body Text is
     end loop;
     return The_Strings;
   end Part;
+
+
+  function "=" (Left, Right : Strings) return Boolean is
+  begin
+    if Left.Count /= Right.Count then
+      return False;
+    end if;
+    for Index in 1 .. Left.Count loop
+      if Left(Index) /= Right(Index) then
+        return False;
+      end if;
+    end loop;
+    return True;
+  end "=";
 
 
   function "+" (Left  : Strings;

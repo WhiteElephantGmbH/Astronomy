@@ -25,7 +25,6 @@ with Exposure;
 with File;
 with Focus.Parameter;
 with Focuser_Client.Parameter;
-with Http_Server.Parameter;
 with Language.Parameter;
 with Moon.Parameter;
 with Picture.Parameter;
@@ -63,8 +62,6 @@ package body Parameter is
       Put ("");
       Ten_Micron.Parameter.Defaults (Put'access, Ip_Address => "192.168.26.180", Port => 3490);
       Put ("");
-      Http_Server.Parameter.Defaults (Put'access, "Handbox_HPS", Port => 9000);
-      Put ("");
       Sun.Parameter.Defaults (Put'access, Savety_Angle => 15);
       Put ("");
       Moon.Parameter.Defaults (Put'access);
@@ -98,7 +95,6 @@ package body Parameter is
       Camera.Parameter.Define (Handle);
       Focus.Parameter.Define (Handle);
       Focuser_Client.Parameter.Define (Handle);
-      Http_Server.Parameter.Define (Handle);
       Sun.Parameter.Define (Handle);
       Moon.Parameter.Define (Handle);
       Remote.Parameter.Define (Handle);

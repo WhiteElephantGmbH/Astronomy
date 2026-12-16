@@ -21,6 +21,7 @@ with Name;
 with Space;
 with Ten_Micron;
 with Time;
+with Units;
 
 package Telescope is
 
@@ -34,25 +35,30 @@ package Telescope is
 
   use all type State;
 
-  subtype Time_Offset is Ten_Micron.Time_Offset;
+  type Display_Data is record
+    Target_Direction : Space.Direction;
+    Actual_Direction : Space.Direction;
+    Actual_Position  : Space.Direction;
+    Mount_Pier_Side  : Character := Ten_Micron.Undefined_Pier;
+    Moving_Speed     : Angle.Value := Angle.Zero;
+    Universal_Time   : Time.Ut := Time.Unknown;
+    Time_Delta       : Units.Time_Offset;
+  end record;
 
-  function Image_Of (Time_Delta : Time_Offset) return String renames Ten_Micron.Image_Of;
+  type Setup_Data is record
+    Align_Points      : Natural := 0;
+    Alignment_Info    : Alignment.Information;
+    Picture_Direction : Space.Direction;
+  end record;
 
   type Data is record
     Status             : State := Disconnected;
     Mode               : Operation_Mode := Normal;
     Processing_Enabled : Boolean := False;
-    Target_Is_Sun      : Boolean;
-    Target_Direction   : Space.Direction;
-    Actual_Direction   : Space.Direction;
-    Actual_Position    : Space.Direction;
-    Picture_Direction  : Space.Direction;
-    Mount_Pier_Side    : Character := Ten_Micron.Undefined_Pier;
-    Moving_Speed       : Angle.Value := Angle.Zero;
-    Align_Points       : Natural := 0;
-    Alignment_Info     : Alignment.Information;
-    Universal_Time     : Time.Ut := Time.Unknown;
-    Time_Delta         : Time_Offset;
+    Has_Time_Control   : Boolean := False;
+    Target_Is_Sun      : Boolean := False;
+    To_Display         : Display_Data;
+    To_Setup           : Setup_Data;
   end record;
 
   type Information_Update_Handler is access procedure;

@@ -25,7 +25,6 @@ with Exposure;
 with File;
 with Focus.Parameter;
 with Focuser_Client.Parameter;
-with Http_Server.Parameter;
 with Language.Parameter;
 with Moon.Parameter;
 with Picture.Parameter;
@@ -66,8 +65,6 @@ package body Parameter is
       Put ("");
       Focuser_Client.Parameter.Defaults (Put'access);
       Put ("");
-      Http_Server.Parameter.Defaults (Put'access, "Handbox_HPS", Port => 9001);
-      Put ("");
       Sun.Parameter.Defaults (Put'access);
       Put ("");
       Moon.Parameter.Defaults (Put'access);
@@ -103,7 +100,6 @@ package body Parameter is
       Camera.Parameter.Define (Handle);
       Focus.Parameter.Define (Handle);
       Focuser_Client.Parameter.Define (Handle);
-      Http_Server.Parameter.Define (Handle);
       Sun.Parameter.Define (Handle);
       Moon.Parameter.Define (Handle);
       begin

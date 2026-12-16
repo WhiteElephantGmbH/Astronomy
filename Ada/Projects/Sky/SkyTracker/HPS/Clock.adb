@@ -53,11 +53,16 @@ package body Clock is
   The_Control : access Control;
 
 
+  function Exists return Boolean is (Time_Client.Exists);
+
+
   procedure Start is
   begin
-    Log.Write ("start");
-    The_Control := new Control;
-    The_Control.Start;
+    if Exists then
+      Log.Write ("start");
+      The_Control := new Control;
+      The_Control.Start;
+    end if;
   end Start;
 
 
@@ -72,8 +77,10 @@ package body Clock is
 
   procedure Finish is
   begin
-    Log.Write ("finish");
-    The_Control.Finalize;
+    if Exists then
+      Log.Write ("finish");
+      The_Control.Finalize;
+    end if;
   end Finish;
 
 

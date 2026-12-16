@@ -28,7 +28,7 @@ package body Name.Catalog is
   User_Signal_Define : Define_Signal;
 
 
-  package Menu is new Gui.Enumeration_Menu_Of (Sky.Catalog_Id, Gui.Radio, Sky.Catalog.Image_Of);
+  package Catalog_Menu is new Gui.Enumeration_Menu_Of (Sky.Catalog_Id, Gui.Radio, Sky.Catalog.Image_Of);
 
   procedure Handler (The_Catalog : Sky.Catalog_Id) is
   begin
@@ -53,7 +53,7 @@ package body Name.Catalog is
   procedure Create_Menu (Signal_Define : Define_Signal) is
   begin
     User_Signal_Define := Signal_Define;
-    Menu.Create (Lexicon.Image_Of (Lexicon.Catalog), Handler'access);
+    Catalog_Menu.Create (Lexicon.Image_Of (Lexicon.Catalog), Handler'access);
     Handler (Sky.Favorites);
   end Create_Menu;
 

@@ -24,6 +24,8 @@ with Text;
 with Traces;
 with Units;
 
+private with Os.Process;
+
 package Stellarium is
 
   type Goto_Handler is access procedure (Direction : Space.Direction);
@@ -44,21 +46,29 @@ package Stellarium is
 
   procedure Set (Direction : Space.Direction);
 
+  type Display_Mode is (Daylight, Night_Vision);
+
   -- used at startup to wait for stellarium
   procedure Remote_Startup (Moon_Terminator : Units.Solar_Elevation_Range;
+                            Is_Night_Vision : Boolean;
                             Timeout         : Duration);
   -- Postcondition: Defines result for Has_Remote_Control
 
   function Has_Remote_Control return Boolean;
 
+  function View_Mode return Display_Mode;
+
+  procedure Set (Mode : Display_Mode);
+
   type Target_Data is record
-    Name            : Text.String;
+    Names           : Text.Strings;
     Kind            : Text.String;
+    Object_Kind     : Text.String;
     Direction       : Space.Direction;
     Direction_J2000 : Space.Direction;
   end record;
 
-  No_Target : constant Target_Data := (others => <>);
+  No_Target : constant Target_Data := (Names => Text.None, others => <>);
 
   function Get return Target_Data;
 
@@ -113,6 +123,8 @@ private
   Id : constant String := "Stellarium";
 
   package Log is new Traces (Id);
+
+  The_Process_Id : Os.Process.Id;
 
   The_Filename : Text.String;
 

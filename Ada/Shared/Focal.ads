@@ -21,4 +21,8 @@ package Focal is
 
   type Backlash is new Distance range 0 .. 2**8 - 1;
 
+  function Image_Of (Item : Distance) return String;
+
+  function Image_Of (Item : Backlash) return String;
+
 end Focal;

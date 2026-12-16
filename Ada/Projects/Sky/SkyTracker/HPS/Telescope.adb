@@ -23,8 +23,6 @@ with File;
 with Focus;
 with Focuser.HPS;
 with Focuser_Client;
-with Handbox.HPS;
-with Http_Server.HPS;
 with Input;
 with Picture;
 with Remote;
@@ -32,7 +30,7 @@ with Stellarium;
 with Sun;
 with Targets;
 with Traces;
-with User;
+with User.HPS;
 with Weather;
 
 package body Telescope is
@@ -40,8 +38,6 @@ package body Telescope is
   package Log is new Traces ("Telescope");
 
   package RT renames Ada.Real_Time;
-
-  package Server renames Http_Server.HPS;
 
   subtype Command is Input.Mount_Command;
 
@@ -87,27 +83,6 @@ package body Telescope is
   Signal_Information_Update : Information_Update_Handler;
 
 
-  procedure Set_Server_Information (The_Data : Data) is
-
-    function Control_Data return Http_Server.Control_Data is
-      ((Window_Minimized => User.Window_Minimized));
-
-    function Mount_Data return Server.Mount_Data is
-      (if not (The_Data.Status in Disconnected | Unknown) then
-         (Exists => True)
-       else
-         (others => <>));
-
-  begin -- Set_Server_Information
-    Http_Server.Set (Control_Data);
-    Server.Set_Moving (Speed => The_Data.Moving_Speed);
-    Server.Set (Mount_Data);
-    if Focuser_Client.Server_Exists then
-      Server.Set (Focuser_Client.Actual_Data);
-    end if;
-  end Set_Server_Information;
-
-
   procedure Execute (The_Command : Input.Command) is
   begin
     case The_Command is
@@ -126,7 +101,6 @@ package body Telescope is
     Camera.Start;
     if Focuser_Client.Server_Exists then
       Focus.Start (Focuser.HPS.New_Device, Ten_Micron.Is_Simulation_Mode);
-      Handbox.Start (Handbox.HPS.Handle'access);
     end if;
     Input.Open (Execute'access);
     Signal_Information_Update := Update_Handler;
@@ -234,7 +208,7 @@ package body Telescope is
 
   function Actual_Target_Direction return Space.Direction is
   begin
-    if User.In_Setup_Mode and then Space.Direction_Is_Known (The_Next_Star) then
+    if User.HPS.In_Setup_Mode and then Space.Direction_Is_Known (The_Next_Star) then
       return The_Next_Star;
     elsif Next_Get_Direction = null then
       return Space.Unknown_Direction;
@@ -306,7 +280,7 @@ package body Telescope is
     The_Timer_State : Timer_State := Stopped;
 
     The_Start_Time : RT.Time;
-    The_Delta_Time : Time_Offset := 0.0;
+    The_Delta_Time : Units.Time_Offset := 0.0;
 
     The_Next_Update_Time : RT.Time := RT.Clock;
 
@@ -329,11 +303,11 @@ package body Telescope is
 
     procedure Update_Offset (Now         : RT.Time;
                              Time_Change : Duration) is
-      Offset : Time_Offset;
-      use type Time_Offset;
+      Offset : Units.Time_Offset;
+      use type Units.Time_Offset;
     begin
       The_Start_Time := Now;
-      Offset := Time_Offset(Time_Change / 200.0);
+      Offset := Units.Time_Offset(Time_Change / 200.0);
       if Ten_Micron.Updated (Offset) then
         The_Delta_Time := @ + Offset;
         The_Start_Time := Now;
@@ -404,7 +378,7 @@ package body Telescope is
     begin
       Ten_Micron.Startup_If_Disconnected;
       The_Information := Ten_Micron.Get;
-      if The_Information.Status /= Disconnected and then User.In_Setup_Mode then
+      if The_Information.Status /= Disconnected and then User.HPS.In_Setup_Mode then
         Alignment.Update_Info;
       end if;
     end Get_Information;
@@ -696,7 +670,7 @@ package body Telescope is
           when Picture.Not_Solved =>
             Ten_Micron.End_Solving;
             The_Phase := Capture;
-            if User.In_Setup_Mode then
+            if User.HPS.In_Setup_Mode then
               User.Perform_Goto;
             end if;
           end;
@@ -704,7 +678,7 @@ package body Telescope is
           raise Program_Error;
         end case;
       when Focusing =>
-        if User.In_Setup_Mode then
+        if User.HPS.In_Setup_Mode then
           case Focus.Actual_State is
           when Focus.Evaluated =>
             Ten_Micron.End_Focusing;
@@ -896,8 +870,6 @@ package body Telescope is
               Start_Decrease_Time;
             when End_Time_Change =>
               End_Change_Time;
-            when Add_Point =>
-              null; -- not implemented
             when Next_Speed =>
               Ten_Micron.Execute (Ten_Micron.Increase_Moving_Rate);
             when Previous_Speed =>
@@ -908,21 +880,21 @@ package body Telescope is
           end Execute;
         or
           accept Get (The_Data : out Data) do
-            The_Data := (Status              => Telescope.State(The_Information.Status),
-                         Mode                => The_Mode,
-                         Target_Is_Sun       => Target_Is_Sun,
-                         Processing_Enabled  => Processing_Is_Enabled,
-                         Target_Direction    => Actual_Target_Direction,
-                         Actual_Direction    => The_Information.Direction,
-                         Actual_Position     => The_Information.Position,
-                         Picture_Direction   => The_Picture_Direction,
-                         Mount_Pier_Side     => The_Information.Pier_Side,
-                         Moving_Speed        => The_Information.Moving_Speed,
-                         Universal_Time      => The_Information.Date_Time,
-                         Time_Delta          => The_Delta_Time,
-                         Align_Points        => Alignment.Star_Count,
-                         Alignment_Info      => Alignment.Info);
-            Set_Server_Information (The_Data);
+            The_Data := (Status             => Telescope.State(The_Information.Status),
+                         Mode               => The_Mode,
+                         Target_Is_Sun      => Target_Is_Sun,
+                         Processing_Enabled => Processing_Is_Enabled,
+                         Has_Time_Control   => Is_Satellite and not Ten_Micron.Is_Legacy,
+                         To_Display => (Target_Direction => Actual_Target_Direction,
+                                        Actual_Direction => The_Information.Direction,
+                                        Actual_Position  => The_Information.Position,
+                                        Mount_Pier_Side  => The_Information.Pier_Side,
+                                        Moving_Speed     => The_Information.Moving_Speed,
+                                        Universal_Time   => The_Information.Date_Time,
+                                        Time_Delta       => The_Delta_Time),
+                         To_Setup => (Align_Points      => Alignment.Star_Count,
+                                      Alignment_Info    => Alignment.Info,
+                                      Picture_Direction => The_Picture_Direction));
           end Get;
         or
           delay until Time.In_Future (0.5);
@@ -936,7 +908,6 @@ package body Telescope is
     end loop;
     Input.Close;
     if Focuser_Client.Server_Exists then
-      Handbox.Finish;
       Focus.Finish;
     end if;
     Camera.Finish;
@@ -946,7 +917,6 @@ package body Telescope is
     Log.Termination (Item);
     Input.Close;
     if Focuser_Client.Server_Exists then
-      Handbox.Finish;
       Focus.Finish;
     end if;
     Camera.Finish;

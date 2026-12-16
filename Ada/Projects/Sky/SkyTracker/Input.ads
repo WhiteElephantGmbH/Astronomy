@@ -31,8 +31,6 @@ package Input is
                    Start_Time_Decrease,
                    End_Time_Change,
 
-                   Add_Point,
-
                    Next_Speed,
                    Previous_Speed,
                    Rotate,
@@ -40,7 +38,7 @@ package Input is
                    Go_Back,
                    Stop);
 
-  subtype Adjust_Command is Command range Move_Left .. Add_Point;
+  subtype Adjust_Command is Command range Move_Left .. End_Time_Change;
 
   subtype Setup_Command is Command range Next_Speed .. Rotate;
 
@@ -51,7 +49,7 @@ package Input is
 
   procedure Open (Execute : access procedure (Item : Command));
 
-  type Source is (Handbox, Server);
+  type Source is (Handbox, Gui);
 
   procedure Put (The_Command : Command;
                  From        : Source);
