@@ -3769,6 +3769,9 @@ package body Gui is
   end Process_Message_From_Child;
 
 
+  procedure Set_Window_Colors (Hwnd : Win32.Windef.HWND);
+
+
   procedure Set_Detached_Fullscreen (Hwnd : Win32.Windef.HWND;
                                       Enable : Boolean) is
     State        : constant Detached_Image_State_Ptr := Image_State (Hwnd);
@@ -3812,6 +3815,7 @@ package body Gui is
       State.Fullscreen := True;
     else
       Unused_Style := Set_Window_Style (Hwnd, Gwl_Style, State.Saved_Style);
+      Set_Window_Colors (Hwnd);
       Unused := Set_Window_Placement (Hwnd, State.Saved_Placement'access);
       Unused := Win32.Winuser.SetWindowPos
         (Hwnd, System.Null_Address, 0, 0, 0, 0,
@@ -3921,6 +3925,7 @@ package body Gui is
                                              Min_Position    => (0, 0), Max_Position => (0, 0),
                                              Normal_Position => (0, 0, 0, 0)),
                                           Next => Images);
+      Set_Window_Colors (Request.Result);
       Unused := Win32.Winuser.ShowWindow (Request.Result, Win32.Winuser.SW_SHOW);
       if Request.On_Close /= null and then Persistent.Stored_Detached_Fullscreen then
         Set_Detached_Fullscreen (Request.Result, True);
@@ -4055,7 +4060,7 @@ package body Gui is
   end Find_Menu_Bar_Item;
 
 
-  procedure Set_Window_Colors is
+  procedure Set_Window_Colors (Hwnd : Win32.Windef.HWND) is
 
     function Dwm_Set_Window_Attribute (Hwnd      : Win32.Windef.HWND;
                                        Attribute : Win32.DWORD;
@@ -4074,7 +4079,7 @@ package body Gui is
       Unused       : Win32.LONG with Unreferenced;
     begin
       -- Older Windows versions do not support these optional attributes.
-      Unused := Dwm_Set_Window_Attribute (Private_Window, Attribute, Actual_Color'address,
+      Unused := Dwm_Set_Window_Attribute (Hwnd, Attribute, Actual_Color'address,
                                          Win32.DWORD(Actual_Color'size / System.Storage_Unit));
     end Set_Color;
 
@@ -4661,7 +4666,19 @@ package body Gui is
         return Paint_Non_Client;
       when Wm_Color_Mode =>
         The_Color_Mode := Color_Mode'val (Wparam);
-        Set_Window_Colors;
+        Set_Window_Colors (Hwnd);
+        declare
+          State : Detached_Image_State_Ptr := Images;
+        begin
+          while State /= null loop
+            if not State.Fullscreen then
+              Set_Window_Colors (State.Hwnd);
+              Unused := Win32.Winuser.RedrawWindow (State.Hwnd, null, System.Null_Address,
+                                                    Win32.Winuser.RDW_INVALIDATE + Win32.Winuser.RDW_FRAME);
+            end if;
+            State := State.Next;
+          end loop;
+        end;
         Set_Menu_Bar_Colors;
         Set_Popup_Colors;
         if Current_Page /= null then
@@ -5040,7 +5057,7 @@ package body Gui is
     if Private_Window = System.Null_Address then
       raise Main_Window_Creation_Failure;
     end if;
-    Set_Window_Colors;
+    Set_Window_Colors (Private_Window);
     The_Status_Line := Create_Status_Line (Private_Window);
     if The_Status_Line = System.Null_Address then
       raise Status_Line_Creation_Failure;
