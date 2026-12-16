@@ -951,7 +951,9 @@ package body Gui is
 
   procedure Execute (The_Action : Action_Routine) is
   begin
-    Action.Put (The_Action);
+    if The_Action /= null then
+      Action.Put (The_Action);
+    end if;
   end Execute;
 
 
@@ -6132,13 +6134,15 @@ package body Gui is
   end Set_Symbol;
 
 
-  function Create_Value (Parent        : Group;
-                         Initial_Text  : String := "";
-                         Minimum_Width : Positive := 90;
-                         Expand        : Boolean := True;
-                         Compact       : Boolean := False) return Value_Box is
-    Text   : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
-    Result : constant Value_Box := (Ptr => new Child_Information);
+  function Create (Parent        : Group;
+                   Name          : String := "";
+                   Initial_Text  : String := "";
+                   Minimum_Width : Positive := 90;
+                   Expand        : Boolean := True;
+                   Compact       : Boolean := False) return Value_Box is
+    Text    : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
+    Result  : constant Value_Box := (Ptr => new Child_Information);
+    Content : constant Group := Titled_Parent (Parent, Name);
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -6148,7 +6152,7 @@ package body Gui is
     Result.Ptr.The_Kind := Static_Child;
     Result.Ptr.The_Window_Id := Next_Child_Id;
     Result.Ptr.Initial_Title := Win32.Addr(Text);
-    Create (Result.Ptr, Parent.Owner);
+    Create (Result.Ptr, Content.Owner);
     if Compact then
       declare
         Width : constant Natural := Button_Width (Initial_Text, Minimum_Width, Padding => 2, Font => The_Title_Font);
@@ -6158,9 +6162,9 @@ package body Gui is
     else
       Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => Boolean'pos (Expand));
     end if;
-    Layout.Append (Parent.Node, Result.Ptr.Layout_Node);
+    Layout.Append (Content.Node, Result.Ptr.Layout_Node);
     return Result;
-  end Create_Value;
+  end Create;
 
 
   procedure Set_Text (Box        : Value_Box;
@@ -6170,6 +6174,20 @@ package body Gui is
   begin
     Unused := Win32.Winuser.SetWindowTextW (Box.Ptr.The_Handle, Win32.Addr(Text));
   end Set_Text;
+
+
+  function Contents_Of (Handle : Win32.Windef.HWND) return String is
+    Size        : constant Natural := Natural(Win32.Winuser.GetWindowTextLengthW (Handle)) + 1;
+    The_Text    : aliased Wide_String (1 .. Size);
+    Text_Length : Win32.INT;
+    pragma Warnings (Off, The_Text);
+  begin
+    Text_Length := Win32.Winuser.GetWindowTextW (Handle, Win32.Addr(The_Text), Win32.INT(Size));
+    return To_Utf8 (The_Text (1..Integer(Text_Length)));
+  end Contents_Of;
+
+
+  function Contents_Of (Box : Value_Box) return String is (Contents_Of (Box.Ptr.The_Handle));
 
 
   function Create (Parent : Group) return Progress_Bar is
@@ -6923,17 +6941,7 @@ package body Gui is
   end Set_Text;
 
 
-  function Contents_Of (Box  : Edit_Box'class) return String is
-    Max_Text_Size : constant := 250;
-    Text_Length   : Win32.INT;
-    The_Text      : aliased Wide_String (1 .. Max_Text_Size);
-    pragma Warnings (Off, The_Text);
-  begin
-    Text_Length := Win32.Winuser.GetWindowTextW (Box.Ptr.The_Handle,
-                                                 Win32.Addr(The_Text),
-                                                 Max_Text_Size);
-    return To_Utf8 (The_Text (1..Integer(Text_Length)));
-  end Contents_Of;
+  function Contents_Of (Box : Edit_Box'class) return String is (Contents_Of (Box.Ptr.The_Handle));
 
 
   function Is_Checked (The_Child : Child_Information_Ptr) return Boolean is
@@ -7099,21 +7107,30 @@ package body Gui is
   end Insert_Text;
 
 
+  function Index_Of (Box        : Combo_Box'class;
+                     Input_Text : String) return Win32.LRESULT is
+    Text        : aliased constant String := Input_Text & Nul;
+    Entire_List : constant Win32.WPARAM := Win32.WPARAM'last;
+
+    function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
+
+  begin
+    return Send_Message (Box.Ptr.The_Handle,
+                         Win32.Winuser.CB_FINDSTRINGEXACT,
+                         Entire_List,
+                         Convert(Text(Text'first)'address));
+  end Index_Of;
+
+
   procedure Remove_Text (Box        : Combo_Box'class;
                          Input_Text : String) is
-                         Text          : aliased constant String := Input_Text & Nul;
-                         Entire_List   : constant Win32.WPARAM := 16#FFFFFFFF#;
-                         The_Index     : aliased Win32.LRESULT;
-    function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
+    The_Index : constant Win32.LRESULT := Index_Of (Box, Input_Text);
+    use type Win32.LRESULT;
   begin
-    The_Index := Send_Message (Box.Ptr.The_Handle,
-                               Win32.Winuser.CB_SELECTSTRING,
-                               Entire_List,
-                               Convert(Text(Text'first)'address));
-    Send_Message (Box.Ptr.The_Handle,
-                  Win32.Winuser.CB_DELETESTRING,
-                  Win32.WPARAM(The_Index),
-                  0);
+    if The_Index /= Win32.Winuser.CB_ERR then
+      Send_Message (Box.Ptr.The_Handle, Win32.Winuser.CB_SETCURSEL, Win32.WPARAM(The_Index), 0);
+      Send_Message (Box.Ptr.The_Handle, Win32.Winuser.CB_DELETESTRING, Win32.WPARAM(The_Index), 0);
+    end if;
   end Remove_Text;
 
 
@@ -7127,14 +7144,12 @@ package body Gui is
 
   procedure Select_Text (Box        : Combo_Box'class;
                          Input_Text : String) is
-                         Text          : aliased constant String := Input_Text & Nul;
-                         Entire_List   : constant Win32.WPARAM := 16#FFFFFFFF#;
-    function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
+    The_Index : constant Win32.LRESULT := Index_Of (Box, Input_Text);
+    use type Win32.LRESULT;
   begin
-    Send_Message (Box.Ptr.The_Handle,
-                  Win32.Winuser.CB_SELECTSTRING,
-                  Entire_List,
-                  Convert(Text(Text'first)'address));
+    if The_Index /= Win32.Winuser.CB_ERR then
+      Send_Message (Box.Ptr.The_Handle, Win32.Winuser.CB_SETCURSEL, Win32.WPARAM(The_Index), 0);
+    end if;
   end Select_Text;
 
 

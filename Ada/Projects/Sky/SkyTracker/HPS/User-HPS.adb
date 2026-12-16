@@ -18,6 +18,7 @@ pragma Style_Astronomy;
 with Ada.Real_Time;
 with Alignment;
 with Application;
+with Lexicon;
 with Name.Catalog;
 with Options;
 with Targets.Filter;
@@ -27,16 +28,18 @@ with User.Control;
 with User.HPS.Display;
 with User.HPS.Focuser;
 with User.HPS.Setup;
+with User.Viewer;
 with Units;
 
 package body User.HPS is
 
   Control_Page  : Gui.Page;
   Control_Group : Gui.Group;
+  Image_Page    : Gui.Page;
   Display_Page  : Gui.Page;
   Setup_Page    : Gui.Page;
 
-  type Page is (Is_Control, Is_Display, Is_Setup);
+  type Page is (Is_Control, Is_Image, Is_Display, Is_Setup);
 
   Is_Expert_Mode : Boolean := False;
 
@@ -232,6 +235,8 @@ package body User.HPS is
       User.HPS.Display.Show (Information.To_Display);
     when Is_Setup =>
       User.HPS.Setup.Show (Information.To_Setup);
+    when Is_Image =>
+      null;
     end case;
   end Show;
 
@@ -254,20 +259,30 @@ package body User.HPS is
 
   procedure Enter_Control_Page is
   begin
+    Image_Page_Selected := False;
     The_Page := Is_Control;
   end Enter_Control_Page;
 
 
   procedure Enter_Display_Page is
   begin
+    Image_Page_Selected := False;
     The_Page := Is_Display;
   end Enter_Display_Page;
 
 
   procedure Enter_Setup_Page is
   begin
+    Image_Page_Selected := False;
     The_Page := Is_Setup;
   end Enter_Setup_Page;
+
+
+  procedure Enter_Image_Page is
+  begin
+    Image_Page_Selected := True;
+    The_Page := Is_Image;
+  end Enter_Image_Page;
 
 
   procedure Define_Catalog_Signal is
@@ -299,6 +314,7 @@ package body User.HPS is
         Display.Define (Gui.Create (Display_Page, "Display", Enter_Display_Page'access));
         Setup.Define (Gui.Create (Setup_Page, "Setup", Enter_Setup_Page'access));
       end if;
+      Viewer.Define (Gui.Create (Image_Page, Lexicon.Image_Of (Lexicon.Image), Enter_Image_Page'access));
       The_Startup_Handler.all;
     exception
     when Item: others =>

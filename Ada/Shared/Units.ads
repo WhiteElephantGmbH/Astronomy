@@ -26,6 +26,14 @@ package Units is
 
   subtype Known_Camera_Model is Camera_Model range Camera_Model'succ(Camera_Model'first) .. Camera_Model'last;
 
+  function Image_Of (Model : Camera_Model) return String is (
+    case Model is
+    when Unknown_Camera => "",
+    when Canon_Eos_60D  => "Canon Eos 60D",
+    when Canon_Eos_6D   => "Canon Eos 6D",
+    when QHY268C        => "QHY268C",
+    when QHY600C        => "QHY600C");
+
   function Extension (Item : Camera_Model) return String is (
     case Item is
     when Unknown_Camera => "",
@@ -36,7 +44,15 @@ package Units is
 
   type Telescope_Model is (Unknown, Celestron_C11, CDK_700, RASA_11, T86SDQ);
 
-  type M3_Position is (Unknown, Between, Ocular, Camera);
+  function Image_Of (Model : Telescope_Model) return String is (
+    case Model is
+    when Unknown       => "",
+    when Celestron_C11 => "Celestron C11",
+    when CDK_700       => "CDK 700",
+    when RASA_11       => "RASA 11",
+    when T86SDQ        => "T86SDQ");
+
+   type M3_Position is (Unknown, Between, Ocular, Camera);
 
   subtype M3_Place is M3_Position range Ocular .. Camera;
 
@@ -89,6 +105,8 @@ package Units is
 
   L_M_Delta : constant := 0.01;
   type Lens_Multiplier is delta L_M_Delta range L_M_Delta .. 10.0 - L_M_Delta with Small => L_M_Delta;
+
+  function Image_Of (Value : Lens_Multiplier) return String;
 
   S_M_Delta : constant := 0.01;
   type Saturation_Amount     is delta S_M_Delta range 0.0 .. 1.0 with Small => S_M_Delta;

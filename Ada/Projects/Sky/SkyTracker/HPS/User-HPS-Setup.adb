@@ -30,27 +30,27 @@ package body User.HPS.Setup is
   Action_Button      : Gui.Button;
   Control_Button     : Gui.Button;
   Setup_Command_Box  : Gui.Plain_Combo_Box;
-  Picture_Ra         : Gui.Plain_Edit_Box;
-  Picture_Dec        : Gui.Plain_Edit_Box;
-  Align_Points       : Gui.Plain_Edit_Box;
-  Az_Pole_Box        : Gui.Plain_Edit_Box;
-  Alt_Pole_Box       : Gui.Plain_Edit_Box;
-  Pole_Error_Box     : Gui.Plain_Edit_Box;
-  Pole_Angle_Box     : Gui.Plain_Edit_Box;
-  Ortho_Error_Box    : Gui.Plain_Edit_Box;
-  Az_Knob_Left_Box   : Gui.Plain_Edit_Box;
-  Alt_Knob_Down_Box  : Gui.Plain_Edit_Box;
-  Modeling_Terms_Box : Gui.Plain_Edit_Box;
-  Rms_Error_Box      : Gui.Plain_Edit_Box;
+  Picture_Ra         : Gui.Value_Box;
+  Picture_Dec        : Gui.Value_Box;
+  Align_Points       : Gui.Value_Box;
+  Az_Pole_Box        : Gui.Value_Box;
+  Alt_Pole_Box       : Gui.Value_Box;
+  Pole_Error_Box     : Gui.Value_Box;
+  Pole_Angle_Box     : Gui.Value_Box;
+  Ortho_Error_Box    : Gui.Value_Box;
+  Az_Knob_Left_Box   : Gui.Value_Box;
+  Alt_Knob_Down_Box  : Gui.Value_Box;
+  Modeling_Terms_Box : Gui.Value_Box;
+  Rms_Error_Box      : Gui.Value_Box;
 
-  Camera_Model_Box : Gui.Plain_Edit_Box;
-  Camera_State_Box : Gui.Plain_Edit_Box;
+  Camera_Model_Box : Gui.Value_Box;
+  Camera_State_Box : Gui.Value_Box;
 
-  Focuser_Model_Box  : Gui.Plain_Edit_Box;
-  Focus_State_Box    : Gui.Plain_Edit_Box;
-  Half_Flux_Box      : Gui.Plain_Edit_Box;
-  Focus_HFD_Box      : Gui.Plain_Edit_Box;
-  Focus_Position_Box : Gui.Plain_Edit_Box;
+  Focuser_Model_Box  : Gui.Value_Box;
+  Focus_State_Box    : Gui.Value_Box;
+  Half_Flux_Box      : Gui.Value_Box;
+  Focus_HFD_Box      : Gui.Value_Box;
+  Focus_Position_Box : Gui.Value_Box;
 
   The_Setup_Command : Setup_Command;
 
@@ -261,28 +261,28 @@ package body User.HPS.Setup is
     The_Setup_Command := First_Command;
     Gui.Select_Text (Setup_Command_Box, Text.Legible_Of (The_Setup_Command'img));
 
-    Picture_Ra := Gui.Create (Group, "Picture RA");
-    Picture_Dec := Gui.Create (Group, "Picture DEC");
+    Picture_Ra := Gui.Create (Group, Name => "Picture RA");
+    Picture_Dec := Gui.Create (Group, Name => "Picture DEC");
 
-    Align_Points := Gui.Create (Group, "Align Points");
+    Align_Points := Gui.Create (Group, Name => "Align Points");
 
-    Az_Pole_Box := Gui.Create (Group, "Az Pole");
-    Alt_Pole_Box := Gui.Create (Group, "Alt Pole");
-    Pole_Error_Box := Gui.Create (Group, "Pole Error");
-    Pole_Angle_Box := Gui.Create (Group, "Pole Angle");
-    Ortho_Error_Box := Gui.Create (Group, "Cone Error");
-    Az_Knob_Left_Box := Gui.Create (Group, "Knob Turns <");
-    Alt_Knob_Down_Box := Gui.Create (Group, "Knob Turns v");
-    Modeling_Terms_Box := Gui.Create (Group, "Model Terms");
-    Rms_Error_Box := Gui.Create (Group, "RMS Error");
-    Camera_Model_Box := Gui.Create (Group, "Camera");
-    Camera_State_Box := Gui.Create (Group, "Camera State");
+    Az_Pole_Box := Gui.Create (Group, Name => "Az Pole");
+    Alt_Pole_Box := Gui.Create (Group, Name => "Alt Pole");
+    Pole_Error_Box := Gui.Create (Group, Name => "Pole Error");
+    Pole_Angle_Box := Gui.Create (Group, Name => "Pole Angle");
+    Ortho_Error_Box := Gui.Create (Group, Name => "Cone Error");
+    Az_Knob_Left_Box := Gui.Create (Group, Name => "Knob Turns <");
+    Alt_Knob_Down_Box := Gui.Create (Group, Name => "Knob Turns v");
+    Modeling_Terms_Box := Gui.Create (Group, Name => "Model Terms");
+    Rms_Error_Box := Gui.Create (Group, Name => "RMS Error");
+    Camera_Model_Box := Gui.Create (Group, Name => "Camera");
+    Camera_State_Box := Gui.Create (Group, Name => "Camera State");
     if Focuser_Client.Server_Exists then
-      Focuser_Model_Box := Gui.Create (Group, "Focuser");
-      Focus_State_Box := Gui.Create (Group, "Focus State");
-      Half_Flux_Box := Gui.Create (Group, "Half Flux");
-      Focus_HFD_Box := Gui.Create (Group, "Focus HFD");
-      Focus_Position_Box := Gui.Create (Group, "Auto Focus");
+      Focuser_Model_Box := Gui.Create (Group, Name => "Focuser");
+      Focus_State_Box := Gui.Create (Group, Name => "Focus State");
+      Half_Flux_Box := Gui.Create (Group, Name => "Half Flux");
+      Focus_HFD_Box := Gui.Create (Group, Name => "Focus HFD");
+      Focus_Position_Box := Gui.Create (Group, Name => "Auto Focus");
     end if;
   end Define;
 

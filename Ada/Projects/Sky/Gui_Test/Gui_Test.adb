@@ -63,6 +63,7 @@ procedure Gui_Test is
 
 
   Exposure_Box, Sensitivity_Box : Gui.Plain_Combo_Box;
+  Exact_Match_Box               : Gui.Plain_Combo_Box;
   Alternate_Exposures           : Boolean := False;
 
 
@@ -120,6 +121,46 @@ procedure Gui_Test is
 
 
 
+  procedure Test_Exact_Matching is
+
+    procedure Check (Expected  : String;
+                     Operation : String) is
+      Actual : constant String := Gui.Contents_Of (Exact_Match_Box);
+    begin
+      if Actual /= Expected then
+        Gui.Set_Status_Line ("FAILED: " & Operation);
+        raise Program_Error with Operation & ": expected " & Expected & ", got " & Actual;
+      end if;
+    end Check;
+
+  begin
+    Gui.Clear_Contents_Of (Exact_Match_Box);
+    Gui.Add_Text (Exact_Match_Box, "1000");
+    Gui.Add_Text (Exact_Match_Box, "100");
+
+    Gui.Select_Text (Exact_Match_Box, "100");
+    Check ("100", "Select exact match");
+
+    Gui.Select_Text (Exact_Match_Box, "10");
+    Check ("100", "Select missing prefix");
+
+    Gui.Remove_Text (Exact_Match_Box, "10");
+    Check ("100", "Remove missing prefix");
+
+    Gui.Select_Text (Exact_Match_Box, "1000");
+    Check ("1000", "Longer entry still present");
+
+    Gui.Remove_Text (Exact_Match_Box, "100");
+    Gui.Select_Text (Exact_Match_Box, "1000");
+    Check ("1000", "Remove exact match");
+
+    Gui.Select_Text (Exact_Match_Box, "100");
+    Check ("1000", "Removed entry not selected");
+
+    Gui.Set_Status_Line ("EXACT MATCH TEST PASSED");
+  end Test_Exact_Matching;
+
+
   procedure Test_Selections is
     Dummy        : Gui.Page;
     Settings     : constant Gui.Group := Gui.Create (Dummy, "Selections");
@@ -128,7 +169,7 @@ procedure Gui_Test is
     Exposure_Row    : constant Gui.Group := Gui.Create (Camera_Group, Gui.Horizontal);
     Sensitivity_Row : Gui.Group;
     Buttons         : Gui.Group;
-    Reset, Toggle, Change : Gui.Button with Unreferenced;
+    Reset, Toggle, Change, Exact_Match : Gui.Button with Unreferenced;
   begin
     Gui.Create_Label (Exposure_Row, "Exposure");
     Exposure_Box := Gui.Create (Exposure_Row,
@@ -149,10 +190,12 @@ procedure Gui_Test is
     Gui.Add_Text (Sensitivity_Box, "3200");
     Gui.Add_Text (Sensitivity_Box, "6400");
     Reset_Selections;
+    Exact_Match_Box := Gui.Create (Camera_Group, "Exact match", Style => [others => False]);
     Buttons := Gui.Create (Camera_Group, Gui.Vertical);
     Reset := Gui.Create (Buttons, "Reset", Reset_Selections'unrestricted_access);
     Toggle := Gui.Create (Buttons, "Toggle", Toggle_Selections'unrestricted_access);
     Change := Gui.Create (Buttons, "Change exposures", Change_Exposures'unrestricted_access);
+    Exact_Match := Gui.Create (Buttons, "Test exact matching", Test_Exact_Matching'unrestricted_access);
   end Test_Selections;
 
 
@@ -690,12 +733,12 @@ procedure Gui_Test is
     for Index in 1 .. 2 loop
       Values := Gui.Create (Wide_Group, Gui.Horizontal, "Position" & Index'image, Equal_Cells => False);
       Gui.Create (Values, Gui.Arrow_Left, Button_Size => 30);
-      Value := Gui.Create_Value (Values, "12500", Minimum_Width => 180);
+      Value := Gui.Create (Values, Initial_Text => "12500", Minimum_Width => 180);
       Gui.Create (Values, Gui.Arrow_Right, Button_Size => 30);
     end loop;
     Tall_Group := Gui.Create (Content, Gui.Vertical, "Tall group", Equal_Cells => False);
     for Index in 1 .. 16 loop
-      Value := Gui.Create_Value (Tall_Group, "Position" & Index'image, Minimum_Width => 90);
+      Value := Gui.Create (Tall_Group, Initial_Text => "Position" & Index'image, Minimum_Width => 90);
     end loop;
     Gui.Hide (Wide_Group);
     Gui.Hide (Tall_Group);
@@ -807,7 +850,7 @@ procedure Gui_Test is
     Speed := Gui.Create (Handbox, Gui.Horizontal, Equal_Cells => False, Title => "Speed");
     Slower := Gui.Create (Speed, Gui.Arrow_Left, Decrease_Speed'unrestricted_access,
                           Button_Size => Speed_Button_Size);
-    Speed_Value := Gui.Create_Value (Speed, "14.99""/s", Minimum_Width => 90);
+    Speed_Value := Gui.Create (Speed, Initial_Text => "14.99""/s", Minimum_Width => 90);
     Faster := Gui.Create (Speed, Gui.Arrow_Right, Increase_Speed'unrestricted_access,
                           Button_Size => Speed_Button_Size);
     Direction_Buttons := Gui.Create (Handbox, Gui.Vertical,
@@ -838,7 +881,7 @@ procedure Gui_Test is
     Slider_Group := Gui.Create (Sliders, Gui.Vertical, Equal_Cells => False, Title => "Horizontal slider");
     Slider_Row := Gui.Create (Slider_Group, Gui.Horizontal, Equal_Cells => False);
     Slider := Gui.Create (Slider_Row, Slider_Changed'unrestricted_access);
-    Slider_Value := Gui.Create_Value (Slider_Row, "50", Minimum_Width => 50);
+    Slider_Value := Gui.Create (Slider_Row, Initial_Text => "50", Minimum_Width => 50);
     Gui.Define_Range (Slider, 100);
     Gui.Define_Limits (Slider, 10, 90);
     Gui.Define_Tic_Frequency (Slider, 10);
@@ -855,7 +898,7 @@ procedure Gui_Test is
                                 when Midtones   => "Midtones",
                                 when Highlights => "Highlights"));
       Tone_Sliders (Item) := Gui.Create (Column, Gui.Vertical, Handlers (Item));
-      Tone_Values (Item) := Gui.Create_Value (Column, "", Minimum_Width => 50, Expand => False);
+      Tone_Values (Item) := Gui.Create (Column, Initial_Text => "", Minimum_Width => 50, Expand => False);
       Gui.Define_Range (Tone_Sliders (Item), 100);
       Gui.Define_Limits (Tone_Sliders (Item), 10, 90);
       Gui.Define_Tic_Frequency (Tone_Sliders (Item), 10);

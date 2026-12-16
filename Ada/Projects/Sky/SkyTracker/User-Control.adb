@@ -182,8 +182,8 @@ package body User.Control is
       The_Button := Gui.Create (Position_Group, Gui.Empty,
                                 Handler     => Go_To_Position'unrestricted_access,
                                 Button_Size => Button_Size);
-      The_Requested := Gui.Create_Value (Position_Group, Minimum_Width => Value_Field_Size);
-      The_Actual := Gui.Create_Value (Position_Group, Minimum_Width => Value_Field_Size);
+      The_Requested := Gui.Create (Position_Group, Minimum_Width => Value_Field_Size);
+      The_Actual := Gui.Create (Position_Group, Minimum_Width => Value_Field_Size);
       The_Slider := Gui.Create (The_Group, Slider_Changed'unrestricted_access);
       Gui.Disable (The_Group);
       Gui.Hide (The_Group);
@@ -481,7 +481,7 @@ package body User.Control is
       Gui.Create (Speed, Gui.Goto_Left,
                   Handler     => Decrease_Speed'unrestricted_access,
                   Button_Size => Button_Size);
-      Speed_Value := Gui.Create_Value (Speed);
+      Speed_Value := Gui.Create (Speed);
       Gui.Create (Speed, Gui.Goto_Right,
                   Handler     => Increase_Speed'unrestricted_access,
                   Button_Size => Button_Size);
@@ -490,7 +490,7 @@ package body User.Control is
       Gui.Create (Time_Delta, Gui.Goto_Left,
                   Handler     => Decrease_Time'unrestricted_access,
                   Button_Size => Button_Size);
-      Time_Delta_Value := Gui.Create_Value (Time_Delta);
+      Time_Delta_Value := Gui.Create (Time_Delta);
       Gui.Create (Time_Delta, Gui.Goto_Right,
                   Handler     => Increase_Time'unrestricted_access,
                   Button_Size => Button_Size);
@@ -554,7 +554,7 @@ package body User.Control is
       The_Button := Gui.Create (The_Group, Gui.Empty,
                                 Handler     => Rotate'unrestricted_access,
                                 Button_Size => Button_Size);
-      The_Value := Gui.Create_Value (The_Group);
+      The_Value := Gui.Create (The_Group);
       Gui.Disable (The_Group);
     end Create;
 
@@ -564,8 +564,8 @@ package body User.Control is
   Action_Button  : Gui.Button;
   Control_Button : Gui.Button;
   Progress_Bar   : Gui.Progress_Bar;
-  Target         : Gui.Plain_Edit_Box;
-  Description    : Gui.Plain_Edit_Box;
+  Target         : Gui.Value_Box;
+  Description    : Gui.Value_Box;
   Target_List    : Gui.List_View;
 
   Perform_Action  : Procedure_Access := No_Operation'access;
@@ -771,8 +771,8 @@ package body User.Control is
     if Is_Cdk then
       Progress_Bar := Gui.Create (Group);
     end if;
-    Target := Gui.Create (Group, Target_Label);
-    Description := Gui.Create (Group);
+    Target := Gui.Create (Group, Name => Target_Label);
+    Description := Gui.Create (Group, Expand => False);
     Target_List := Gui.Create (Parent            => Group,
                                Get_Text          => Display_Text_Handler'access,
                                Click_Handler     => Select_Target'access,

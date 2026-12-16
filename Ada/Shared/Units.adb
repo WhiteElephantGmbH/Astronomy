@@ -17,6 +17,13 @@ pragma Style_Astronomy;
 
 package body Units is
 
+  function Image_Of (Value : Lens_Multiplier) return String is
+    Image : constant String := Value'image;
+  begin
+    return Image(Image'first + 1 .. Image'last);
+  end Image_Of;
+
+
   function Image_Of (Value : Time_Offset) return String is
     I : constant String := Value'image;
     F : constant Natural := I'first;

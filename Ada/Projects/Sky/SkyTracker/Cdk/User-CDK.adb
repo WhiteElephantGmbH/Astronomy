@@ -19,13 +19,20 @@ with Ada.Real_Time;
 with Application;
 with Cwe;
 with PWI4;
+with Lexicon;
 with Name.Catalog;
 with Options;
 with Targets.Filter;
 with User.Control;
+with User.Viewer;
 with Units;
 
 package body User.CDK is
+
+  Control_Page : Gui.Page;
+  Image_Page   : Gui.Page;
+
+  Max_Rotation : constant Control.Degrees := 90.0;
 
   The_Status : Telescope.State := Telescope.Unknown;
 
@@ -192,6 +199,18 @@ package body User.CDK is
   end Goto_Target;
 
 
+  procedure Enter_Control_Page is
+  begin
+    Image_Page_Selected := False;
+  end Enter_Control_Page;
+
+
+  procedure Enter_Image_Page is
+  begin
+    Image_Page_Selected := True;
+  end Enter_Image_Page;
+
+
   procedure Define_Catalog_Signal is
   begin
     Signal_Action (Define_Catalog);
@@ -209,19 +228,23 @@ package body User.CDK is
                      The_Termination_Handler : not null access procedure) is
 
     procedure Create_Interface is
-      Dummy_Page : Gui.Page;
       use type User.Control.Degrees;
     begin
       Name.Catalog.Create_Menu (Define_Catalog_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
       Options.Create_Menu;
-      Control.Define (Gui.Create (Dummy_Page, "Control"), Units.Cdk);
+      Control.Define (Gui.Create (Control_Page,
+                                  Lexicon.Image_Of (Lexicon.Control),
+                                  Enter_Control_Page'unrestricted_access), Units.Cdk);
       Control.Define (Telescope.Focuser_Goto'access,
                       Telescope.Focuser_Min_Position,
                       Telescope.Focuser_Max_Position);
       Control.Define (Telescope.Rotator_Goto'access,
-                      Min_Angle => -60.0,
-                      Max_Angle => 60.0);
+                      Min_Angle => -Max_Rotation,
+                      Max_Angle => Max_Rotation);
+      Viewer.Define (Gui.Create (Image_Page,
+                                 Lexicon.Image_Of (Lexicon.Image),
+                                 Enter_Image_Page'unrestricted_access));
       The_Startup_Handler.all;
     exception
     when Item: others =>

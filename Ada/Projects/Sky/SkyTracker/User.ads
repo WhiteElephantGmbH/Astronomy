@@ -82,4 +82,6 @@ private
 
   procedure Perform_Auto_Focus;
 
+  Image_Page_Selected : Boolean := False;
+
 end User;

@@ -28,23 +28,23 @@ with Time.Server;
 
 package body User.HPS.Display is
 
-  Target_Ra    : Gui.Plain_Edit_Box;
-  Target_Dec   : Gui.Plain_Edit_Box;
-  Actual_Ra    : Gui.Plain_Edit_Box;
-  Actual_Dec   : Gui.Plain_Edit_Box;
-  Actual_Alt   : Gui.Plain_Edit_Box;
-  Actual_Az    : Gui.Plain_Edit_Box;
-  Pier_Side    : Gui.Plain_Edit_Box;
-  Ra_Axis      : Gui.Plain_Edit_Box;
-  Dec_Axis     : Gui.Plain_Edit_Box;
-  Lmst         : Gui.Plain_Edit_Box;
-  Local_Time   : Gui.Plain_Edit_Box;
-  Air_Pressure : Gui.Plain_Edit_Box;
-  Temperature  : Gui.Plain_Edit_Box;
-  Server_Time  : Gui.Plain_Edit_Box;
-  Clock_Set    : Gui.Plain_Edit_Box;
-  Clock_State  : Gui.Plain_Edit_Box;
-  Mount_State  : Gui.Plain_Edit_Box;
+  Target_Ra    : Gui.Value_Box;
+  Target_Dec   : Gui.Value_Box;
+  Actual_Ra    : Gui.Value_Box;
+  Actual_Dec   : Gui.Value_Box;
+  Actual_Alt   : Gui.Value_Box;
+  Actual_Az    : Gui.Value_Box;
+  Pier_Side    : Gui.Value_Box;
+  Ra_Axis      : Gui.Value_Box;
+  Dec_Axis     : Gui.Value_Box;
+  Lmst         : Gui.Value_Box;
+  Local_Time   : Gui.Value_Box;
+  Air_Pressure : Gui.Value_Box;
+  Temperature  : Gui.Value_Box;
+  Server_Time  : Gui.Value_Box;
+  Clock_Set    : Gui.Value_Box;
+  Clock_State  : Gui.Value_Box;
+  Mount_State  : Gui.Value_Box;
 
 
   procedure Show (Information : Telescope.Display_Data) is
@@ -158,31 +158,31 @@ package body User.HPS.Display is
 
   procedure Define (Group : Gui.Group) is
   begin
-    Target_Ra := Gui.Create (Group, "Target RA");
-    Target_Dec := Gui.Create (Group, "Target Dec");
+    Target_Ra := Gui.Create (Group, Name => "Target RA");
+    Target_Dec := Gui.Create (Group, Name => "Target Dec");
 
-    Actual_Ra := Gui.Create (Group, "Actual RA");
-    Actual_Dec := Gui.Create (Group, "Actual DEC");
+    Actual_Ra := Gui.Create (Group, Name => "Actual RA");
+    Actual_Dec := Gui.Create (Group, Name => "Actual DEC");
 
-    Actual_Alt := Gui.Create (Group, "Actual Alt");
-    Actual_Az := Gui.Create (Group, "Actual Az");
+    Actual_Alt := Gui.Create (Group, Name => "Actual Alt");
+    Actual_Az := Gui.Create (Group, Name => "Actual Az");
 
-    Pier_Side := Gui.Create (Group, "Pier Side");
+    Pier_Side := Gui.Create (Group, Name => "Pier Side");
 
-    Ra_Axis := Gui.Create (Group, "RA Axis");
-    Dec_Axis := Gui.Create (Group, "Dec Axis");
+    Ra_Axis := Gui.Create (Group, Name => "RA Axis");
+    Dec_Axis := Gui.Create (Group, Name => "Dec Axis");
 
-    Lmst := Gui.Create (Group, "LMST");
+    Lmst := Gui.Create (Group, Name => "LMST");
 
-    Local_Time := Gui.Create (Group, "Local Time");
+    Local_Time := Gui.Create (Group, Name => "Local Time");
 
-    Air_Pressure := Gui.Create (Group, "Air Pressure");
-    Temperature := Gui.Create (Group, "Temperature");
+    Air_Pressure := Gui.Create (Group, Name => "Air Pressure");
+    Temperature := Gui.Create (Group, Name => "Temperature");
     if Clock.Exists then
-      Server_Time := Gui.Create (Group, "Server UTC");
-      Clock_State := Gui.Create (Group, "Clock State");
-      Clock_Set := Gui.Create (Group, "Clock set");
-      Mount_State := Gui.Create (Group, "Mount State");
+      Server_Time := Gui.Create (Group, Name => "Server UTC");
+      Clock_State := Gui.Create (Group, Name => "Clock State");
+      Clock_Set := Gui.Create (Group, Name => "Clock set");
+      Mount_State := Gui.Create (Group, Name => "Mount State");
     end if;
   end Define;
 

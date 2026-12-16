@@ -452,14 +452,17 @@ package Gui is
   -------------------------
   -- Value Box functions --
   -------------------------
-  function Create_Value (Parent        : Group;
-                         Initial_Text  : String := "";
-                         Minimum_Width : Positive := 90;
-                         Expand        : Boolean := True;
-                         Compact       : Boolean := False) return Value_Box;
+  function Create (Parent        : Group;
+                   Name          : String := "";
+                   Initial_Text  : String := "";
+                   Minimum_Width : Positive := 90;
+                   Expand        : Boolean := True;
+                   Compact       : Boolean := False) return Value_Box;
 
   procedure Set_Text (Box        : Value_Box;
                       Input_Text : String);
+
+  function Contents_Of (Box : Value_Box) return String;
 
 
   ----------------------------
