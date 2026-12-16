@@ -42,6 +42,7 @@ package Url_Names is
   Focal_Length    : constant String := "focal";
 
   Picture : constant String := "/picture";
+  Image   : constant String := "/image";
 
   Stop : constant String := "/stop";
 

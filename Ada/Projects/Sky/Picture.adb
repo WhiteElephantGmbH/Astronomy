@@ -21,6 +21,7 @@ with Camera;
 with File;
 with Fits;
 with Picture.Feeder;
+with Picture.Receiver;
 with Stellarium;
 with Site;
 with Ten_Micron;
@@ -449,7 +450,13 @@ package body Picture is
 
   function Taking_Sensitivity return Sensitivity.Item is (The_Sensitivity);
 
+
   function Processing_Enabled return Boolean is (Processing_Is_Enabled);
+
+
+  procedure Start_Receiving (Handler : not null Image_Handler) renames Receiver.Start;
+
+  procedure Stop_Receiving renames Receiver.Close;
 
 
   function Defined_Simulation (Item : Simulation) return Boolean is

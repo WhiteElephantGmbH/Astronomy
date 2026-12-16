@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Ada.Streams;
 with Angle;
 with Astap;
 with Earth;
@@ -92,6 +93,12 @@ package Picture is
 
   function Processing_Enabled return Boolean;
 
+  type Image_Handler is access procedure (Data : Ada.Streams.Stream_Element_Array);
+
+  procedure Start_Receiving (Handler : not null Image_Handler);
+
+  procedure Stop_Receiving;
+
   Processor_Not_Connected : exception;
 
   procedure Define_Lights_Simulation (Id : Name.Id);
@@ -115,6 +122,7 @@ private
   Processing_Is_Enabled : Boolean := False;
   The_Processor_Address : Network.Ip_Address;
   The_Processor_Port    : Network.Port_Number;
+  The_Receiver_Port     : Network.Port_Number;
   The_Number_Of_Darks   : Picture_Count;
   The_Number_Of_Flats   : Picture_Count;
   The_Flats_Exposure    : Exposure.Item;

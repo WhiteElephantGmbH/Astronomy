@@ -28,6 +28,7 @@ package body Picture.Parameter is
   Processor_Id          : constant String := "Processor";
   Ip_Address_Key        : constant String := Section.Ip_Address_Key;
   Port_Key              : constant String := Section.Port_Key;
+  Receiver_Port_Key     : constant String := "Receiver Port";
   Darks_Count_Key       : constant String := "Darks Count";
   Flats_Count_Key       : constant String := "Flats Count";
   Flats_Exposure_Key    : constant String := "Flats Exposure";
@@ -61,6 +62,7 @@ package body Picture.Parameter is
       Processing_Is_Enabled := True;
       The_Processor_Address := Section.Ip_Address_For (Processor_Id);
       The_Processor_Port := Section.Port_For (Processor_Id);
+      The_Receiver_Port := Section.Port_For (Processor_Id, Receiver_Port_Key);
       The_Number_Of_Darks := Number_Of_Pictures (Darks_Count_Key);
       The_Number_Of_Flats := Number_Of_Pictures (Flats_Count_Key);
       The_Flats_Exposure := Section.Exposure_Of (Flats_Exposure_Key, Processor_Id);
@@ -87,6 +89,7 @@ package body Picture.Parameter is
     Put ("[" & Processor_Id & "]");
     Put (Ip_Address_Key & "        = Localhost");
     Put (Port_Key & "              = 11000");
+    Put (Receiver_Port_Key & "     = 11002");
     Put (Darks_Count_Key & "       = 20");
     Put (Flats_Count_Key & "       = 30");
     Put (Flats_Exposure_Key & "    = 1/15");

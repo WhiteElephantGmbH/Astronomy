@@ -22,6 +22,7 @@ with PWI4;
 with Lexicon;
 with Name.Catalog;
 with Options;
+with Picture;
 with Targets.Filter;
 with User.Control;
 with User.Viewer;
@@ -242,9 +243,12 @@ package body User.CDK is
       Control.Define (Telescope.Rotator_Goto'access,
                       Min_Angle => -Max_Rotation,
                       Max_Angle => Max_Rotation);
-      Viewer.Define (Gui.Create (Image_Page,
-                                 Lexicon.Image_Of (Lexicon.Image),
-                                 Enter_Image_Page'unrestricted_access));
+      if Picture.Processing_Enabled then
+        Viewer.Define (Gui.Create (Image_Page,
+                                   Lexicon.Image_Of (Lexicon.Image),
+                                   Enter_Image_Page'unrestricted_access));
+        Picture.Start_Receiving (Viewer.Show_Picture'access);
+      end if;
       The_Startup_Handler.all;
     exception
     when Item: others =>
@@ -254,6 +258,7 @@ package body User.CDK is
 
     procedure Termination is
     begin
+      Picture.Stop_Receiving;
       Signal_Action (Close);
       Log.Write ("Terminating");
       The_Termination_Handler.all;

@@ -21,6 +21,7 @@ with Application;
 with Lexicon;
 with Name.Catalog;
 with Options;
+with Picture;
 with Targets.Filter;
 with Ten_Micron;
 with Text;
@@ -306,15 +307,18 @@ package body User.HPS is
       Name.Catalog.Create_Menu (Define_Catalog_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
       Options.Create_Menu;
-      Control_Group := Gui.Create (Control_Page, "Control", Enter_Control_Page'access);
+      Control_Group := Gui.Create (Control_Page, Lexicon.Image_Of (Lexicon.Control), Enter_Control_Page'access);
       Focuser.Define (Control_Group);
       Control.Define (Control_Group, Units.Hps);
+      if Picture.Processing_Enabled then
+        Viewer.Define (Gui.Create (Image_Page, Lexicon.Image_Of (Lexicon.Image), Enter_Image_Page'access));
+        Picture.Start_Receiving (Viewer.Show_Picture'access);
+      end if;
       Is_Expert_Mode := Ten_Micron.Is_Expert_Mode;
       if Is_Expert_Mode then
         Display.Define (Gui.Create (Display_Page, "Display", Enter_Display_Page'access));
         Setup.Define (Gui.Create (Setup_Page, "Setup", Enter_Setup_Page'access));
       end if;
-      Viewer.Define (Gui.Create (Image_Page, Lexicon.Image_Of (Lexicon.Image), Enter_Image_Page'access));
       The_Startup_Handler.all;
     exception
     when Item: others =>
@@ -324,6 +328,7 @@ package body User.HPS is
 
     procedure Termination is
     begin
+      Picture.Stop_Receiving;
       Signal_Action (Close);
       Log.Write ("Terminating");
       The_Termination_Handler.all;
