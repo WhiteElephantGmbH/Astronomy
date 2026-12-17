@@ -42,6 +42,16 @@ package Url_Names is
   Focal_Length    : constant String := "focal";
   Receiver_Port   : constant String := "receiver_port";
 
+  Rendering_Parameters : constant String := "/rendering_parameters";
+
+  Sequence   : constant String := "sequence";
+  Processed  : constant String := "processed";
+  Shadows    : constant String := "shadows";
+  Midtones   : constant String := "midtones";
+  Highlights : constant String := "highlights";
+  Amount     : constant String := "amount";
+  Multiplier : constant String := "multiplier";
+
   Picture : constant String := "/picture";
   Image   : constant String := "/image";
 

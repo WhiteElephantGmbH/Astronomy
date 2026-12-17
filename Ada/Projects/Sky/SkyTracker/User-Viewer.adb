@@ -16,6 +16,7 @@
 pragma Style_Astronomy;
 
 with Lexicon;
+with Targets.Rendering;
 
 package body User.Viewer is
 
@@ -32,6 +33,12 @@ package body User.Viewer is
   Amount_Slider     : Gui.Track_Bar;
   Multiplier_Slider : Gui.Track_Bar;
 
+  Shadows_Display    : Gui.Value_Box;
+  Midtones_Display   : Gui.Value_Box;
+  Highlights_Display : Gui.Value_Box;
+  Amount_Display     : Gui.Value_Box;
+  Multiplier_Display : Gui.Value_Box;
+
   -- Slider Maximum Positions
   Shadows_Maximum    : constant := 1000; -- 0 .. 1000 correspond to values 0.00000 .. 0.01000
   Midtones_Maximum   : constant := 999;  -- 0 .. 999  correspond to values 0.00001 .. 0.01000
@@ -46,7 +53,15 @@ package body User.Viewer is
   Amount_Frequency     : constant := 25;
   Multiplier_Frequency : constant := 50;
 
+  -- Slider Page Steps
+  Shadows_Page_Step    : constant := 5;   -- 0.00005
+  Midtones_Page_Step   : constant := 5;   -- 0.00005
+  Highlights_Page_Step : constant := 100; -- 0.01000
+  Amount_Page_Step     : constant := 5;   -- 0.05
+  Multiplier_Page_Step : constant := 10;  -- 0.10
+
   Picture_Window : Gui.Detached_Window;
+  Sliders        : Gui.Group;
 
 
   function Tone_At (Position : Natural) return Units.Tone is
@@ -125,6 +140,39 @@ package body User.Viewer is
   end Update_Tone_Limits;
 
 
+  procedure Tones_Changed is
+  begin
+    Update_Tone_Limits;
+    declare
+      Tones : constant Units.Tones := Actual_Tones;
+    begin
+      Gui.Set_Text (Shadows_Display, Text.Trimmed (Tones.Shadows'image));
+      Gui.Set_Text (Midtones_Display, Text.Trimmed (Tones.Midtones'image));
+      Gui.Set_Text (Highlights_Display, Text.Trimmed (Tones.Highlights'image));
+      Targets.Rendering.Set (Tones);
+    end;
+  end Tones_Changed;
+
+
+  procedure Saturation_Changed is
+    Saturation : constant Units.Saturation := Actual_Saturation;
+  begin
+    Gui.Set_Text (Amount_Display, Text.Trimmed (Saturation.Amount'image));
+    Gui.Set_Text (Multiplier_Display, Text.Trimmed (Saturation.Multiplier'image));
+    Targets.Rendering.Set (Saturation);
+  end Saturation_Changed;
+
+
+  procedure Set_Enabled (Available : Boolean) is
+  begin
+    if Available then
+      Gui.Enable (Sliders);
+    else
+      Gui.Disable (Sliders);
+    end if;
+  end Set_Enabled;
+
+
   procedure Define (Group : Gui.Group) is
 
     Name_Amount      : constant String := Lexicon.Image_Of (Lexicon.Amount);
@@ -140,7 +188,8 @@ package body User.Viewer is
     Name_Telescope   : constant String := Lexicon.Image_Of (Lexicon.Telescope);
     Name_Tones       : constant String := Lexicon.Image_Of (Lexicon.Tones);
 
-    Sliders_Group : constant Gui.Group := Gui.Create (Group, Gui.Vertical, Expand => Gui.Single,
+    Sliders_Group : constant Gui.Group := Gui.Create (Group, Gui.Vertical,
+                                                      Expand      => Gui.Single,
                                                       Equal_Cells => True);
 
     Tones_Group      : constant Gui.Group := Gui.Create (Sliders_Group, Gui.Horizontal, Name_Tones);
@@ -148,41 +197,58 @@ package body User.Viewer is
 
     Acquisition_Group : constant Gui.Group := Gui.Create (Group, Gui.Vertical);
 
-    procedure Create (Parent      : Gui.Group;
-                      Slider      : out Gui.Track_Bar;
-                      Slider_Name : String;
-                      Positions   : Positive;
-                      Frequency   : Positive;
-                      Changed     : Gui.Action_Routine := null) is
+    procedure Create (Parent       : Gui.Group;
+                      Slider       : out Gui.Track_Bar;
+                      Display      : out Gui.Value_Box;
+                      Slider_Name  : String;
+                      Initial_Text : String;
+                      Positions    : Positive;
+                      Frequency    : Positive;
+                      Page_Step    : Positive;
+                      Changed      : Gui.Action_Routine := null) is
 
       Column : constant Gui.Group := Gui.Create (Parent, Gui.Vertical, Equal_Cells => False);
 
     begin
       Gui.Create_Label (Column, Slider_Name);
       Slider := Gui.Create (Column, Gui.Vertical, Changed);
+      Display := Gui.Create (Column, Initial_Text  => Initial_Text,
+                                     Minimum_Width => 1,
+                                     Expand        => False,
+                                     Compact       => True);
       Gui.Define_Range (Slider, Positions);
+      Gui.Define_Page_Step (Slider, Page_Step);
       Gui.Define_Tic_Frequency (Slider, Frequency);
     end Create;
 
   begin -- Define
-    Create (Tones_Group, Shadows_Slider, Name_Shadows,
+    Sliders := Sliders_Group;
+    Create (Tones_Group, Shadows_Slider, Shadows_Display, Name_Shadows, "0.00000",
             Positions => Shadows_Maximum,
             Frequency => Shadows_Frequency,
-            Changed   => Update_Tone_Limits'access);
-    Create (Tones_Group, Midtones_Slider, Name_Midtones,
+            Page_Step => Shadows_Page_Step,
+            Changed   => Tones_Changed'access);
+    Create (Tones_Group, Midtones_Slider, Midtones_Display, Name_Midtones, "0.00000",
             Positions => Midtones_Maximum,
-            Frequency => Midtones_Frequency);
-    Create (Tones_Group, Highlights_Slider, Name_Highlights,
+            Frequency => Midtones_Frequency,
+            Page_Step => Midtones_Page_Step,
+            Changed   => Tones_Changed'access);
+    Create (Tones_Group, Highlights_Slider, Highlights_Display, Name_Highlights, "0.00000",
             Positions => Highlights_Maximum,
             Frequency => Highlights_Frequency,
-            Changed   => Update_Tone_Limits'access);
+            Page_Step => Highlights_Page_Step,
+            Changed   => Tones_Changed'access);
 
-    Create (Saturation_Group, Amount_Slider, Name_Amount,
+    Create (Saturation_Group, Amount_Slider, Amount_Display, Name_Amount, "0.00",
             Positions => Amount_Maximum,
-            Frequency => Amount_Frequency);
-    Create (Saturation_Group, Multiplier_Slider, Name_Multiplier,
+            Frequency => Amount_Frequency,
+            Page_Step => Amount_Page_Step,
+            Changed   => Saturation_Changed'access);
+    Create (Saturation_Group, Multiplier_Slider, Multiplier_Display, Name_Multiplier, "0.00",
             Positions => Multiplier_Maximum,
-            Frequency => Multiplier_Frequency);
+            Frequency => Multiplier_Frequency,
+            Page_Step => Multiplier_Page_Step,
+            Changed   => Saturation_Changed'access);
 
     Set (Tones => (Shadows    => 0.00016,
                    Midtones   => 0.00018,
@@ -205,6 +271,9 @@ package body User.Viewer is
     Camera_Name := Gui.Create (Group, Name_Camera);
     Lens_Name := Gui.Create (Group, Name_Lens);
 
+    Set_Enabled (False);
+    Targets.Rendering.Define (Set_Enabled'access);
+
     Picture_Window := Gui.Create ("SkyTracker Live");
   end Define;
 
@@ -217,7 +286,7 @@ package body User.Viewer is
     Gui.Set_Position (Shadows_Slider, Tone_Position (Tones.Shadows));
     Gui.Set_Position (Midtones_Slider, Midtones_Position (Tones.Midtones));
     Gui.Set_Position (Highlights_Slider, Highlights_Position (Tones.Highlights));
-    Update_Tone_Limits;
+    Tones_Changed;
   end Set;
 
 
@@ -233,6 +302,7 @@ package body User.Viewer is
   begin
     Gui.Set_Position (Amount_Slider, Amount_Position (Saturation.Amount));
     Gui.Set_Position (Multiplier_Slider, Multiplier_Position (Saturation.Multiplier));
+    Saturation_Changed;
   end Set;
 
 
@@ -285,9 +355,16 @@ package body User.Viewer is
   end Show;
 
 
-  procedure Show_Picture (Data : Ada.Streams.Stream_Element_Array) is
+  procedure Show_Picture (Data      : Ada.Streams.Stream_Element_Array;
+                          Sequence  : Natural;
+                          Processed : Boolean) is
   begin
-    Gui.Show (Picture_Window, Data);
+    if Targets.Rendering.Is_Current (Sequence) then
+      Gui.Show (Picture_Window, Data);
+      if Processed then
+        Targets.Rendering.Received (Sequence);
+      end if;
+    end if;
   end Show_Picture;
 
 end User.Viewer;

@@ -24,6 +24,7 @@ with AWS.Status;
 with Image;
 with Network;
 with Processor;
+with Renderer;
 with Space;
 with Traces;
 with Url_Names;
@@ -106,29 +107,61 @@ package body Collector is
     end Get_Camera_Parameters;
 
 
+    function Tones_Of (P : AWS.Parameters.List) return Units.Tones is
+      Shadows    : constant Units.Tone := Units.Tone'value(P.Get (Url_Names.Shadows));
+      Midtones   : constant Units.Tone := Units.Tone'value(P.Get (Url_Names.Midtones));
+      Highlights : constant Units.Tone := Units.Tone'value(P.Get (Url_Names.Highlights));
+      use type Units.Tone;
+    begin
+      if Shadows >= Highlights or Midtones = 0.0 or Midtones = 1.0 then
+        raise Constraint_Error;
+      end if;
+      return (Shadows    => Shadows,
+              Midtones   => Midtones,
+              Highlights => Highlights);
+    end Tones_Of;
+
+
+    function Saturation_Of (P : AWS.Parameters.List) return Units.Saturation is
+    begin
+      return (Amount     => Units.Saturation_Amount'value(P.Get (Url_Names.Amount)),
+              Multiplier => Units.Saturation_Multiplier'value(P.Get (Url_Names.Multiplier)));
+    end Saturation_Of;
+
+
     The_Light_Parameters : Processor.Light_Parameters;
 
     procedure Get_Light_Parameters is
-      P : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
-      subtype Receiver_Port_Number is Network.Port_Number range 1 .. Network.Port_Number'last;
+      P            : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
+      Peer_Address : constant String := AWS.Status.Peername (Request);
     begin
-      Log.Write ("Peer address: " & AWS.Status.Peername (Request));
       The_Light_Parameters :=
-        (Target           => Space.Direction_Of (Ra_Image  => P.Get (Url_Names.Ra),
-                                                 Dec_Image => P.Get (Url_Names.Dec)),
+        (Target => Space.Direction_Of (Ra_Image  => P.Get (Url_Names.Ra),
+                                       Dec_Image => P.Get (Url_Names.Dec)),
          Darks_Id         => [P.Get (Url_Names.Darks)],
          Flats_Id         => [P.Get (Url_Names.Flats)],
          Camera_Model     => Units.Camera_Model'value(P.Get (Url_Names.Camera_Model)),
          Pixel_Size       => Units.Pixel_Size'value(P.Get (Url_Names.Pixel_Size)),
          Focal_Length     => Units.Focal_Length'value(P.Get (Url_Names.Focal_Length)),
-         Receiver_Address => Network.Ip_Address_Of (AWS.Status.Peername (Request)),
-         Receiver_Port    => Receiver_Port_Number'value(P.Get (Url_Names.Receiver_Port)));
-      Log.Write ("Light - Target      : " & Space.Image_Of (The_Light_Parameters.Target));
-      Log.Write ("      - Darks_Id    : " & The_Light_Parameters.Darks_Id.S);
-      Log.Write ("      - Flats_Id    : " & The_Light_Parameters.Flats_Id.S);
-      Log.Write ("      - Camera_Model: " & The_Light_Parameters.Camera_Model'image);
-      Log.Write ("      - Pixel_Size  :"  & The_Light_Parameters.Pixel_Size'image);
-      Log.Write ("      - Focal_Length:"  & The_Light_Parameters.Focal_Length'image);
+         Receiver_Address => Network.Ip_Address_Of (Peer_Address),
+         Receiver_Port    => Network.Port_Number'value(P.Get (Url_Names.Receiver_Port)),
+         Sequence         => Natural'value(P.Get (Url_Names.Sequence)),
+         Tones            => Tones_Of (P),
+         Saturation       => Saturation_Of (P));
+      Log.Write ("Light - Target  : " & Space.Image_Of (The_Light_Parameters.Target));
+      Log.Write ("      - Darks Id: " & The_Light_Parameters.Darks_Id.S);
+      Log.Write ("      - Flats Id: " & The_Light_Parameters.Flats_Id.S);
+      Log.Write ("      - Camera Model: " & The_Light_Parameters.Camera_Model'image);
+      Log.Write ("      - Pixel Size  :"  & The_Light_Parameters.Pixel_Size'image);
+      Log.Write ("      - Focal Length:"  & The_Light_Parameters.Focal_Length'image);
+      Log.Write ("      - Receiver Address: " & Peer_Address);
+      Log.Write ("      - Receiver Port   :"  & The_Light_Parameters.Receiver_Port'image);
+      Log.Write ("      - Sequence        :"  & The_Light_Parameters.Sequence'image);
+      Log.Write ("      - Tones.Shadows   :"  & The_Light_Parameters.Tones.Shadows'image);
+      Log.Write ("      - Tones.Midtones  :"  & The_Light_Parameters.Tones.Midtones'image);
+      Log.Write ("      - Tones.Highlights:"  & The_Light_Parameters.Tones.Highlights'image);
+      Log.Write ("      - Saturation.Amount    :"  & The_Light_Parameters.Saturation.Amount'image);
+      Log.Write ("      - Saturation.Multiplier:"  & The_Light_Parameters.Saturation.Multiplier'image);
       Image.Set (The_Light_Parameters.Camera_Model);
       The_Index := 0;
     end Get_Light_Parameters;
@@ -162,13 +195,32 @@ package body Collector is
       end;
     end Get_Picture;
 
+    function Processing_Failed return AWS.Response.Data is
+    begin
+      return AWS.Response.Build (Content_Type => "text/plain",
+                                 Message_Body => "Picture processing failed.",
+                                 Status_Code  => AWS.Messages.S503);
+    end Processing_Failed;
+
     URI : constant String := AWS.Status.URI (Request);
 
     use type Image.Count;
 
   begin -- Callback
     Log.Write ("Request " & URI);
-    if URI = Url_Names.New_Darks then
+    if Processor.Failed or else (Renderer.Failed and URI /= Url_Names.Stop) then
+      return Processing_Failed;
+    elsif URI = Url_Names.Rendering_Parameters then
+      declare
+        P : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
+      begin
+        Renderer.Set (Natural'value(P.Get (Url_Names.Sequence)), Tones_Of (P), Saturation_Of (P));
+      exception
+      when Constraint_Error =>
+        return AWS.Response.Acknowledge (AWS.Messages.S400, "Invalid rendering parameters");
+      end;
+      return AWS.Response.Acknowledge (AWS.Messages.S200, "OK");
+    elsif URI = Url_Names.New_Darks then
       Check (Stopped);
       if Image.Cleared then
         Get_Camera_Parameters;
@@ -212,6 +264,9 @@ package body Collector is
       when Stopped =>
         raise Program_Error;
       end case;
+      if Processor.Failed or else Renderer.Failed then
+        return Processing_Failed;
+      end if;
       return AWS.Response.Build (Content_Type => "text/plain",
                                  Message_Body => "OK");
     elsif URI = Url_Names.Store_Darks then
@@ -233,6 +288,9 @@ package body Collector is
   when Item: others =>
     The_Processing := Stopped;
     Log.Termination (Item);
+    if Processor.Failed or else Renderer.Failed then
+      return Processing_Failed;
+    end if;
     return AWS.Response.Acknowledge (AWS.Messages.S400, "ERROR");
   end Callback;
 

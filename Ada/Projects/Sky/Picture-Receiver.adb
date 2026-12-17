@@ -17,6 +17,7 @@ pragma Style_Astronomy;
 
 with Ada.Unchecked_Deallocation;
 with AWS.Messages;
+with AWS.Parameters;
 with AWS.Response;
 with AWS.Server;
 with AWS.Status;
@@ -53,6 +54,10 @@ package body Picture.Receiver is
       return AWS.Response.Acknowledge (AWS.Messages.S400, "Empty JPEG");
     end if;
     declare
+      P              : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
+      Sequence_Image : constant String := P.Get (Url_Names.Sequence);
+      Sequence       : constant Natural := (if Sequence_Image = "" then 0 else Natural'value(Sequence_Image));
+      Processed      : constant Boolean := P.Get (Url_Names.Processed) = "TRUE";
       Data : Data_Ptr := new Ada.Streams.Stream_Element_Array (1 .. AWS.Status.Binary_Size (Request));
       Last : Ada.Streams.Stream_Element_Offset;
     begin
@@ -61,7 +66,7 @@ package body Picture.Receiver is
       if Last /= Data'last then
         raise Program_Error;
       end if;
-      The_Handler (Data.all);
+      The_Handler (Data.all, Sequence, Processed);
       Free (Data);
       Log.Write ("Received JPEG");
     exception

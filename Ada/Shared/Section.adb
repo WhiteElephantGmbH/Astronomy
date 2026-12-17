@@ -200,10 +200,14 @@ package body Section is
   end Ip_Address_For;
 
 
-  function Port_For (Id  : String;
-                     Key : String := Port_Key) return Network.Port_Number is
+  function Port_For (Id         : String;
+                     Key        : String := Port_Key;
+                     Allow_Zero : Boolean := False) return Network.Port_Number is
     Value : constant Integer := Value_Of (Key, Id);
   begin
+    if not Allow_Zero and Value = 0 then
+      raise Constraint_Error;
+    end if;
     return Network.Port_Number (Value);
   exception
   when others =>

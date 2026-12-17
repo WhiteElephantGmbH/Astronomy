@@ -47,6 +47,10 @@ package body Processor is
 
     procedure Set_Stop;
 
+    procedure Set_Failed;
+
+    function Has_Failed return Boolean;
+
     procedure Set_Shutdown;
 
     entry Get (Item : out Action);
@@ -63,6 +67,7 @@ package body Processor is
     Is_Waiting          : Boolean := True;
     Is_Complete         : Boolean := False;
     Is_Stopped          : Boolean := False;
+    Is_Failed           : Boolean := False;
     The_Action          : Action  := Processing;
     The_Collected_Count : Image.Count := 0;
     The_Processed_Count : Image.Count := 0;
@@ -136,8 +141,8 @@ package body Processor is
   procedure New_Sequence (Parameters : Light_Parameters) is
   begin
     Show ("New light sequence");
-    Renderer.New_Sequence;
-    Distributor.Define_Receiver (Parameters.Receiver_Address, Parameters.Receiver_Port);
+    Renderer.New_Sequence (Parameters.Sequence, Parameters.Tones, Parameters.Saturation);
+    Distributor.Define_Receiver (Parameters.Receiver_Address, Parameters.Receiver_Port, Parameters.Sequence);
     The_Light_Parameters := Parameters;
     Action_Handler.New_Light_Sequence;
   end New_Sequence;
@@ -150,18 +155,29 @@ package body Processor is
   end Set;
 
 
+  function Failed return Boolean is (Action_Handler.Has_Failed);
+
+
   procedure Stop is
   begin
-    Action_Handler.Set_Stop;
-    Session.Close_Immediate;
-    Action_Handler.Await_Stopped;
+    if not Failed then
+      Action_Handler.Set_Stop;
+      Session.Close_Immediate;
+      Action_Handler.Await_Stopped;
+    end if;
   end Stop;
 
 
   procedure Shutdown is
   begin
-    Stop;
-    Action_Handler.Set_Shutdown;
+    if Failed then
+      if SI.Has_Open_Session then
+        Session.Close_Immediate;
+      end if;
+    else
+      Stop;
+      Action_Handler.Set_Shutdown;
+    end if;
   end Shutdown;
 
 
@@ -220,7 +236,7 @@ package body Processor is
     Session.Close;
     User.Show ("Generated first picture");
   exception
-  when others =>
+  when Session.Not_Enough_Stars | Session.Plate_Solving_Failed =>
     Session.Close;
     raise;
   end Generate_First_Jpeg;
@@ -271,7 +287,7 @@ package body Processor is
       return True;
     end if;
   exception
-  when others =>
+  when Session.Not_Enough_Stars | Session.Plate_Solving_Failed =>
     Session.Close;
     raise;
   end Generated_Fits;
@@ -297,7 +313,7 @@ package body Processor is
           Collected_Count := 0;
         when Show_First =>
           Generate_First_Jpeg;
-          Distributor.Send_Jpeg (Jpeg_Filename);
+          Distributor.Send_Jpeg (Jpeg_Filename, Processed => False);
         when Processing =>
           Processed_Count := Collected_Count + 1;
           Action_Handler.Get_Collected (Collected_Count);
@@ -327,8 +343,9 @@ package body Processor is
     Log.Write ("finalized");
   exception
   when Item: others =>
-    User.Show_Error ("Error: Unexpected Termination!");
+    Action_Handler.Set_Failed;
     Log.Termination (Item);
+    User.Show_Error ("Error: Picture processing failed!");
   end Control;
 
 
@@ -336,7 +353,7 @@ package body Processor is
 
     procedure Evaluate_Darks is
     begin
-      if not (The_Action in Shutdown | Stop) then
+      if not Is_Failed and then not (The_Action in Shutdown | Stop) then
         The_Action := Process_Darks;
         Is_Waiting := False;
         Is_Complete := False;
@@ -346,7 +363,7 @@ package body Processor is
 
     procedure Evaluate_Flats is
     begin
-      if not (The_Action in Shutdown | Stop) then
+      if not Is_Failed and then not (The_Action in Shutdown | Stop) then
         The_Action := Process_Flats;
         Is_Waiting := False;
         Is_Complete := False;
@@ -356,7 +373,7 @@ package body Processor is
 
     procedure New_Light_Sequence is
     begin
-      if not (The_Action in Shutdown | Stop) then
+      if not Is_Failed and then not (The_Action in Shutdown | Stop) then
         The_Action := Start_Light_Sequence;
         The_Collected_Count := 0;
         The_Processed_Count := 0;
@@ -368,7 +385,7 @@ package body Processor is
     procedure Set_Collected (The_Index : Image.Count) is
       use type Image.Count;
     begin
-      if not (The_Action in Shutdown | Stop) then
+      if not Is_Failed and then not (The_Action in Shutdown | Stop) then
         The_Collected_Count := The_Index;
         if The_Collected_Count = 1 then
           The_Action := Show_First;
@@ -389,10 +406,21 @@ package body Processor is
 
     procedure Set_Stop is
     begin
-      Is_Complete := True;
-      Is_Waiting := False;
-      The_Action := Stop;
+      if not Is_Failed then
+        Is_Complete := True;
+        Is_Waiting := False;
+        The_Action := Stop;
+      end if;
     end Set_Stop;
+
+
+    procedure Set_Failed is
+    begin
+      Is_Failed := True;
+    end Set_Failed;
+
+
+    function Has_Failed return Boolean is (Is_Failed);
 
 
     procedure Set_Shutdown is
@@ -428,7 +456,7 @@ package body Processor is
     end Set_Stopped;
 
 
-    entry Await_Stopped when Is_Stopped is
+    entry Await_Stopped when Is_Stopped or Is_Failed is
     begin
       Is_Stopped := False;
     end Await_Stopped;

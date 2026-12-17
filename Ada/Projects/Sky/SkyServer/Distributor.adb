@@ -42,10 +42,12 @@ package body Distributor is
   The_Receiver_URL : Text.String;
 
 
-  procedure Define_Receiver (Address : Network.Ip_Address;
-                             Port    : Network.Port_Number) is
+  procedure Define_Receiver (Address  : Network.Ip_Address;
+                             Port     : Network.Port_Number;
+                             Sequence : Natural) is
   begin
-    The_Receiver_URL := ["http://" & Network.Image_Of (Address) & ':' & Network.Image_Of (Port) & Url_Names.Image];
+    The_Receiver_URL := ["http://" & Network.Image_Of (Address) & ':' & Network.Image_Of (Port) & Url_Names.Image
+                         & "?" & Url_Names.Sequence & "=" & Text.Trimmed(Sequence'image)];
     Log.Write ("Receiver: " & The_Receiver_URL.S);
   end Define_Receiver;
 
@@ -59,7 +61,8 @@ package body Distributor is
   end Check;
 
 
-  procedure Send_Jpeg (Filename : String) is
+  procedure Send_Jpeg (Filename  : String;
+                       Processed : Boolean) is
     The_File : SIO.File_Type;
     Data     : Data_Ptr;
     Last     : Data_Offset;
@@ -74,7 +77,7 @@ package body Distributor is
     if Last /= Data'last then
       raise Program_Error with "Incomplete JPEG file read";
     end if;
-    Check (AWS.Client.Post (URL          => The_Receiver_URL.S,
+    Check (AWS.Client.Post (URL          => The_Receiver_URL.S & "&" & Url_Names.Processed & "=" & Processed'image,
                             Data         => Data.all,
                             Content_Type => "image/jpeg"));
     Free (Data);
@@ -86,32 +89,5 @@ package body Distributor is
     end if;
     raise;
   end Send_Jpeg;
-
-
-  procedure Send_Fits (Filename : String) is
-
-    function Read_File return Data_Array is
-      The_File : SIO.File_Type;
-    begin
-      SIO.Open (The_File, SIO.In_File, Filename);
-      declare
-        Size : constant Data_Offset := Data_Offset (SIO.Size (The_File));
-        Data : Data_Array(1 .. Size);
-        Last : Data_Offset;
-      begin
-        SIO.Read (The_File, Data, Last);
-        SIO.Close (The_File);
-        if Last /= Data'last then
-          raise Program_Error with "Incomplete FITS file read";
-        end if;
-        return Data;
-      end;
-    end Read_File;
-
-  begin -- Send_Fits
-    Check (AWS.Client.Post (URL          => "http://Localhost:11001" & Url_Names.Picture,
-                            Data         => Read_File,
-                            Content_Type => "application/octet-stream"));
-  end Send_Fits;
 
 end Distributor;

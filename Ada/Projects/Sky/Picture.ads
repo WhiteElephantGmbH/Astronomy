@@ -81,7 +81,14 @@ package Picture is
   function Taking_Next_Flat_Was_Last return Boolean;
 
   procedure Start_Taking_Lights (Target           : Name.Id;
-                                 Target_Direction : Space.Direction);
+                                 Target_Direction : Space.Direction;
+                                 Sequence         : Natural;
+                                 Tones            : Units.Tones;
+                                 Saturation       : Units.Saturation);
+
+  procedure Set_Rendering_Parameters (Sequence   : Natural;
+                                      Tones      : Units.Tones;
+                                      Saturation : Units.Saturation);
 
   procedure Take_Next_Light;
 
@@ -93,7 +100,9 @@ package Picture is
 
   function Processing_Enabled return Boolean;
 
-  type Image_Handler is access procedure (Data : Ada.Streams.Stream_Element_Array);
+  type Image_Handler is access procedure (Data      : Ada.Streams.Stream_Element_Array;
+                                          Sequence  : Natural;
+                                          Processed : Boolean);
 
   procedure Start_Receiving (Handler : not null Image_Handler);
 

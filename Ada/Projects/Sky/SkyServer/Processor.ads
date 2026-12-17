@@ -36,6 +36,9 @@ package Processor is
     Focal_Length     : Units.Focal_Length;
     Receiver_Address : Network.Ip_Address;
     Receiver_Port    : Network.Port_Number;
+    Sequence         : Natural;
+    Tones            : Units.Tones;
+    Saturation       : Units.Saturation;
   end record;
 
   procedure Start;
@@ -47,6 +50,8 @@ package Processor is
   procedure New_Sequence (Parameters : Light_Parameters);
 
   procedure Set (Index : Image.Number);
+
+  function Failed return Boolean;
 
   procedure Stop;
 

@@ -19,11 +19,11 @@ with Network;
 
 package Distributor is
 
-  procedure Define_Receiver (Address : Network.Ip_Address;
-                             Port    : Network.Port_Number);
+  procedure Define_Receiver (Address  : Network.Ip_Address;
+                             Port     : Network.Port_Number;
+                             Sequence : Natural);
 
-  procedure Send_Jpeg (Filename : String);
-
-  procedure Send_Fits (Filename : String);
+  procedure Send_Jpeg (Filename  : String;
+                       Processed : Boolean);
 
 end Distributor;

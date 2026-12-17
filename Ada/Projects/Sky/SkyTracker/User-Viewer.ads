@@ -48,7 +48,9 @@ package User.Viewer is
 
   procedure Show (Lens_Multiplier : Units.Lens_Multiplier);
 
-  procedure Show_Picture (Data : Ada.Streams.Stream_Element_Array);
+  procedure Show_Picture (Data      : Ada.Streams.Stream_Element_Array;
+                          Sequence  : Natural;
+                          Processed : Boolean);
 
 private
 

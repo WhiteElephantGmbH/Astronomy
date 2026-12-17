@@ -440,7 +440,15 @@ package body Picture is
 
 
   procedure Start_Taking_Lights (Target           : Name.Id;
-                                 Target_Direction : Space.Direction) renames Feeder.New_Light_Sequence;
+                                 Target_Direction : Space.Direction;
+                                 Sequence         : Natural;
+                                 Tones            : Units.Tones;
+                                 Saturation       : Units.Saturation) renames Feeder.New_Light_Sequence;
+
+  procedure Set_Rendering_Parameters (Sequence   : Natural;
+                                      Tones      : Units.Tones;
+                                      Saturation : Units.Saturation) renames Feeder.Send_Rendering_Parameters;
+
 
   procedure Take_Next_Light renames Feeder.Send_Next_Light;
 

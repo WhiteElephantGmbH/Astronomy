@@ -27,7 +27,14 @@ private package Picture.Feeder is
   function Send_Next_Flat_Was_Last return Boolean;
 
   procedure New_Light_Sequence (Target           : Name.Id;
-                                Target_Direction : Space.Direction);
+                                Target_Direction : Space.Direction;
+                                Sequence         : Natural;
+                                Tones            : Units.Tones;
+                                Saturation       : Units.Saturation);
+
+  procedure Send_Rendering_Parameters (Sequence   : Natural;
+                                       Tones      : Units.Tones;
+                                       Saturation : Units.Saturation);
 
   procedure Send_Next_Light;
 

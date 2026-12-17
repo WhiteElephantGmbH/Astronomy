@@ -21,6 +21,7 @@ with Lexicon;
 with Moon;
 with Objects;
 with Options;
+with Picture;
 with Site;
 with Sky.Data;
 with Sky_Line;
@@ -28,6 +29,7 @@ with Solar_System;
 with Sssb;
 with Stellarium;
 with Sun;
+with Targets.Data;
 with Text;
 with Traces;
 
@@ -593,6 +595,9 @@ package body Targets is
         if Stellarium.Has_Remote_Control then
           Handle_Target_Selection;
           Handle_Display_Mode;
+          if Picture.Processing_Enabled then
+            Data.Update;
+          end if;
         end if;
       end select;
     end loop;

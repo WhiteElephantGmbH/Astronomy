@@ -133,17 +133,24 @@ package body Picture.Feeder is
 
   procedure Send_Next is
 
-    function Read_File return Ada.Streams.Stream_Element_Array is
+    subtype Data_Array  is Ada.Streams.Stream_Element_Array;
+    subtype Data_Offset is Ada.Streams.Stream_Element_Offset;
+
+    function Read_File return Data_Array is
       The_File : SIO.File_Type;
+      use type Data_Offset;
     begin
-      SIO.Open (The_File, SIO.In_File, (case The_Simulation is when None  => Filename, when others => Next_Picture));
+      SIO.Open (The_File, SIO.In_File, (case The_Simulation is when None => Filename, when others => Next_Picture));
       declare
-        Size : constant Ada.Streams.Stream_Element_Offset := Ada.Streams.Stream_Element_Offset (SIO.Size (The_File));
-        Data : Ada.Streams.Stream_Element_Array (1 .. Size);
-        Last : Ada.Streams.Stream_Element_Offset;
+        Size : constant Data_Offset := Data_Offset (SIO.Size (The_File));
+        Data : Data_Array (1 .. Size);
+        Last : Data_Offset;
       begin
         SIO.Read (The_File, Data, Last);
         SIO.Close (The_File);
+        if Last /= Data'last then
+          raise Program_Error with "Incomplete picture file read";
+        end if;
         return Data;
       end;
     end Read_File;
@@ -173,6 +180,35 @@ package body Picture.Feeder is
   end Store_Flats;
 
 
+  The_Sequence   : Natural;
+  The_Tones      : Units.Tones;
+  The_Saturation : Units.Saturation;
+
+
+  procedure Add_Rendering_Parameters (P          : in out AWS.Parameters.List;
+                                      Sequence   : Natural;
+                                      Tones      : Units.Tones;
+                                      Saturation : Units.Saturation) is
+  begin
+    P.Add (Url_Names.Sequence, Text.Trimmed(Sequence'image));
+    P.Add (Url_Names.Shadows, Text.Trimmed(Tones.Shadows'image));
+    P.Add (Url_Names.Midtones, Text.Trimmed(Tones.Midtones'image));
+    P.Add (Url_Names.Highlights, Text.Trimmed(Tones.Highlights'image));
+    P.Add (Url_Names.Amount, Text.Trimmed(Saturation.Amount'image));
+    P.Add (Url_Names.Multiplier, Text.Trimmed(Saturation.Multiplier'image));
+  end Add_Rendering_Parameters;
+
+
+  procedure Send_Rendering_Parameters (Sequence   : Natural;
+                                      Tones      : Units.Tones;
+                                      Saturation : Units.Saturation) is
+    P : AWS.Parameters.List;
+  begin
+    Add_Rendering_Parameters (P, Sequence, Tones, Saturation);
+    Check (AWS.Client.Get (Base_URL & Url_Names.Rendering_Parameters & P.URI_Format));
+  end Send_Rendering_Parameters;
+
+
   procedure Send_Light_Parameters is
     P : AWS.Parameters.List;
   begin
@@ -184,6 +220,7 @@ package body Picture.Feeder is
     P.Add (Url_Names.Pixel_Size, Text.Trimmed(Stellarium.Pixel_Size'image));
     P.Add (Url_Names.Focal_Length, Text.Trimmed(Stellarium.Telescope_Focal_Length'image));
     P.Add (Url_Names.Receiver_Port, Network.Image_Of (The_Receiver_Port));
+    Add_Rendering_Parameters (P, The_Sequence, The_Tones, The_Saturation);
     declare
       Url : constant String := Base_URL & Url_Names.Light_Parameters & P.URI_Format;
     begin
@@ -279,11 +316,17 @@ package body Picture.Feeder is
   Is_First_Light : Boolean;
 
   procedure New_Light_Sequence (Target           : Name.Id;
-                                Target_Direction : Space.Direction) is
+                                Target_Direction : Space.Direction;
+                                Sequence         : Natural;
+                                Tones            : Units.Tones;
+                                Saturation       : Units.Saturation) is
   begin
     Log.Write ("new light sequence for " & Name.Image_Of (Target));
     Check (Start);
     Define_Parameters_For (Target, Target_Direction);
+    The_Sequence := Sequence;
+    The_Tones := Tones;
+    The_Saturation := Saturation;
     The_Sequence_Type := Lights;
     Is_First_Light := True;
   end New_Light_Sequence;
