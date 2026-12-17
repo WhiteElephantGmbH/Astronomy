@@ -33,6 +33,8 @@ package Siril_Interface is
 
   procedure Abort_And_Close;
 
+  function Has_Open_Session return Boolean;
+
   Aborted              : exception;
   Fatal_Error          : exception;
   Resource_Error       : exception;

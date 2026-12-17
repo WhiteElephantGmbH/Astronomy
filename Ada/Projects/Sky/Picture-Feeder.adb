@@ -121,8 +121,11 @@ package body Picture.Feeder is
   procedure Check (Result : AWS.Response.Data) is
     Status : constant AWS.Messages.Status_Code := AWS.Response.Status_Code (Result);
   begin
-    if not (Status in  AWS.Messages.Success) then
-      Log.Error ("Status:" & AWS.Response.Status_Code (Result)'image);
+    if not (Status in AWS.Messages.Success) then
+      Log.Error ("Status:" & Status'image);
+      if Status in AWS.Messages.S503 and then AWS.Response.Message_Body (Result) = "Picture processing failed." then
+        raise Processor_Failed;
+      end if;
       raise Processor_Not_Connected;
     end if;
   end Check;
@@ -180,6 +183,7 @@ package body Picture.Feeder is
     P.Add (Url_Names.Camera_Model, Stellarium.Camera_Model'image);
     P.Add (Url_Names.Pixel_Size, Text.Trimmed(Stellarium.Pixel_Size'image));
     P.Add (Url_Names.Focal_Length, Text.Trimmed(Stellarium.Telescope_Focal_Length'image));
+    P.Add (Url_Names.Receiver_Port, Network.Image_Of (The_Receiver_Port));
     declare
       Url : constant String := Base_URL & Url_Names.Light_Parameters & P.URI_Format;
     begin
@@ -303,7 +307,7 @@ package body Picture.Feeder is
       begin
         Check (AWS.Client.Get (Base_URL & Url_Names.Stop));
       exception
-      when Processor_Not_Connected =>
+      when Processor_Not_Connected | Processor_Failed =>
         null;
       end;
       The_Sequence_Type := Start;

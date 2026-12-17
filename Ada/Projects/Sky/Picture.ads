@@ -100,6 +100,7 @@ package Picture is
   procedure Stop_Receiving;
 
   Processor_Not_Connected : exception;
+  Processor_Failed        : exception;
 
   procedure Define_Lights_Simulation (Id : Name.Id);
 

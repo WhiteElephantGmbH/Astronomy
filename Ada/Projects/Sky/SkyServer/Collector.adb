@@ -22,6 +22,7 @@ with AWS.Response;
 with AWS.Server;
 with AWS.Status;
 with Image;
+with Network;
 with Processor;
 with Space;
 with Traces;
@@ -109,14 +110,19 @@ package body Collector is
 
     procedure Get_Light_Parameters is
       P : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
+      subtype Receiver_Port_Number is Network.Port_Number range 1 .. Network.Port_Number'last;
     begin
-      The_Light_Parameters := (Target => Space.Direction_Of (Ra_Image  => P.Get (Url_Names.Ra),
-                                                             Dec_Image => P.Get (Url_Names.Dec)),
-                               Darks_Id     => [P.Get (Url_Names.Darks)],
-                               Flats_Id     => [P.Get (Url_Names.Flats)],
-                               Camera_Model => Units.Camera_Model'value(P.Get (Url_Names.Camera_Model)),
-                               Pixel_Size   => Units.Pixel_Size'value(P.Get (Url_Names.Pixel_Size)),
-                               Focal_Length => Units.Focal_Length'value(P.Get (Url_Names.Focal_Length)));
+      Log.Write ("Peer address: " & AWS.Status.Peername (Request));
+      The_Light_Parameters :=
+        (Target           => Space.Direction_Of (Ra_Image  => P.Get (Url_Names.Ra),
+                                                 Dec_Image => P.Get (Url_Names.Dec)),
+         Darks_Id         => [P.Get (Url_Names.Darks)],
+         Flats_Id         => [P.Get (Url_Names.Flats)],
+         Camera_Model     => Units.Camera_Model'value(P.Get (Url_Names.Camera_Model)),
+         Pixel_Size       => Units.Pixel_Size'value(P.Get (Url_Names.Pixel_Size)),
+         Focal_Length     => Units.Focal_Length'value(P.Get (Url_Names.Focal_Length)),
+         Receiver_Address => Network.Ip_Address_Of (AWS.Status.Peername (Request)),
+         Receiver_Port    => Receiver_Port_Number'value(P.Get (Url_Names.Receiver_Port)));
       Log.Write ("Light - Target      : " & Space.Image_Of (The_Light_Parameters.Target));
       Log.Write ("      - Darks_Id    : " & The_Light_Parameters.Darks_Id.S);
       Log.Write ("      - Flats_Id    : " & The_Light_Parameters.Flats_Id.S);
@@ -239,6 +245,7 @@ package body Collector is
     AWS.Server.Start (WS,
                       Name     => "Sky_Server",
                       Callback => Callback'access,
+                      Host     => Network.Image_Of (Network.Any_Address),
                       Port     => 11000);
     AWS.Server.Wait (AWS.Server.No_Server);
     Processor.Shutdown;

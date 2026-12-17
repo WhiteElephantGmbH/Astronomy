@@ -461,10 +461,82 @@ package body Telescope is
     end Error_Processor_Not_Connected;
 
 
+    procedure Error_Processor_Failed is
+    begin
+      Picture.Stop_Taking;
+      Show_Error_And_Stop ("Picture processing failed.");
+    end Error_Processor_Failed;
+
+
     procedure Error_Not_Solved is
     begin
       Show_Error_And_Stop ("Picture not solved.");
     end Error_Not_Solved;
+
+
+    procedure Perform (Action : not null access procedure) is
+    begin
+      Action.all;
+    exception
+    when Picture.Processor_Not_Connected =>
+      Error_Processor_Not_Connected;
+    when Picture.Processor_Failed =>
+      Error_Processor_Failed;
+    end Perform;
+
+
+    procedure Start_Taking_Flats is
+    begin
+      Picture.Start_Taking_Flats;
+      The_Mode := Taking_Flats;
+      The_Phase := Capture;
+      Picture.Define_Flats_Simulation;
+    end Start_Taking_Flats;
+
+
+    procedure Take_Next_Flat is
+    begin
+      if Picture.Taking_Next_Flat_Was_Last then
+        User.Perform_Stop;
+      else
+        The_Phase := Capture;
+      end if;
+    end Take_Next_Flat;
+
+
+    procedure Start_Taking_Darks is
+    begin
+      Picture.Start_Taking_Darks (Next_Id, Actual_Target_Direction);
+      The_Mode := Taking_Darks;
+      The_Phase := Capture;
+      Picture.Define_Darks_Simulation;
+    end Start_Taking_Darks;
+
+
+    procedure Take_Next_Dark is
+    begin
+      if Picture.Taking_Next_Dark_Was_Last then
+        User.Perform_Stop;
+      else
+        The_Phase := Capture;
+      end if;
+    end Take_Next_Dark;
+
+
+    procedure Start_Taking_Lights is
+    begin
+      Picture.Start_Taking_Lights (Next_Id, Actual_Target_Direction);
+      Ten_Micron.Start_Capturing;
+      Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
+      The_Phase := Taking;
+    end Start_Taking_Lights;
+
+
+    procedure Take_Next_Light is
+    begin
+      Picture.Take_Next_Light;
+      The_Phase := Capture;
+    end Take_Next_Light;
 
 
     procedure Update_Handling is
@@ -519,15 +591,7 @@ package body Telescope is
             Camera.Capture (Picture.Filename);
             The_Phase := Solving;
           when First_Take =>
-            begin
-              Picture.Start_Taking_Lights (Next_Id, Actual_Target_Direction);
-              Ten_Micron.Start_Capturing;
-              Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
-              The_Phase := Taking;
-            exception
-            when Picture.Processor_Not_Connected =>
-              Error_Processor_Not_Connected;
-            end;
+            Perform (Start_Taking_Lights'access);
           when Capture =>
             Ten_Micron.Start_Capturing;
             Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
@@ -573,13 +637,7 @@ package body Telescope is
           when Taking =>
             if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
               Ten_Micron.End_Capturing;
-              begin
-                Picture.Take_Next_Light;
-                The_Phase := Capture;
-              exception
-              when Picture.Processor_Not_Connected =>
-                Error_Processor_Not_Connected;
-              end;
+              Perform (Take_Next_Light'access);
             else
               Check_Camera_Error;
             end if;
@@ -589,32 +647,14 @@ package body Telescope is
         when Taking_Darks =>
           if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
             Ten_Micron.End_Capturing;
-            begin
-              if Picture.Taking_Next_Dark_Was_Last then
-                User.Perform_Stop;
-              else
-                The_Phase := Capture;
-              end if;
-            exception
-            when Picture.Processor_Not_Connected =>
-              Error_Processor_Not_Connected;
-            end;
+            Perform (Take_Next_Dark'access);
           else
             Check_Camera_Error;
           end if;
         when Taking_Flats =>
           if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
             Ten_Micron.End_Capturing;
-            begin
-              if Picture.Taking_Next_Flat_Was_Last then
-                User.Perform_Stop;
-              else
-                The_Phase := Capture;
-              end if;
-            exception
-            when Picture.Processor_Not_Connected =>
-              Error_Processor_Not_Connected;
-            end;
+            Perform (Take_Next_Flat'access);
           else
             Check_Camera_Error;
           end if;
@@ -774,29 +814,13 @@ package body Telescope is
         or
           accept Take_Darks do
             if Defined_Camera then
-              begin
-                Picture.Start_Taking_Darks (Next_Id, Actual_Target_Direction);
-                The_Mode := Taking_Darks;
-                The_Phase := Capture;
-                Picture.Define_Darks_Simulation;
-              exception
-              when Picture.Processor_Not_Connected =>
-                Error_Processor_Not_Connected;
-              end;
+              Perform (Start_Taking_Darks'access);
             end if;
           end Take_Darks;
         or
           accept Take_Flats do
             if Defined_Camera then
-              begin
-                Picture.Start_Taking_Flats;
-                The_Mode := Taking_Flats;
-                The_Phase := Capture;
-                Picture.Define_Flats_Simulation;
-              exception
-              when Picture.Processor_Not_Connected =>
-                Error_Processor_Not_Connected;
-              end;
+              Perform (Start_Taking_Flats'access);
             end if;
           end Take_Flats;
         or

@@ -40,6 +40,7 @@ package Url_Names is
   Telescope_Model : constant String := "telescope";
   Pixel_Size      : constant String := "pixel";
   Focal_Length    : constant String := "focal";
+  Receiver_Port   : constant String := "receiver_port";
 
   Picture : constant String := "/picture";
   Image   : constant String := "/image";

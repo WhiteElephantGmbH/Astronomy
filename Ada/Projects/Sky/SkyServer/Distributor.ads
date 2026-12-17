@@ -15,7 +15,12 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Network;
+
 package Distributor is
+
+  procedure Define_Receiver (Address : Network.Ip_Address;
+                             Port    : Network.Port_Number);
 
   procedure Send_Jpeg (Filename : String);
 

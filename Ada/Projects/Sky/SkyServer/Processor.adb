@@ -136,6 +136,8 @@ package body Processor is
   procedure New_Sequence (Parameters : Light_Parameters) is
   begin
     Show ("New light sequence");
+    Renderer.New_Sequence;
+    Distributor.Define_Receiver (Parameters.Receiver_Address, Parameters.Receiver_Port);
     The_Light_Parameters := Parameters;
     Action_Handler.New_Light_Sequence;
   end New_Sequence;
@@ -292,7 +294,6 @@ package body Processor is
         when Process_Flats =>
           Generate_Flats;
         when Start_Light_Sequence =>
-          Renderer.New_Sequence;
           Collected_Count := 0;
         when Show_First =>
           Generate_First_Jpeg;
@@ -308,6 +309,7 @@ package body Processor is
         when Stop =>
           Processed_Count := 0;
           Collected_Count := 0;
+          User.Show_Progress ("", SI.Percent'last);
           Show ("stopped");
           Action_Handler.Set_Stopped;
         when Shutdown =>
