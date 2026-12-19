@@ -16,12 +16,13 @@
 pragma Style_Astronomy;
 
 with Network;
+with Units;
 
 package Distributor is
 
   procedure Define_Receiver (Address  : Network.Ip_Address;
                              Port     : Network.Port_Number;
-                             Sequence : Natural);
+                             Sequence : Units.Sequence_Number);
 
   procedure Send_Jpeg (Filename  : String;
                        Processed : Boolean);

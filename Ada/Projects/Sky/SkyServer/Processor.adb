@@ -104,12 +104,12 @@ package body Processor is
   end Start;
 
 
-  The_Darks_Filename : Text.String;
+  The_Darks_Parameters : Acquisition_Parameters;
 
-  procedure Evaluate_Darks (Filename : String) is
+  procedure Evaluate_Darks (Parameters : Acquisition_Parameters) is
   begin
     Show ("Evaluate Darks");
-    The_Darks_Filename := [Filename];
+    The_Darks_Parameters := Parameters;
     Action_Handler.Evaluate_Darks;
     Log.Write ("Await Completion");
     Action_Handler.Await_Completion;
@@ -141,8 +141,8 @@ package body Processor is
   procedure New_Sequence (Parameters : Light_Parameters) is
   begin
     Show ("New light sequence");
-    Renderer.New_Sequence (Parameters.Sequence, Parameters.Tones, Parameters.Saturation);
-    Distributor.Define_Receiver (Parameters.Receiver_Address, Parameters.Receiver_Port, Parameters.Sequence);
+    Renderer.New_Sequence (Parameters.Rendering);
+    Distributor.Define_Receiver (Parameters.Receiver_Address, Parameters.Receiver_Port, Parameters.Rendering.Seq);
     The_Light_Parameters := Parameters;
     Action_Handler.New_Light_Sequence;
   end New_Sequence;
@@ -188,9 +188,28 @@ package body Processor is
   Work_Directory  : constant String := Image.Siril_Work_Directory;
 
 
+  function Darks_Filename (Parameters : Acquisition_Parameters) return String is
+  begin
+    return Darks_Directory & "\" & Parameters.Camera_Model'image & '_' &
+      Parameters.Exposure_Time.Filename_Part & '_' & Parameters.Sensitivity_Value.Filename_Part & "_" & Stacked_Fit;
+  end Darks_Filename;
+
+
+  function Darks_Available (Parameters : Acquisition_Parameters) return Boolean is
+    Filename : constant String := Darks_Filename (Parameters);
+  begin
+    if File.Exists (Filename) then
+      return True;
+    else
+      Show ("Darks " & Filename & " not found", Warning);
+      return False;
+    end if;
+  end Darks_Available;
+
+
   procedure Generate_Darks is
     Darks_Work_Directory : constant String := Image.Darks_Work_Directory;
-    Darks_Fit_Filename   : constant String := Darks_Directory & "\" & The_Darks_Filename.S & "_" & Stacked_Fit;
+    Darks_Fit_Filename   : constant String := Darks_Filename (The_Darks_Parameters);
   begin
     User.Show ("Generate " & Darks_Fit_Filename);
     Session.Open (User.Show_Progress'unrestricted_access);
@@ -248,7 +267,7 @@ package body Processor is
     Lights_Directory : constant String := Work_Directory & "\lights";
 
     Flats_Stacked_Fit : constant String := Flats_Directory & "\" & The_Light_Parameters.Flats_Id.S & "_" & Stacked_Fit;
-    Darks_Stacked_Fit : constant String := Darks_Directory & "\" & The_Light_Parameters.Darks_Id.S & "_" & Stacked_Fit;
+    Darks_Stacked_Fit : constant String := Darks_Filename (The_Light_Parameters.Acquisition);
 
     Telescope_Focal_Length : constant Units.Focal_Length := The_Light_Parameters.Focal_Length;
 

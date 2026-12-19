@@ -17,31 +17,22 @@ pragma Style_Astronomy;
 
 with Ada.Streams;
 with Exposure;
-with Picture;
 with Sensitivity;
 with Units;
-
-private with Text;
 
 package User.Viewer is
 
   procedure Define (Group : Gui.Group);
 
-  procedure Set (Tones : Units.Tones);
+  procedure Update (Acquisition_Enabled : Boolean);
 
-  function Actual_Tones return Units.Tones;
+  procedure Set (Tones : Units.Tones);
 
   procedure Set (Saturation : Units.Saturation);
 
-  function Actual_Saturation return Units.Saturation;
-
   procedure Set (Item : Exposure.Item);
 
-  function Actual_Exposure return Exposure.Item;
-
   procedure Set (Item : Sensitivity.Item);
-
-  function Actual_Sensitivity return Sensitivity.Item;
 
   procedure Show (Telescope_Model : Units.Telescope_Model);
 
@@ -50,13 +41,7 @@ package User.Viewer is
   procedure Show (Lens_Multiplier : Units.Lens_Multiplier);
 
   procedure Show_Picture (Data      : Ada.Streams.Stream_Element_Array;
-                          Sequence  : Picture.Sequence_Number;
+                          Sequence  : Units.Sequence_Number;
                           Processed : Boolean);
-
-private
-
-  -- initialized in User.Viewer.Parameter
-  Exposure_List    : Text.List := ["10", "30"];
-  Sensitivity_List : Text.List := ["1600", "6400"];
 
 end User.Viewer;

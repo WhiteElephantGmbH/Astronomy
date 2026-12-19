@@ -486,8 +486,8 @@ package body Targets is
         end if;
       end;
     exception
-    when Occurrance: others =>
-      Log.Termination (Occurrance);
+    when Occurrence: others =>
+      Log.Termination (Occurrence);
     end Handle_Target_Selection;
 
 
@@ -500,8 +500,8 @@ package body Targets is
         Options.Set_Night_Vision;
       end case;
     exception
-    when Occurrance: others =>
-      Log.Termination (Occurrance);
+    when Occurrence: others =>
+      Log.Termination (Occurrence);
     end Handle_Display_Mode;
 
 
@@ -722,8 +722,8 @@ package body Targets is
   exception
   when Stellarium.Not_Found =>
     null;
-  when Occurrance: others =>
-    Log.Termination (Occurrance);
+  when Occurrence: others =>
+    Log.Termination (Occurrence);
   end Detect_Camera_First_Time;
 
 

@@ -237,7 +237,7 @@ package body User.HPS is
     when Is_Setup =>
       User.HPS.Setup.Show (Information.To_Setup);
     when Is_Image =>
-      null;
+      Viewer.Update (Acquisition_Enabled => The_Mode = Normal);
     end case;
   end Show;
 

@@ -395,8 +395,8 @@ package body Focus is
     end loop;
     Log.Write ("Finish");
   exception
-  when Occurrance: others =>
-    Log.Termination (Occurrance);
+  when Occurrence: others =>
+    Log.Termination (Occurrence);
   end Control;
 
 

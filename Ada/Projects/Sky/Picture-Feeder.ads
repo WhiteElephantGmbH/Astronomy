@@ -28,13 +28,9 @@ private package Picture.Feeder is
 
   procedure New_Light_Sequence (Target           : Name.Id;
                                 Target_Direction : Space.Direction;
-                                Sequence         : Sequence_Number;
-                                Tones            : Units.Tones;
-                                Saturation       : Units.Saturation);
+                                Rendering        : Units.Rendering);
 
-  procedure Send_Rendering_Parameters (Sequence   : Sequence_Number;
-                                       Tones      : Units.Tones;
-                                       Saturation : Units.Saturation);
+  procedure Send_Parameters (Rendering : Units.Rendering);
 
   procedure Send_Next_Light;
 

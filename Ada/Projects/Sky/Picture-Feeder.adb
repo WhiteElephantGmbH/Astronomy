@@ -20,7 +20,7 @@ with AWS.Client;
 with AWS.Messages;
 with AWS.Parameters;
 with AWS.Response;
-with Sky;
+with Camera;
 with Stellarium;
 with Text;
 with Url_Names;
@@ -50,36 +50,11 @@ package body Picture.Feeder is
     end if;
   end Check;
 
-  The_Target_Type      : Sky.Object_Type;
+  The_Camera_Model     : Units.Known_Camera_Model;
   The_Target_Direction : Space.Direction;
   The_Pictures_To_Send : Picture_Count;
 
-  type Exposures     is array (Units.Known_Camera_Model, Sky.Object_Type) of Exposure.Item;
-  type Sensitivities is array (Units.Known_Camera_Model, Sky.Object_Type) of Sensitivity.Item;
-
-  use all type Units.Camera_Model;
-  use all type Sky.Object_Type;
-
-  Target_Exposure : constant Exposures := [
-    Canon_Eos_6D | Canon_Eos_60D => [
-      Moon    | Satellite | Unknown        => Exposure.Value ("1/100"),
-      Cluster | Double    | Star   | Stars => Exposure.Value ("10"),
-      Galaxy  | Nebula    | Quasar         => Exposure.Value ("30")],
-    QHY268C | QHY600C => [
-      Moon    => Exposure.Value ("0.005"),
-      Cluster => Exposure.Value ("5"),
-      others  => Exposure.Value ("15")]];
-
-  Target_Sensitivity : constant Sensitivities := [
-    Canon_Eos_60D | Canon_Eos_6D => [
-      Moon    | Satellite | Unknown        => Sensitivity.Value ("100"),
-      Cluster | Double    | Star   | Stars => Sensitivity.Value ("1600"),
-      Galaxy  | Nebula    | Quasar         => Sensitivity.Value ("6400")],
-    QHY268C | QHY600C => [
-      Moon    => Sensitivity.Value ("[]"),
-      Cluster => Sensitivity.Value ("[]"),
-      others  => Sensitivity.Value ("[]")]];
-
+  Response_No_Master_Dark : constant String := Url_Names.Response_Dark_Not_Available;
 
 
   function Next_Picture return String is
@@ -94,34 +69,41 @@ package body Picture.Feeder is
   procedure Define_Parameters_For (Target           : Name.Id;
                                    Target_Direction : Space.Direction) is
     Target_Name : constant String := Name.Image_Of (Target);
+    Model       : constant Units.Camera_Model := Camera.Actual_Model;
+    Parameters  : constant Acquisition_Parameters := Selected_Parameters (Model);
   begin
     Log.Write ("Define parameters for " & Target_Name);
-    The_Target_Type := Name.Type_Of (Target);
-    Log.Write ("Target Type: " & Text.Legible_Of (The_Target_Type'image));
-    The_Exposure := Target_Exposure (Stellarium.Camera_Model, The_Target_Type);
+    Log.Write ("Target Type: " & Text.Legible_Of (Name.Type_Of (Target)'image));
+    The_Camera_Model := Model;
+    The_Exposure := Parameters.Exposure_Time;
     Log.Write ("Exposure: " & The_Exposure'image);
-    The_Sensitivity := Target_Sensitivity (Stellarium.Camera_Model, The_Target_Type);
+    The_Sensitivity := Parameters.Sensitivity_Value;
     Log.Write ("Sensitivity: " & The_Sensitivity'image);
     The_Target_Direction := Target_Direction;
   end Define_Parameters_For;
 
 
-  function Darks_Filename return String is
+  procedure Add_Acquisition_Parameters (P : in out AWS.Parameters.List) is
   begin
-    return Stellarium.Camera_Model'image & '_' & The_Exposure.Filename_Part & "_" & The_Sensitivity.Filename_Part;
-  end Darks_Filename;
+    P.Add (Url_Names.Camera_Model, The_Camera_Model'image);
+    P.Add (Url_Names.Exposure, The_Exposure'image);
+    P.Add (Url_Names.Sensitivity, The_Sensitivity'image);
+  end Add_Acquisition_Parameters;
 
 
-  function Flats_Filename return String is
+  function Flats_Filename (Model : Units.Camera_Model := Stellarium.Camera_Model) return String is
   begin
-    return Stellarium.Telescope_Model'image & '_' & Stellarium.Camera_Model'image;
+    return Stellarium.Telescope_Model'image & '_' & Model'image;
   end Flats_Filename;
 
 
   procedure Check (Result : AWS.Response.Data) is
     Status : constant AWS.Messages.Status_Code := AWS.Response.Status_Code (Result);
   begin
-    if not (Status in AWS.Messages.Success) then
+    if Status in AWS.Messages.S409 and then AWS.Response.Message_Body (Result) =  Response_No_Master_Dark then
+      Log.Warning (Response_No_Master_Dark);
+      raise Darks_Not_Available;
+    elsif not (Status in AWS.Messages.Success) then
       Log.Error ("Status:" & Status'image);
       if Status in AWS.Messages.S503 and then AWS.Response.Message_Body (Result) = "Picture processing failed." then
         raise Processor_Failed;
@@ -163,11 +145,9 @@ package body Picture.Feeder is
 
 
   procedure Store_Darks is
-    P : AWS.Parameters.List;
   begin
-    Log.Write ("store darks - filename: " & Darks_Filename);
-    P.Add (Url_Names.Darks, Darks_Filename);
-    Check (AWS.Client.Get (Base_URL & Url_Names.Store_Darks & P.URI_Format));
+    Log.Write ("store darks");
+    Check (AWS.Client.Get (Base_URL & Url_Names.Store_Darks));
   end Store_Darks;
 
 
@@ -180,17 +160,15 @@ package body Picture.Feeder is
   end Store_Flats;
 
 
-  The_Sequence   : Sequence_Number;
-  The_Tones      : Units.Tones;
-  The_Saturation : Units.Saturation;
+  The_Rendering : Units.Rendering;
 
 
-  procedure Add_Rendering_Parameters (P          : in out AWS.Parameters.List;
-                                      Sequence   : Sequence_Number;
-                                      Tones      : Units.Tones;
-                                      Saturation : Units.Saturation) is
+  procedure Add_Rendering_Parameters (P         : in out AWS.Parameters.List;
+                                      Rendering : Units.Rendering) is
+    Tones      : Units.Tones renames Rendering.Ton;
+    Saturation : Units.Saturation renames Rendering.Sat;
   begin
-    P.Add (Url_Names.Sequence, Text.Trimmed(Sequence'image));
+    P.Add (Url_Names.Sequence, Text.Trimmed(Rendering.Seq'image));
     P.Add (Url_Names.Shadows, Text.Trimmed(Tones.Shadows'image));
     P.Add (Url_Names.Midtones, Text.Trimmed(Tones.Midtones'image));
     P.Add (Url_Names.Highlights, Text.Trimmed(Tones.Highlights'image));
@@ -199,14 +177,12 @@ package body Picture.Feeder is
   end Add_Rendering_Parameters;
 
 
-  procedure Send_Rendering_Parameters (Sequence   : Sequence_Number;
-                                       Tones      : Units.Tones;
-                                       Saturation : Units.Saturation) is
+  procedure Send_Parameters (Rendering : Units.Rendering) is
     P : AWS.Parameters.List;
   begin
-    Add_Rendering_Parameters (P, Sequence, Tones, Saturation);
+    Add_Rendering_Parameters (P, Rendering);
     Check (AWS.Client.Get (Base_URL & Url_Names.Rendering_Parameters & P.URI_Format));
-  end Send_Rendering_Parameters;
+  end Send_Parameters;
 
 
   procedure Send_Light_Parameters is
@@ -214,13 +190,12 @@ package body Picture.Feeder is
   begin
     P.Add (Url_Names.Ra, Space.Ra_Image_Of (The_Target_Direction));
     P.Add (Url_Names.Dec, Space.Dec_Image_Of (The_Target_Direction));
-    P.Add (Url_Names.Darks, Darks_Filename);
-    P.Add (Url_Names.Flats, Flats_Filename);
-    P.Add (Url_Names.Camera_Model, Stellarium.Camera_Model'image);
+    P.Add (Url_Names.Flats, Flats_Filename (The_Camera_Model));
+    Add_Acquisition_Parameters (P);
     P.Add (Url_Names.Pixel_Size, Text.Trimmed(Stellarium.Pixel_Size'image));
     P.Add (Url_Names.Focal_Length, Text.Trimmed(Stellarium.Telescope_Focal_Length'image));
     P.Add (Url_Names.Receiver_Port, Network.Image_Of (The_Receiver_Port));
-    Add_Rendering_Parameters (P, The_Sequence, The_Tones, The_Saturation);
+    Add_Rendering_Parameters (P, The_Rendering);
     declare
       Url : constant String := Base_URL & Url_Names.Light_Parameters & P.URI_Format;
     begin
@@ -238,7 +213,7 @@ package body Picture.Feeder is
     Check (Start);
     The_Pictures_To_Send := The_Number_Of_Darks;
     Define_Parameters_For (Target, Target_Direction);
-    P.Add (Url_Names.Camera_Model, Stellarium.Camera_Model'image);
+    Add_Acquisition_Parameters (P);
     declare
       Url : constant String := Base_URL & Url_Names.New_Darks & P.URI_Format;
     begin
@@ -313,22 +288,20 @@ package body Picture.Feeder is
   end Send_Next_Flat_Was_Last;
 
 
-  Is_First_Light : Boolean;
-
   procedure New_Light_Sequence (Target           : Name.Id;
                                 Target_Direction : Space.Direction;
-                                Sequence         : Sequence_Number;
-                                Tones            : Units.Tones;
-                                Saturation       : Units.Saturation) is
+                                Rendering        : Units.Rendering) is
   begin
     Log.Write ("new light sequence for " & Name.Image_Of (Target));
     Check (Start);
     Define_Parameters_For (Target, Target_Direction);
-    The_Sequence := Sequence;
-    The_Tones := Tones;
-    The_Saturation := Saturation;
+    The_Rendering := Rendering;
     The_Sequence_Type := Lights;
-    Is_First_Light := True;
+    Send_Light_Parameters;
+  exception
+  when Darks_Not_Available =>
+    The_Sequence_Type := Start;
+    raise;
   end New_Light_Sequence;
 
 
@@ -336,10 +309,6 @@ package body Picture.Feeder is
   begin
     Log.Write ("send next light");
     Check (Lights);
-    if Is_First_Light then
-      Send_Light_Parameters;
-      Is_First_Light := False;
-    end if;
     Send_Next;
   end Send_Next_Light;
 
@@ -352,6 +321,8 @@ package body Picture.Feeder is
       exception
       when Processor_Not_Connected | Processor_Failed =>
         null;
+      when Occurrence: others =>
+        Log.Termination (Occurrence);
       end;
       The_Sequence_Type := Start;
     end if;

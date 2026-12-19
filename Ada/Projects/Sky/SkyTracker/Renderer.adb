@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Picture;
 with Rt;
 with Traces;
 with User;
@@ -31,8 +32,7 @@ package body Renderer is
 
     entry Set_Saturation (Item : Units.Saturation);
 
-    entry Start_Sequence (Target           : Name.Id;
-                          Target_Direction : Space.Direction);
+    entry Start_Sequence (Rendering : out Units.Rendering);
 
     entry Set (Received_Sequence : Sequence_Number);
 
@@ -76,8 +76,10 @@ package body Renderer is
 
   procedure New_Sequence (Target           : Name.Id;
                           Target_Direction : Space.Direction) is
+    The_Rendering : Units.Rendering;
   begin
-    The_Control.Start_Sequence (Target, Target_Direction);
+    The_Control.Start_Sequence (The_Rendering);
+    Picture.Start_Taking_Lights (Target, Target_Direction, The_Rendering);
   end New_Sequence;
 
 
@@ -113,9 +115,9 @@ package body Renderer is
 
     Update_Delay : constant Duration := 0.3; -- seconds
 
-    The_Saturation : Units.Saturation := (0.9, 1.0);
-    The_Tones      : Units.Tones := (0.00016, 0.00018, 1.0);
-    The_Sequence   : Sequence_Number := 0;
+    The_Rendering : Units.Rendering := (Sat => (0.9, 1.0),
+                                        Ton => (0.00016, 0.00018, 1.0),
+                                        Seq => 0);
     Is_Receiving   : Boolean := False;
     Is_Available   : Boolean := False;
 
@@ -162,25 +164,24 @@ package body Renderer is
         end Define_Handler;
       or
         accept Set_Saturation (Item : Units.Saturation) do
-          The_Saturation := Item;
+          The_Rendering.Sat := Item;
           Update_Request;
         end Set_Saturation;
       or
         accept Set_Tones (Item : Units.Tones) do
-          The_Tones := Item;
+          The_Rendering.Ton := Item;
           Update_Request;
         end Set_Tones;
       or
-        accept Start_Sequence (Target           : Name.Id;
-                               Target_Direction : Space.Direction) do
+        accept Start_Sequence (Rendering : out Units.Rendering) do
           Invalidate;
-          The_Sequence := @ + 1;
+          The_Rendering.Seq := @ + 1;
           Is_Receiving := True;
-          Picture.Start_Taking_Lights (Target, Target_Direction, The_Sequence, The_Tones, The_Saturation);
+          Rendering := The_Rendering;
         end Start_Sequence;
       or
         accept Set (Received_Sequence : Sequence_Number) do
-          if Is_Receiving and then Received_Sequence = The_Sequence and then not Is_Available then
+          if Is_Receiving and then Received_Sequence = The_Rendering.Seq and then not Is_Available then
             Is_Available := True;
             Set_Available (True);
           end if;
@@ -189,7 +190,7 @@ package body Renderer is
         accept Is_Actual (Sequence  :     Sequence_Number;
                           Is_Active : out Boolean)
         do
-          Is_Active := The_Sequence = Sequence;
+          Is_Active := The_Rendering.Seq = Sequence;
         end Is_Actual;
       or
         accept Stop_Sequence do
@@ -201,7 +202,7 @@ package body Renderer is
       or
         when Is_Available and Has_Update => delay until The_Update_Time;
         begin
-          Picture.Set_Rendering_Parameters (The_Sequence, The_Tones, The_Saturation);
+          Picture.Set_Parameters (The_Rendering);
           Has_Update := False;
         exception
         when Picture.Processor_Not_Connected =>
@@ -212,8 +213,8 @@ package body Renderer is
       end select;
     end loop;
   exception
-  when Occurrance: others =>
-    Log.Termination (Occurrance);
+  when Occurrence: others =>
+    Log.Termination (Occurrence);
   end Control;
 
 end Renderer;

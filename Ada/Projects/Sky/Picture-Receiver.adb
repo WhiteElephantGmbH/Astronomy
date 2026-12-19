@@ -25,6 +25,8 @@ with Url_Names;
 
 package body Picture.Receiver is
 
+  subtype Sequence_Number is Units.Sequence_Number;
+
   type Data_Ptr is access Ada.Streams.Stream_Element_Array;
 
   procedure Free is new Ada.Unchecked_Deallocation (Ada.Streams.Stream_Element_Array, Data_Ptr);

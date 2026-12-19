@@ -24,6 +24,13 @@ package Picture.Parameter is
 
   procedure Define (Handle : Configuration.File_Handle);
 
+  type Camera_Options is record
+    Exposure_Times : access Exposure.List;
+    Sensitivities  : access Sensitivity.List;
+  end record;
+
+  function Options_For (Model : Units.Camera_Model) return Camera_Options;
+
   procedure Defaults (Put          : access procedure (Item : String);
                       Default_Name : String := Temp_Filename);
 

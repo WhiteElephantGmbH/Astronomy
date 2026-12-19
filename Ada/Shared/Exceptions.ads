@@ -21,6 +21,8 @@ package Exceptions is
 
   subtype Occurrence is Ada.Exceptions.Exception_Occurrence;
 
+  function Message_Of (Item : Occurrence) return String;
+
   function Name_Of (Item : Occurrence) return String;
 
   function Information_Of (Item : Occurrence) return String;

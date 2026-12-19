@@ -15,8 +15,12 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Camera;
 with Lexicon;
+with Picture.Parameter;
 with Renderer;
+with Stellarium;
+with Text;
 
 package body User.Viewer is
 
@@ -26,6 +30,9 @@ package body User.Viewer is
 
   Exposure_Box    : Gui.Plain_Combo_Box;
   Sensitivity_Box : Gui.Plain_Combo_Box;
+
+  Acquisition_Controls : Gui.Group;
+  The_Camera_Model     : Units.Camera_Model := Units.Unknown_Camera;
 
   Shadows_Slider    : Gui.Track_Bar;
   Midtones_Slider   : Gui.Track_Bar;
@@ -141,7 +148,15 @@ package body User.Viewer is
 
 
   procedure Tones_Changed is
-  begin
+
+    function Actual_Tones return Units.Tones is
+    begin
+      return (Shadows    => Tone_At (Gui.Get_Position (Shadows_Slider)),
+              Midtones   => Midtone_At (Gui.Get_Position (Midtones_Slider)),
+              Highlights => Highlights_At (Gui.Get_Position (Highlights_Slider)));
+    end Actual_Tones;
+
+  begin -- Tones_Changed;
     Update_Tone_Limits;
     declare
       Tones : constant Units.Tones := Actual_Tones;
@@ -155,8 +170,10 @@ package body User.Viewer is
 
 
   procedure Saturation_Changed is
-    Saturation : constant Units.Saturation := Actual_Saturation;
-  begin
+
+    Saturation : constant Units.Saturation := (Amount     => Amount_At (Gui.Get_Position (Amount_Slider)),
+                                               Multiplier => Multiplier_At (Gui.Get_Position (Multiplier_Slider)));
+  begin -- Saturation_Changed
     Gui.Set_Text (Amount_Display, Text.Trimmed (Saturation.Amount'image));
     Gui.Set_Text (Multiplier_Display, Text.Trimmed (Saturation.Multiplier'image));
     Renderer.Set (Saturation);
@@ -171,6 +188,40 @@ package body User.Viewer is
       Gui.Disable (Sliders);
     end if;
   end Set_Enabled;
+
+
+  procedure Exposure_Changed is
+    Model    : constant Units.Camera_Model := The_Camera_Model;
+    Selected : constant String := Gui.Contents_Of (Exposure_Box);
+    Options  : constant Picture.Parameter.Camera_Options := Picture.Parameter.Options_For (Model);
+  begin
+    if Options.Exposure_Times /= null then
+      for Item of Options.Exposure_Times.all loop
+        if Item'image = Selected then
+          Picture.Set (Model, Item);
+          return;
+        end if;
+      end loop;
+    end if;
+    raise Program_Error;
+  end Exposure_Changed;
+
+
+  procedure Sensitivity_Changed is
+    Model    : constant Units.Camera_Model := The_Camera_Model;
+    Selected : constant String := Gui.Contents_Of (Sensitivity_Box);
+    Options  : constant Picture.Parameter.Camera_Options := Picture.Parameter.Options_For (Model);
+  begin
+    if Options.Sensitivities /= null then
+      for Item of Options.Sensitivities.all loop
+        if Item'image = Selected then
+          Picture.Set (Model, Item);
+          return;
+        end if;
+      end loop;
+    end if;
+    raise Program_Error;
+  end Sensitivity_Changed;
 
 
   procedure Define (Group : Gui.Group) is
@@ -223,6 +274,7 @@ package body User.Viewer is
 
   begin -- Define
     Sliders := Sliders_Group;
+    Acquisition_Controls := Acquisition_Group;
     Create (Tones_Group, Shadows_Slider, Shadows_Display, Name_Shadows, "0.00000",
             Positions => Shadows_Maximum,
             Frequency => Shadows_Frequency,
@@ -257,20 +309,15 @@ package body User.Viewer is
     Set (Saturation => (Amount     => 0.9,
                         Multiplier => 1.0));
 
-    Exposure_Box := Gui.Create (Acquisition_Group, Name_Exposure, Style => [others => False]);
-    for The_Exposure of Exposure_List loop
-      Gui.Add_Text (Exposure_Box, The_Exposure);
-    end loop;
-
-    Sensitivity_Box := Gui.Create (Acquisition_Group, Name_Sensitivity, Style => [others => False]);
-    for The_Sensitivity of Sensitivity_List loop
-      Gui.Add_Text (Sensitivity_Box, The_Sensitivity);
-    end loop;
+    Exposure_Box := Gui.Create (Acquisition_Group, Name_Exposure, Exposure_Changed'access, Style => [others => False]);
+    Sensitivity_Box := Gui.Create (Acquisition_Group, Name_Sensitivity, Sensitivity_Changed'access,
+                                   Style => [others => False]);
 
     Telescope_Name := Gui.Create (Group, Name_Telescope);
     Camera_Name := Gui.Create (Group, Name_Camera);
     Lens_Name := Gui.Create (Group, Name_Lens);
 
+    Gui.Disable (Acquisition_Controls);
     Set_Enabled (False);
     Renderer.Define (Set_Enabled'access);
 
@@ -290,14 +337,6 @@ package body User.Viewer is
   end Set;
 
 
-  function Actual_Tones return Units.Tones is
-  begin
-    return (Shadows    => Tone_At (Gui.Get_Position (Shadows_Slider)),
-            Midtones   => Midtone_At (Gui.Get_Position (Midtones_Slider)),
-            Highlights => Highlights_At (Gui.Get_Position (Highlights_Slider)));
-  end Actual_Tones;
-
-
   procedure Set (Saturation : Units.Saturation) is
   begin
     Gui.Set_Position (Amount_Slider, Amount_Position (Saturation.Amount));
@@ -306,35 +345,18 @@ package body User.Viewer is
   end Set;
 
 
-  function Actual_Saturation return Units.Saturation is
-  begin
-    return (Amount     => Amount_At (Gui.Get_Position (Amount_Slider)),
-            Multiplier => Multiplier_At (Gui.Get_Position (Multiplier_Slider)));
-  end Actual_Saturation;
-
-
   procedure Set (Item : Exposure.Item) is
   begin
     Gui.Select_Text (Exposure_Box, Item'image);
+    Exposure_Changed;
   end Set;
-
-
-  function Actual_Exposure return Exposure.Item is
-  begin
-    return Exposure.Value (Gui.Contents_Of (Exposure_Box));
-  end Actual_Exposure;
 
 
   procedure Set (Item : Sensitivity.Item) is
   begin
     Gui.Select_Text (Sensitivity_Box, Item'image);
+    Sensitivity_Changed;
   end Set;
-
-
-  function Actual_Sensitivity return Sensitivity.Item is
-  begin
-    return Sensitivity.Value (Gui.Contents_Of (Sensitivity_Box));
-  end Actual_Sensitivity;
 
 
   procedure Show (Telescope_Model : Units.Telescope_Model) is
@@ -344,8 +366,36 @@ package body User.Viewer is
 
 
   procedure Show (Camera_Model : Units.Camera_Model) is
+    Options : constant Picture.Parameter.Camera_Options := Picture.Parameter.Options_For (Camera_Model);
+    use type Units.Camera_Model;
   begin
-    Gui.Set_Text (Camera_Name, Units.Image_Of (Camera_Model));
+    if Camera_Model /= The_Camera_Model then
+      Gui.Disable (Acquisition_Controls);
+      The_Camera_Model := Camera_Model;
+      Gui.Set_Text (Camera_Name, Units.Image_Of (Camera_Model));
+      Gui.Clear_Contents_Of (Exposure_Box);
+      Gui.Clear_Contents_Of (Sensitivity_Box);
+      if Options.Exposure_Times /= null then
+        for Item of Options.Exposure_Times.all loop
+          Gui.Add_Text (Exposure_Box, Item'image);
+        end loop;
+        Gui.Select_First (Exposure_Box);
+      end if;
+      if Options.Sensitivities /= null then
+        for Item of Options.Sensitivities.all loop
+          Gui.Add_Text (Sensitivity_Box, Item'image);
+        end loop;
+        Gui.Select_First (Sensitivity_Box);
+      end if;
+      if Picture.Acquisition_Available (Camera_Model) then
+        declare
+          Parameters : constant Picture.Acquisition_Parameters := Picture.Selected_Parameters (Camera_Model);
+        begin
+          Gui.Select_Text (Exposure_Box, Parameters.Exposure_Time'image);
+          Gui.Select_Text (Sensitivity_Box, Parameters.Sensitivity_Value'image);
+        end;
+      end if;
+    end if;
   end Show;
 
 
@@ -355,8 +405,43 @@ package body User.Viewer is
   end Show;
 
 
+  procedure Update (Acquisition_Enabled : Boolean) is
+
+    procedure Clear_Optics is
+    begin
+      Gui.Set_Text (Telescope_Name, "");
+      Gui.Set_Text (Lens_Name, "");
+    end Clear_Optics;
+
+  begin -- Update
+    Show (Camera.Actual_Model);
+    declare
+      Enabled : constant Boolean := Acquisition_Enabled and then Picture.Acquisition_Available (The_Camera_Model);
+    begin
+      if Enabled /= Gui.Is_Enabled (Acquisition_Controls) then
+        if Enabled then
+          Gui.Enable (Acquisition_Controls);
+        else
+          Gui.Disable (Acquisition_Controls);
+        end if;
+      end if;
+    end;
+    if Stellarium.Has_Remote_Control then
+      begin
+        Show (Stellarium.Telescope_Model);
+        Show (Stellarium.Lens_Multiplier);
+      exception
+      when Stellarium.Operation_Failed =>
+        Clear_Optics;
+      end;
+    else
+      Clear_Optics;
+    end if;
+  end Update;
+
+
   procedure Show_Picture (Data      : Ada.Streams.Stream_Element_Array;
-                          Sequence  : Picture.Sequence_Number;
+                          Sequence  : Units.Sequence_Number;
                           Processed : Boolean) is
   begin
     if Renderer.Is_Current (Sequence) then

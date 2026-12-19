@@ -20,8 +20,14 @@ with Text;
 
 package body Exceptions is
 
+  function Message_Of (Item : Occurrence) return String is
+  begin
+    return Text.Trimmed (Ada.Exceptions.Exception_Message (Item));
+  end Message_Of;
+
+
   function Name_Of (Item : Occurrence) return String is
-    Message : constant String := Text.Trimmed (Ada.Exceptions.Exception_Message (Item));
+    Message : constant String := Message_Of (Item);
     Name    : constant String := Ada.Exceptions.Exception_Name (Item);
   begin
     if Message = "" then

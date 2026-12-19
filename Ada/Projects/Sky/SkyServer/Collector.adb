@@ -21,10 +21,12 @@ with AWS.Parameters;
 with AWS.Response;
 with AWS.Server;
 with AWS.Status;
+with Exposure;
 with Image;
 with Network;
 with Processor;
 with Renderer;
+with Sensitivity;
 with Space;
 with Traces;
 with Url_Names;
@@ -68,7 +70,8 @@ package body Collector is
 
   type Processing is (Stopped, Darks, Flats, Lights);
 
-  The_Processing : Processing := Stopped;
+  The_Processing      : Processing := Stopped;
+  The_Dark_Parameters : Processor.Acquisition_Parameters;
 
   procedure Check (Item : Processing) is
   begin
@@ -80,13 +83,20 @@ package body Collector is
 
   function Callback (Request : AWS.Status.Data) return AWS.Response.Data is
 
-    function Darks_Filename return String is
-      P : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
-      Filename : constant String := P.Get (Url_Names.Darks);
+    function Acquisition_Of (P : AWS.Parameters.List) return Processor.Acquisition_Parameters is
     begin
-      Log.Write ("Darks - Filename : " & Filename);
-      return Filename;
-    end Darks_Filename;
+      return (Camera_Model      => Units.Known_Camera_Model'value(P.Get (Url_Names.Camera_Model)),
+              Exposure_Time     => Exposure.Value (P.Get (Url_Names.Exposure)),
+              Sensitivity_Value => Sensitivity.Value (P.Get (Url_Names.Sensitivity)));
+    end Acquisition_Of;
+
+
+    procedure Log_Acquisition (Parameters : Processor.Acquisition_Parameters) is
+    begin
+      Log.Write ("      - Camera Model: " & Parameters.Camera_Model'image);
+      Log.Write ("      - Exposure    : " & Parameters.Exposure_Time'image);
+      Log.Write ("      - Sensitivity : " & Parameters.Sensitivity_Value'image);
+    end Log_Acquisition;
 
 
     function Flats_Filename return String is
@@ -129,6 +139,14 @@ package body Collector is
     end Saturation_Of;
 
 
+    function Rendering_Of (P : AWS.Parameters.List) return Units.Rendering is
+    begin
+      return (Seq => Units.Sequence_Number'value(P.Get (Url_Names.Sequence)),
+              Sat => Saturation_Of (P),
+              Ton => Tones_Of (P));
+    end Rendering_Of;
+
+
     The_Light_Parameters : Processor.Light_Parameters;
 
     procedure Get_Light_Parameters is
@@ -138,32 +156,26 @@ package body Collector is
       The_Light_Parameters :=
         (Target => Space.Direction_Of (Ra_Image  => P.Get (Url_Names.Ra),
                                        Dec_Image => P.Get (Url_Names.Dec)),
-         Darks_Id         => [P.Get (Url_Names.Darks)],
+         Acquisition      => Acquisition_Of (P),
          Flats_Id         => [P.Get (Url_Names.Flats)],
-         Camera_Model     => Units.Camera_Model'value(P.Get (Url_Names.Camera_Model)),
          Pixel_Size       => Units.Pixel_Size'value(P.Get (Url_Names.Pixel_Size)),
          Focal_Length     => Units.Focal_Length'value(P.Get (Url_Names.Focal_Length)),
          Receiver_Address => Network.Ip_Address_Of (Peer_Address),
          Receiver_Port    => Network.Port_Number'value(P.Get (Url_Names.Receiver_Port)),
-         Sequence         => Natural'value(P.Get (Url_Names.Sequence)),
-         Tones            => Tones_Of (P),
-         Saturation       => Saturation_Of (P));
+         Rendering        => Rendering_Of (P));
       Log.Write ("Light - Target  : " & Space.Image_Of (The_Light_Parameters.Target));
-      Log.Write ("      - Darks Id: " & The_Light_Parameters.Darks_Id.S);
       Log.Write ("      - Flats Id: " & The_Light_Parameters.Flats_Id.S);
-      Log.Write ("      - Camera Model: " & The_Light_Parameters.Camera_Model'image);
+      Log_Acquisition (The_Light_Parameters.Acquisition);
       Log.Write ("      - Pixel Size  :"  & The_Light_Parameters.Pixel_Size'image);
       Log.Write ("      - Focal Length:"  & The_Light_Parameters.Focal_Length'image);
       Log.Write ("      - Receiver Address: " & Peer_Address);
       Log.Write ("      - Receiver Port   :"  & The_Light_Parameters.Receiver_Port'image);
-      Log.Write ("      - Sequence        :"  & The_Light_Parameters.Sequence'image);
-      Log.Write ("      - Tones.Shadows   :"  & The_Light_Parameters.Tones.Shadows'image);
-      Log.Write ("      - Tones.Midtones  :"  & The_Light_Parameters.Tones.Midtones'image);
-      Log.Write ("      - Tones.Highlights:"  & The_Light_Parameters.Tones.Highlights'image);
-      Log.Write ("      - Saturation.Amount    :"  & The_Light_Parameters.Saturation.Amount'image);
-      Log.Write ("      - Saturation.Multiplier:"  & The_Light_Parameters.Saturation.Multiplier'image);
-      Image.Set (The_Light_Parameters.Camera_Model);
-      The_Index := 0;
+      Log.Write ("      - Sequence        :"  & The_Light_Parameters.Rendering.Seq'image);
+      Log.Write ("      - Tones.Shadows   :"  & The_Light_Parameters.Rendering.Ton.Shadows'image);
+      Log.Write ("      - Tones.Midtones  :"  & The_Light_Parameters.Rendering.Ton.Midtones'image);
+      Log.Write ("      - Tones.Highlights:"  & The_Light_Parameters.Rendering.Ton.Highlights'image);
+      Log.Write ("      - Saturation.Amount    :"  & The_Light_Parameters.Rendering.Sat.Amount'image);
+      Log.Write ("      - Saturation.Multiplier:"  & The_Light_Parameters.Rendering.Sat.Multiplier'image);
     end Get_Light_Parameters;
 
     procedure Get_Picture is
@@ -211,10 +223,8 @@ package body Collector is
     if Processor.Failed or else (Renderer.Failed and URI /= Url_Names.Stop) then
       return Processing_Failed;
     elsif URI = Url_Names.Rendering_Parameters then
-      declare
-        P : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
       begin
-        Renderer.Set (Natural'value(P.Get (Url_Names.Sequence)), Tones_Of (P), Saturation_Of (P));
+        Renderer.Set (Rendering_Of (AWS.Status.Parameters (Request)));
       exception
       when Constraint_Error =>
         return AWS.Response.Acknowledge (AWS.Messages.S400, "Invalid rendering parameters");
@@ -223,7 +233,10 @@ package body Collector is
     elsif URI = Url_Names.New_Darks then
       Check (Stopped);
       if Image.Cleared then
-        Get_Camera_Parameters;
+        The_Dark_Parameters := Acquisition_Of (AWS.Status.Parameters (Request));
+        Log.Write ("New dark sequence");
+        Log_Acquisition (The_Dark_Parameters);
+        Image.Set (The_Dark_Parameters.Camera_Model);
         The_Processing := Darks;
         The_Index := 0;
         return AWS.Response.Acknowledge (AWS.Messages.S200, "OK");
@@ -244,8 +257,14 @@ package body Collector is
       end if;
     elsif URI = Url_Names.Light_Parameters then
       Check (Stopped);
-      if Image.Cleared then
-        Get_Light_Parameters;
+      Get_Light_Parameters;
+      if not Processor.Darks_Available (The_Light_Parameters.Acquisition) then
+        return AWS.Response.Build (Content_Type => "text/plain",
+                                   Message_Body => Url_Names.Response_Dark_Not_Available,
+                                   Status_Code  => AWS.Messages.S409);
+      elsif Image.Cleared then
+        Image.Set (The_Light_Parameters.Acquisition.Camera_Model);
+        The_Index := 0;
         Processor.New_Sequence (The_Light_Parameters);
         The_Processing := Lights;
         return AWS.Response.Acknowledge (AWS.Messages.S200, "OK");
@@ -270,7 +289,8 @@ package body Collector is
       return AWS.Response.Build (Content_Type => "text/plain",
                                  Message_Body => "OK");
     elsif URI = Url_Names.Store_Darks then
-      Processor.Evaluate_Darks (Darks_Filename);
+      Check (Darks);
+      Processor.Evaluate_Darks (The_Dark_Parameters);
       The_Processing := Stopped;
       return AWS.Response.Acknowledge (AWS.Messages.S200, "OK");
     elsif URI = Url_Names.Store_Flats then

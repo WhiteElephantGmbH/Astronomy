@@ -34,6 +34,14 @@ package body Picture.Parameter is
   Flats_Exposure_Key    : constant String := "Flats Exposure";
   Flats_Sensitivity_Key : constant String := "Flats Sensitivity";
 
+  Exposure_Times_Key : constant String := "Exposure Times";
+  Sensitivities_Key  : constant String := "Sensitivities";
+
+  The_Options : array (Units.Camera_Model) of Camera_Options;
+
+
+  function Options_For (Model : Units.Camera_Model) return Camera_Options is (The_Options(Model));
+
 
   procedure Define (Handle : Configuration.File_Handle) is
 
@@ -43,6 +51,32 @@ package body Picture.Parameter is
     begin
       return Picture_Count(Section.Value_Of (Key, Processor_Id, Minimum, Maximum));
     end Number_Of_Pictures;
+
+    procedure Read_Camera_Options is
+    begin
+      for Model in Units.Known_Camera_Model loop
+        declare
+          Camera_Name : constant String := Units.Image_Of (Model);
+        begin
+          Section.Set (Configuration.Handle_For (Handle, Camera_Name));
+          if Section.Exists then
+            The_Options(Model) := (new Exposure.List'(Section.Exposures_Of (Exposure_Times_Key, Camera_Name)),
+                                   new Sensitivity.List'(Section.Sensitivities_Of (Sensitivities_Key, Camera_Name)));
+            declare
+              Exposures     : Exposure.List renames The_Options(Model).Exposure_Times.all;
+              Sensitivities : Sensitivity.List renames The_Options(Model).Sensitivities.all;
+            begin
+              if Exposures'length > 0 and then Sensitivities'length > 0 then
+                Define_Acquisition (Model, (Exposure_Time     => Exposures(Exposures'first),
+                                            Sensitivity_Value => Sensitivities(Sensitivities'first)));
+              end if;
+            end;
+          else
+            The_Options(Model) := (others => <>);
+          end if;
+        end;
+      end loop;
+    end Read_Camera_Options;
 
   begin -- Define
     Section.Set (Configuration.Handle_For (Handle, Id));
@@ -69,6 +103,7 @@ package body Picture.Parameter is
       Log.Write (Flats_Exposure_Key & ": " & The_Flats_Exposure'image);
       The_Flats_Sensitivity := Section.Sensitivity_Of (Flats_Sensitivity_Key, Processor_Id);
       Log.Write (Flats_Sensitivity_Key & ": " & The_Flats_Sensitivity'image);
+      Read_Camera_Options;
     end if;
   end Define;
 
@@ -94,6 +129,10 @@ package body Picture.Parameter is
     Put (Flats_Count_Key & "       = 30");
     Put (Flats_Exposure_Key & "    = 1/15");
     Put (Flats_Sensitivity_Key & " = 1600");
+    Put ("");
+    Put ("[" & Units.Image_Of (Units.Canon_Eos_6D) & "]");
+    Put (Exposure_Times_Key & " = 10, 30, 60.0");
+    Put (Sensitivities_Key & "  = 800, 1600, 6400");
   end Defaults;
 
 end Picture.Parameter;

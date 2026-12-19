@@ -15,35 +15,38 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Exposure;
 with Image;
 with Network;
+with Sensitivity;
 with Space;
 with Text;
 with Units;
 
 package Processor is
 
-  type Dark_Parameters is record
-    Id : Text.String;
+  type Acquisition_Parameters is record
+    Camera_Model      : Units.Known_Camera_Model;
+    Exposure_Time     : Exposure.Item;
+    Sensitivity_Value : Sensitivity.Item;
   end record;
 
   type Light_Parameters is record
     Target           : Space.Direction;
-    Darks_Id         : Text.String;
+    Acquisition      : Acquisition_Parameters;
     Flats_Id         : Text.String;
-    Camera_Model     : Units.Camera_Model;
     Pixel_Size       : Units.Pixel_Size;
     Focal_Length     : Units.Focal_Length;
     Receiver_Address : Network.Ip_Address;
     Receiver_Port    : Network.Port_Number;
-    Sequence         : Natural;
-    Tones            : Units.Tones;
-    Saturation       : Units.Saturation;
+    Rendering        : Units.Rendering;
   end record;
 
   procedure Start;
 
-  procedure Evaluate_Darks (Filename : String);
+  function Darks_Available (Parameters : Acquisition_Parameters) return Boolean;
+
+  procedure Evaluate_Darks (Parameters : Acquisition_Parameters);
 
   procedure Evaluate_Flats (Filename : String);
 

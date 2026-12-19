@@ -71,6 +71,23 @@ package Picture is
   -- PRECONDITION: The site must be defined (persistent type in package Site) or the camera must provide the location.
   -- returns the center of the picture in alt/az coordinates.
 
+  type Acquisition_Parameters is record
+    Exposure_Time     : Exposure.Item;
+    Sensitivity_Value : Sensitivity.Item;
+  end record;
+
+  procedure Set (Model : Units.Camera_Model;
+                 Item  : Exposure.Item);
+
+  procedure Set (Model : Units.Camera_Model;
+                 Item  : Sensitivity.Item);
+
+  function Acquisition_Available (Model : Units.Camera_Model) return Boolean;
+
+  function Selected_Parameters (Model : Units.Camera_Model) return Acquisition_Parameters;
+
+  Acquisition_Not_Configured : exception;
+
   procedure Start_Taking_Darks (Target           : Name.Id;
                                 Target_Direction : Space.Direction);
 
@@ -80,17 +97,11 @@ package Picture is
 
   function Taking_Next_Flat_Was_Last return Boolean;
 
-  type Sequence_Number is new Natural;
-
   procedure Start_Taking_Lights (Target           : Name.Id;
                                  Target_Direction : Space.Direction;
-                                 Sequence         : Sequence_Number;
-                                 Tones            : Units.Tones;
-                                 Saturation       : Units.Saturation);
+                                 Rendering        : Units.Rendering);
 
-  procedure Set_Rendering_Parameters (Sequence   : Sequence_Number;
-                                      Tones      : Units.Tones;
-                                      Saturation : Units.Saturation);
+  procedure Set_Parameters (Rendering : Units.Rendering);
 
   procedure Take_Next_Light;
 
@@ -103,7 +114,7 @@ package Picture is
   function Processing_Enabled return Boolean;
 
   type Image_Handler is access procedure (Data      : Ada.Streams.Stream_Element_Array;
-                                          Sequence  : Sequence_Number;
+                                          Sequence  : Units.Sequence_Number;
                                           Processed : Boolean);
 
   procedure Start_Receiving (Handler : not null Image_Handler);
@@ -112,6 +123,7 @@ package Picture is
 
   Processor_Not_Connected : exception;
   Processor_Failed        : exception;
+  Darks_Not_Available     : exception;
 
   procedure Define_Lights_Simulation (Id : Name.Id);
 
@@ -143,6 +155,9 @@ private
   The_Sensitivity       : Sensitivity.Item;
 
   procedure Define (Default_Name : String);
+
+  procedure Define_Acquisition (Model : Units.Camera_Model;
+                                Item  : Acquisition_Parameters);
 
   type Simulation is (None, Darks, Flats, M13, M15, M27, M57, M103, NGC_6992, NGC_7331);
 

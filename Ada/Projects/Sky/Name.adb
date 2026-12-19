@@ -180,8 +180,8 @@ package body Name is
           return Sky.Catalog.Name_Of (Hip_Number, Sky.Hip);
         end;
       exception
-      when Occurrance: others =>
-        Log.Termination (Occurrance);
+      when Occurrence: others =>
+        Log.Termination (Occurrence);
       end;
       return Text.Trimmed (Image(Image'first + 1 .. Image'last));
     end if;
@@ -215,8 +215,8 @@ package body Name is
       return Image;
     end;
   exception
-  when Occurrance: others =>
-    Log.Termination (Occurrance);
+  when Occurrence: others =>
+    Log.Termination (Occurrence);
     return Image;
   end Image_For_Stellarium_Of;
 

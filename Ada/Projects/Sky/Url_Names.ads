@@ -25,7 +25,6 @@ package Url_Names is
   Store_Darks : constant String := "/store_darks";
   Store_Flats : constant String := "/store_flats";
 
-  Darks  : constant String := "darks";
   Flats  : constant String := "flats";
   Mode   : constant String := "mode";
   Target : constant String := "target";
@@ -36,11 +35,17 @@ package Url_Names is
   Ra  : constant String := "ra";
   Dec : constant String := "dec";
 
-  Camera_Model    : constant String := "camera";
+  Camera_Model : constant String := "camera";
+  Exposure     : constant String := "exposure";
+  Sensitivity  : constant String := "sensitivity";
+  Pixel_Size   : constant String := "pixel";
+
   Telescope_Model : constant String := "telescope";
-  Pixel_Size      : constant String := "pixel";
   Focal_Length    : constant String := "focal";
-  Receiver_Port   : constant String := "receiver_port";
+
+  Receiver_Port : constant String := "receiver_port";
+
+  Response_Dark_Not_Available : constant String := "Master dark not available.";
 
   Rendering_Parameters : constant String := "/rendering_parameters";
 

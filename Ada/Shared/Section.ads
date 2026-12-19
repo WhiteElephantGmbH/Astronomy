@@ -55,6 +55,9 @@ package Section is
   function Exposure_Of (Key  : String;
                         Name : String) return Exposure.Item;
 
+  function Exposures_Of (Key   : String;
+                         Names : String) return Exposure.List;
+
   function Filename_Of (Key  : String;
                         Name : String := "") return String;
 
@@ -70,6 +73,9 @@ package Section is
 
   function Sensitivity_Of (Key  : String;
                            Name : String) return Sensitivity.Item;
+
+  function Sensitivities_Of (Key   : String;
+                             Names : String) return Sensitivity.List;
 
   function String_Of (Key  : String;
                       Name : String := "") return String;

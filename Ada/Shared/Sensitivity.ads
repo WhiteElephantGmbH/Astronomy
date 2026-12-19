@@ -31,6 +31,8 @@ package Sensitivity is
                            102400 |                 204800 |                 409600 |                 819200;
 
   type Item is tagged private;
+  
+  type List is array (Positive range <>) of Item;
 
   function Default return Item;
 
@@ -40,6 +42,9 @@ package Sensitivity is
                   Offset_Value : Offset := 0) return Item;
 
   function Value (Image : String) return Item;
+  Unknown : exception;
+
+  function Values (Images : String) return List; -- comma separated
 
   function Is_Default (The_Item : Item) return Boolean;
 

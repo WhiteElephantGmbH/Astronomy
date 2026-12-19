@@ -30,6 +30,7 @@ with Stellarium;
 with Sun;
 with Targets;
 with Traces;
+with Url_Names;
 with User.HPS;
 with Weather;
 
@@ -415,6 +416,18 @@ package body Telescope is
     end Defined_Camera;
 
 
+    function Defined_Acquisition return Boolean is
+    begin
+      if Defined_Camera then
+        if Picture.Acquisition_Available (Camera.Actual_Model) then
+          return True;
+        end if;
+        Show_Error_And_Stop ("Acquisition parameters not configured for " & Camera.Model_Image & ".");
+      end if;
+      return False;
+    end Defined_Acquisition;
+
+
     function Solve_Picture return Boolean is
     begin
       if Picture.Is_Simulated then
@@ -458,20 +471,6 @@ package body Telescope is
     end Set_Sideral_Rates;
 
 
-    procedure Error_Processor_Not_Connected is
-    begin
-      Renderer.Abort_Sequence ;
-      Show_Error_And_Stop ("Picture processor not connected.");
-    end Error_Processor_Not_Connected;
-
-
-    procedure Error_Processor_Failed is
-    begin
-      Renderer.Abort_Sequence;
-      Show_Error_And_Stop ("Picture processing failed.");
-    end Error_Processor_Failed;
-
-
     procedure Error_Not_Solved is
     begin
       Show_Error_And_Stop ("Picture not solved.");
@@ -480,12 +479,22 @@ package body Telescope is
 
     procedure Perform (Action : not null access procedure) is
     begin
-      Action.all;
+      begin
+        Action.all;
+      exception
+      when others =>
+        Renderer.Abort_Sequence ;
+        raise;
+      end;
     exception
     when Picture.Processor_Not_Connected =>
-      Error_Processor_Not_Connected;
+      Show_Error_And_Stop ("Picture processor not connected.");
     when Picture.Processor_Failed =>
-      Error_Processor_Failed;
+      Show_Error_And_Stop ("Picture processing failed.");
+    when Picture.Darks_Not_Available =>
+      Show_Error_And_Stop (Url_Names.Response_Dark_Not_Available);
+    when Picture.Acquisition_Not_Configured =>
+      Show_Error_And_Stop ("Acquisition parameters not configured.");
     end Perform;
 
 
@@ -809,7 +818,7 @@ package body Telescope is
           end Start_New_Model;
         or
           accept View do
-            if Defined_Camera then
+            if Defined_Acquisition then
               The_Mode := Acquiring;
               The_Phase := First_Capture;
               Picture.Define_Lights_Simulation (Next_Id);
@@ -817,7 +826,7 @@ package body Telescope is
           end View;
         or
           accept Take_Darks do
-            if Defined_Camera then
+            if Defined_Acquisition then
               Perform (Start_Taking_Darks'access);
             end if;
           end Take_Darks;

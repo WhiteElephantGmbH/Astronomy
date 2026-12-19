@@ -181,6 +181,9 @@ package body User.CDK is
                   Slewing  => Information.Rotator.Slewing,
                   Enabled  => Information.Status in Telescope.Stopped | Telescope.Is_Tracking);
     Gui.Set_Status_Line (Information.Status'img);
+    if Image_Page_Selected then
+      Viewer.Update (Acquisition_Enabled => Information.Status in Telescope.Stopped | Telescope.Is_Tracking);
+    end if;
   end Show;
 
 

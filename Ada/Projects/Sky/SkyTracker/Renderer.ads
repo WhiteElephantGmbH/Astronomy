@@ -16,13 +16,12 @@
 pragma Style_Astronomy;
 
 with Name;
-with Picture;
 with Space;
 with Units;
 
 package Renderer is
 
-  subtype Sequence_Number is Picture.Sequence_Number;
+  subtype Sequence_Number is Units.Sequence_Number;
 
   type Availability_Handler is not null access procedure (Available : Boolean);
 

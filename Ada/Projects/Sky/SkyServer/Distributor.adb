@@ -44,7 +44,7 @@ package body Distributor is
 
   procedure Define_Receiver (Address  : Network.Ip_Address;
                              Port     : Network.Port_Number;
-                             Sequence : Natural) is
+                             Sequence : Units.Sequence_Number) is
   begin
     The_Receiver_URL := ["http://" & Network.Image_Of (Address) & ':' & Network.Image_Of (Port) & Url_Names.Image
                          & "?" & Url_Names.Sequence & "=" & Text.Trimmed(Sequence'image)];

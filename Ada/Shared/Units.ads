@@ -108,6 +108,8 @@ package Units is
 
   function Image_Of (Value : Lens_Multiplier) return String;
 
+  type Sequence_Number is new Natural;
+
   S_M_Delta : constant := 0.01;
   type Saturation_Amount     is delta S_M_Delta range 0.0 .. 1.0 with Small => S_M_Delta;
   type Saturation_Multiplier is delta S_M_Delta range S_M_Delta .. 100.0 - S_M_Delta with Small => S_M_Delta;
@@ -128,6 +130,12 @@ package Units is
     Tones.Shadows < Tones.Highlights
     and Tones.Midtones > 0.0
     and Tones.Midtones < 1.0;
+
+  type Rendering is record
+    Seq : Sequence_Number;
+    Sat : Saturation;
+    Ton : Tones;
+  end record;
 
   function "&" (Left  : String;
                 Right : Focal_Length) return String is (Left & Text.Trimmed(Right'image));

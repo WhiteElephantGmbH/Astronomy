@@ -93,8 +93,8 @@ package body User.HPS.Setup is
       Is_Focusing := False;
     end case;
   exception
-  when Occurrance: others =>
-    Log.Termination (Occurrance);
+  when Occurrence: others =>
+    Log.Termination (Occurrence);
   end Perform_Command;
 
 

@@ -63,7 +63,21 @@ package body Sensitivity is
       null;
     end case;
     raise Constraint_Error;
+  exception
+  when others =>
+    raise Unknown with Image;
   end Value;
+
+
+  function Values (Images : String) return List is
+    Image_List : constant Text.Strings := Text.Strings_Of (Images, Separator => ','); --!!! improve for [x, y]
+    The_List   : List(1 .. Image_List.Count);
+  begin
+    for Index in The_List'range loop
+      The_List(Index) := Value (Image_List(Index));
+    end loop;
+    return The_List;
+  end Values;
 
 
   function Is_Default (The_Item : Item) return Boolean is (The_Item.Kind = Is_Default);

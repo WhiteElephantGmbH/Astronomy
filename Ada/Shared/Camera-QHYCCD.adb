@@ -702,8 +702,8 @@ package body Camera.QHYCCD is
     end loop;
 
   exception
-  when Occurrance : others =>
-    Log.Termination (Occurrance);
+  when Occurrence : others =>
+    Log.Termination (Occurrence);
     Disconnect;
   end Control;
 

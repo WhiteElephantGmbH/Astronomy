@@ -31,6 +31,106 @@ package body Picture is
 
   The_Filename : Text.String;
 
+  type Acquisition_Selection is record
+    Is_Configured : Boolean := False;
+    Parameters    : Acquisition_Parameters;
+  end record;
+
+  type Acquisition_Table is array (Units.Camera_Model) of Acquisition_Selection;
+
+  protected Selection is
+
+    procedure Initialize (Model : Units.Camera_Model;
+                          Item  : Acquisition_Parameters);
+
+    procedure Change_Exposure (Model : Units.Camera_Model;
+                               Item  : Exposure.Item);
+
+    procedure Change_Sensitivity (Model : Units.Camera_Model;
+                                  Item  : Sensitivity.Item);
+
+    function Configured (Model : Units.Camera_Model) return Boolean;
+
+    function Snapshot (Model : Units.Camera_Model) return Acquisition_Parameters;
+
+  private
+    The_Selections : Acquisition_Table;
+  end Selection;
+
+
+  protected body Selection is
+
+    procedure Initialize (Model : Units.Camera_Model;
+                          Item  : Acquisition_Parameters) is
+    begin
+      The_Selections(Model) := (Is_Configured => True,
+                                Parameters    => Item);
+    end Initialize;
+
+
+    procedure Change_Exposure (Model : Units.Camera_Model;
+                               Item  : Exposure.Item) is
+    begin
+      if not The_Selections(Model).Is_Configured then
+        raise Program_Error;
+      end if;
+      The_Selections(Model).Parameters.Exposure_Time := Item;
+    end Change_Exposure;
+
+
+    procedure Change_Sensitivity (Model : Units.Camera_Model;
+                                  Item  : Sensitivity.Item) is
+    begin
+      if not The_Selections(Model).Is_Configured then
+        raise Program_Error;
+      end if;
+      The_Selections(Model).Parameters.Sensitivity_Value := Item;
+    end Change_Sensitivity;
+
+
+    function Configured (Model : Units.Camera_Model) return Boolean is
+      (The_Selections(Model).Is_Configured);
+
+
+    function Snapshot (Model : Units.Camera_Model) return Acquisition_Parameters is
+    begin
+      if not The_Selections(Model).Is_Configured then
+        raise Acquisition_Not_Configured;
+      end if;
+      return The_Selections(Model).Parameters;
+    end Snapshot;
+
+  end Selection;
+
+
+  procedure Define_Acquisition (Model : Units.Camera_Model;
+                                Item  : Acquisition_Parameters) is
+  begin
+    Selection.Initialize (Model, Item);
+  end Define_Acquisition;
+
+
+  procedure Set (Model : Units.Camera_Model;
+                 Item  : Exposure.Item) is
+  begin
+    Selection.Change_Exposure (Model, Item);
+  end Set;
+
+
+  procedure Set (Model : Units.Camera_Model;
+                 Item  : Sensitivity.Item) is
+  begin
+    Selection.Change_Sensitivity (Model, Item);
+  end Set;
+
+
+  function Acquisition_Available (Model : Units.Camera_Model) return Boolean is
+    (Selection.Configured (Model));
+
+
+  function Selected_Parameters (Model : Units.Camera_Model) return Acquisition_Parameters is
+    (Selection.Snapshot (Model));
+
 
   procedure Define (Default_Name : String) is
   begin
@@ -441,13 +541,9 @@ package body Picture is
 
   procedure Start_Taking_Lights (Target           : Name.Id;
                                  Target_Direction : Space.Direction;
-                                 Sequence         : Sequence_Number;
-                                 Tones            : Units.Tones;
-                                 Saturation       : Units.Saturation) renames Feeder.New_Light_Sequence;
+                                 Rendering        : Units.Rendering) renames Feeder.New_Light_Sequence;
 
-  procedure Set_Rendering_Parameters (Sequence   : Sequence_Number;
-                                      Tones      : Units.Tones;
-                                      Saturation : Units.Saturation) renames Feeder.Send_Rendering_Parameters;
+  procedure Set_Parameters (Rendering : Units.Rendering) renames Feeder.Send_Parameters;
 
 
   procedure Take_Next_Light renames Feeder.Send_Next_Light;

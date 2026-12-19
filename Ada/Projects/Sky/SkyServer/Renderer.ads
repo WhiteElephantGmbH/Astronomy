@@ -21,13 +21,9 @@ package Renderer is
 
   procedure Start;
   
-  procedure Set (Sequence   : Natural;
-                 Tones      : Units.Tones;
-                 Saturation : Units.Saturation);
+  procedure Set (Rendering : Units.Rendering);
 
-  procedure New_Sequence (Sequence   : Natural;
-                          Tones      : Units.Tones;
-                          Saturation : Units.Saturation);
+  procedure New_Sequence (Rendering : Units.Rendering);
 
   function Failed return Boolean;
 

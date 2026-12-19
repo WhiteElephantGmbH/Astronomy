@@ -38,13 +38,9 @@ package body Renderer is
 
   protected Action_Handler is
 
-    procedure Request_Sequence (Sequence   : Natural;
-                                Tones      : Units.Tones;
-                                Saturation : Units.Saturation);
+    procedure Request_Sequence (Rendering : Units.Rendering);
 
-    procedure Store (Sequence   : Natural;
-                     Tones      : Units.Tones;
-                     Saturation : Units.Saturation);
+    procedure Store (Rendering : Units.Rendering);
 
     procedure Request (Item : Action);
 
@@ -62,9 +58,9 @@ package body Renderer is
 
   private
     The_Action     : Action := Idle;
-    The_Sequence   : Natural := 0;
-    The_Tones      : Units.Tones := (0.00016, 0.00018, 1.0);
-    The_Saturation : Units.Saturation := (0.9, 1.0);
+    The_Rendering  : Units.Rendering := (Seq => 0,
+                                         Ton => (0.00016, 0.00018, 1.0),
+                                         Sat => (0.9, 1.0));
     Is_Changed     : Boolean := False;
     Is_Pending     : Boolean := False;
     Is_Complete    : Boolean := False;
@@ -74,29 +70,22 @@ package body Renderer is
 
   protected body Action_Handler is
 
-    procedure Request_Sequence (Sequence   : Natural;
-                                Tones      : Units.Tones;
-                                Saturation : Units.Saturation) is
+    procedure Request_Sequence (Rendering : Units.Rendering) is
     begin
       Request (Start_Sequence);
-      The_Sequence := Sequence;
-      The_Tones := Tones;
-      The_Saturation := Saturation;
+      The_Rendering := Rendering;
       Is_Changed := False;
     end Request_Sequence;
 
 
-    procedure Store (Sequence   : Natural;
-                     Tones      : Units.Tones;
-                     Saturation : Units.Saturation) is
-      use type Units.Tones;
-      use type Units.Saturation;
+    procedure Store (Rendering : Units.Rendering) is
+      use type Units.Rendering;
+      use type Units.Sequence_Number;
     begin
-      if not Is_Failed and then Sequence = The_Sequence
-        and then (Tones /= The_Tones or Saturation /= The_Saturation)
+      if not Is_Failed and then Rendering.Seq = The_Rendering.Seq
+        and then Rendering /= The_Rendering
       then
-        The_Tones := Tones;
-        The_Saturation := Saturation;
+        The_Rendering := Rendering;
         Is_Changed := True;
       end if;
     end Store;
@@ -124,8 +113,8 @@ package body Renderer is
                Saturation : out Units.Saturation) when The_Action /= Idle or Is_Changed is
     begin
       Item := (if The_Action = Idle then Render else The_Action);
-      Tones := The_Tones;
-      Saturation := The_Saturation;
+      Tones := The_Rendering.Ton;
+      Saturation := The_Rendering.Sat;
       The_Action := Idle;
       Is_Changed := False;
     end Get;
@@ -169,11 +158,9 @@ package body Renderer is
   end Start;
 
 
-  procedure Set (Sequence   : Natural;
-                 Tones      : Units.Tones;
-                 Saturation : Units.Saturation) is
+  procedure Set (Rendering : Units.Rendering) is
   begin
-    Action_Handler.Store (Sequence, Tones, Saturation);
+    Action_Handler.Store (Rendering);
   end Set;
 
 
@@ -186,11 +173,9 @@ package body Renderer is
   end Await_Action;
 
 
-  procedure New_Sequence (Sequence   : Natural;
-                          Tones      : Units.Tones;
-                          Saturation : Units.Saturation) is
+  procedure New_Sequence (Rendering : Units.Rendering) is
   begin
-    Action_Handler.Request_Sequence (Sequence, Tones, Saturation);
+    Action_Handler.Request_Sequence (Rendering);
     Await_Action;
   end New_Sequence;
 
