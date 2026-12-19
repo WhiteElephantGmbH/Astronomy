@@ -17,6 +17,7 @@ pragma Style_Astronomy;
 
 with Ada.Streams;
 with Exposure;
+with Picture;
 with Sensitivity;
 with Units;
 
@@ -49,7 +50,7 @@ package User.Viewer is
   procedure Show (Lens_Multiplier : Units.Lens_Multiplier);
 
   procedure Show_Picture (Data      : Ada.Streams.Stream_Element_Array;
-                          Sequence  : Natural;
+                          Sequence  : Picture.Sequence_Number;
                           Processed : Boolean);
 
 private

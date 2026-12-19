@@ -29,10 +29,8 @@ package body Picture.Receiver is
 
   procedure Free is new Ada.Unchecked_Deallocation (Ada.Streams.Stream_Element_Array, Data_Ptr);
 
-  WS : AWS.Server.HTTP;
-
-  The_Handler : Image_Handler;
-
+  The_Server : AWS.Server.HTTP;
+  Show_Image : Image_Handler;
   Is_Started : Boolean := False;
 
 
@@ -54,24 +52,24 @@ package body Picture.Receiver is
       return AWS.Response.Acknowledge (AWS.Messages.S400, "Empty JPEG");
     end if;
     declare
-      P              : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
-      Sequence_Image : constant String := P.Get (Url_Names.Sequence);
-      Sequence       : constant Natural := (if Sequence_Image = "" then 0 else Natural'value(Sequence_Image));
-      Processed      : constant Boolean := P.Get (Url_Names.Processed) = "TRUE";
-      Data : Data_Ptr := new Ada.Streams.Stream_Element_Array (1 .. AWS.Status.Binary_Size (Request));
-      Last : Ada.Streams.Stream_Element_Offset;
+      P         : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
+      Sequence  : constant String := P.Get (Url_Names.Sequence);
+      Number    : constant Sequence_Number := (if Sequence = "" then 0 else Sequence_Number'value(Sequence));
+      Processed : constant Boolean := P.Get (Url_Names.Processed) = "TRUE";
+      The_Data  : Data_Ptr := new Ada.Streams.Stream_Element_Array (1 .. AWS.Status.Binary_Size (Request));
+      The_Last  : Ada.Streams.Stream_Element_Offset;
     begin
       AWS.Status.Reset_Body_Index (Request);
-      AWS.Status.Read_Body (Request, Data.all, Last);
-      if Last /= Data'last then
+      AWS.Status.Read_Body (Request, The_Data.all, The_Last);
+      if The_Last /= The_Data'last then
         raise Program_Error;
       end if;
-      The_Handler (Data.all, Sequence, Processed);
-      Free (Data);
+      Show_Image (The_Data.all, Number, Processed);
+      Free (The_Data);
       Log.Write ("Received JPEG");
     exception
     when others =>
-      Free (Data);
+      Free (The_Data);
       raise;
     end;
     return AWS.Response.Build (Content_Type => "text/plain",
@@ -88,8 +86,8 @@ package body Picture.Receiver is
     if Is_Started then
       raise Program_Error;
     end if;
-    The_Handler := Handler;
-    AWS.Server.Start (WS,
+    Show_Image := Handler;
+    AWS.Server.Start (The_Server,
                       Name           => "SkyTracker_Receiver",
                       Callback       => Callback'access,
                       Max_Connection => 1,
@@ -102,7 +100,7 @@ package body Picture.Receiver is
   procedure Close is
   begin
     if Is_Started then
-      AWS.Server.Shutdown (WS);
+      AWS.Server.Shutdown (The_Server);
       Is_Started := False;
       Log.Write ("Receiver stopped");
     end if;

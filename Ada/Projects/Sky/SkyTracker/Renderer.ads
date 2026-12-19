@@ -15,25 +15,34 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Name;
+with Picture;
+with Space;
 with Units;
 
-package Targets.Rendering is
+package Renderer is
 
-  type Availability_Handler is access procedure (Available : Boolean);
+  subtype Sequence_Number is Picture.Sequence_Number;
 
-  procedure Define (Handler : not null Availability_Handler);
+  type Availability_Handler is not null access procedure (Available : Boolean);
+
+  procedure Start;
+
+  procedure Define (Handler : Availability_Handler);
+
+  procedure Set (Saturation : Units.Saturation);
 
   procedure Set (Tones : Units.Tones);
 
-  procedure Set (Saturation : Units.Saturation);
+  procedure Set_Received (Sequence : Sequence_Number);
 
   procedure New_Sequence (Target           : Name.Id;
                           Target_Direction : Space.Direction);
 
-  function Is_Current (Sequence : Natural) return Boolean;
-
-  procedure Received (Sequence : Natural);
+  function Is_Current (Sequence : Sequence_Number) return Boolean;
 
   procedure Abort_Sequence;
 
-end Targets.Rendering;
+  procedure Finish;
+
+end Renderer;

@@ -441,11 +441,11 @@ package body Picture is
 
   procedure Start_Taking_Lights (Target           : Name.Id;
                                  Target_Direction : Space.Direction;
-                                 Sequence         : Natural;
+                                 Sequence         : Sequence_Number;
                                  Tones            : Units.Tones;
                                  Saturation       : Units.Saturation) renames Feeder.New_Light_Sequence;
 
-  procedure Set_Rendering_Parameters (Sequence   : Natural;
+  procedure Set_Rendering_Parameters (Sequence   : Sequence_Number;
                                       Tones      : Units.Tones;
                                       Saturation : Units.Saturation) renames Feeder.Send_Rendering_Parameters;
 

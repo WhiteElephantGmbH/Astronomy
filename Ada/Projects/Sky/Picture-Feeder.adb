@@ -180,13 +180,13 @@ package body Picture.Feeder is
   end Store_Flats;
 
 
-  The_Sequence   : Natural;
+  The_Sequence   : Sequence_Number;
   The_Tones      : Units.Tones;
   The_Saturation : Units.Saturation;
 
 
   procedure Add_Rendering_Parameters (P          : in out AWS.Parameters.List;
-                                      Sequence   : Natural;
+                                      Sequence   : Sequence_Number;
                                       Tones      : Units.Tones;
                                       Saturation : Units.Saturation) is
   begin
@@ -199,9 +199,9 @@ package body Picture.Feeder is
   end Add_Rendering_Parameters;
 
 
-  procedure Send_Rendering_Parameters (Sequence   : Natural;
-                                      Tones      : Units.Tones;
-                                      Saturation : Units.Saturation) is
+  procedure Send_Rendering_Parameters (Sequence   : Sequence_Number;
+                                       Tones      : Units.Tones;
+                                       Saturation : Units.Saturation) is
     P : AWS.Parameters.List;
   begin
     Add_Rendering_Parameters (P, Sequence, Tones, Saturation);
@@ -317,7 +317,7 @@ package body Picture.Feeder is
 
   procedure New_Light_Sequence (Target           : Name.Id;
                                 Target_Direction : Space.Direction;
-                                Sequence         : Natural;
+                                Sequence         : Sequence_Number;
                                 Tones            : Units.Tones;
                                 Saturation       : Units.Saturation) is
   begin

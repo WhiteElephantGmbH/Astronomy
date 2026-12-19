@@ -25,10 +25,10 @@ with Focuser.HPS;
 with Focuser_Client;
 with Input;
 with Picture;
+with Renderer;
 with Stellarium;
 with Sun;
 with Targets;
-with Targets.Rendering;
 with Traces;
 with User.HPS;
 with Weather;
@@ -101,6 +101,9 @@ package body Telescope is
     Camera.Start;
     if Focuser_Client.Server_Exists then
       Focus.Start (Focuser.HPS.New_Device, Ten_Micron.Is_Simulation_Mode);
+    end if;
+    if Picture.Processing_Enabled then
+      Renderer.Start;
     end if;
     Input.Open (Execute'access);
     Signal_Information_Update := Update_Handler;
@@ -457,14 +460,14 @@ package body Telescope is
 
     procedure Error_Processor_Not_Connected is
     begin
-      Targets.Rendering.Abort_Sequence ;
+      Renderer.Abort_Sequence ;
       Show_Error_And_Stop ("Picture processor not connected.");
     end Error_Processor_Not_Connected;
 
 
     procedure Error_Processor_Failed is
     begin
-      Targets.Rendering.Abort_Sequence;
+      Renderer.Abort_Sequence;
       Show_Error_And_Stop ("Picture processing failed.");
     end Error_Processor_Failed;
 
@@ -526,7 +529,7 @@ package body Telescope is
 
     procedure Start_Taking_Lights is
     begin
-      Targets.Rendering.New_Sequence (Next_Id, Actual_Target_Direction);
+      Renderer.New_Sequence (Next_Id, Actual_Target_Direction);
       Ten_Micron.Start_Capturing;
       Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
       The_Phase := Taking;
@@ -920,6 +923,9 @@ package body Telescope is
     if Focuser_Client.Server_Exists then
       Focus.Finish;
     end if;
+    if Picture.Processing_Enabled then
+      Renderer.Finish;
+    end if;
     Camera.Finish;
     Log.Write ("end");
   exception
@@ -928,6 +934,9 @@ package body Telescope is
     Input.Close;
     if Focuser_Client.Server_Exists then
       Focus.Finish;
+    end if;
+    if Picture.Processing_Enabled then
+      Renderer.Finish;
     end if;
     Camera.Finish;
   end Control_Task;

@@ -16,7 +16,7 @@
 pragma Style_Astronomy;
 
 with Lexicon;
-with Targets.Rendering;
+with Renderer;
 
 package body User.Viewer is
 
@@ -149,7 +149,7 @@ package body User.Viewer is
       Gui.Set_Text (Shadows_Display, Text.Trimmed (Tones.Shadows'image));
       Gui.Set_Text (Midtones_Display, Text.Trimmed (Tones.Midtones'image));
       Gui.Set_Text (Highlights_Display, Text.Trimmed (Tones.Highlights'image));
-      Targets.Rendering.Set (Tones);
+      Renderer.Set (Tones);
     end;
   end Tones_Changed;
 
@@ -159,7 +159,7 @@ package body User.Viewer is
   begin
     Gui.Set_Text (Amount_Display, Text.Trimmed (Saturation.Amount'image));
     Gui.Set_Text (Multiplier_Display, Text.Trimmed (Saturation.Multiplier'image));
-    Targets.Rendering.Set (Saturation);
+    Renderer.Set (Saturation);
   end Saturation_Changed;
 
 
@@ -272,7 +272,7 @@ package body User.Viewer is
     Lens_Name := Gui.Create (Group, Name_Lens);
 
     Set_Enabled (False);
-    Targets.Rendering.Define (Set_Enabled'access);
+    Renderer.Define (Set_Enabled'access);
 
     Picture_Window := Gui.Create ("SkyTracker Live");
   end Define;
@@ -356,13 +356,13 @@ package body User.Viewer is
 
 
   procedure Show_Picture (Data      : Ada.Streams.Stream_Element_Array;
-                          Sequence  : Natural;
+                          Sequence  : Picture.Sequence_Number;
                           Processed : Boolean) is
   begin
-    if Targets.Rendering.Is_Current (Sequence) then
+    if Renderer.Is_Current (Sequence) then
       Gui.Show (Picture_Window, Data);
       if Processed then
-        Targets.Rendering.Received (Sequence);
+        Renderer.Set_Received (Sequence);
       end if;
     end if;
   end Show_Picture;

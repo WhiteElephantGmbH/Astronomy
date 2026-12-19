@@ -326,7 +326,7 @@ package body User is
         begin
           Gui.Create_Label (Column, Name);
           Slider := Gui.Create (Column, Gui.Vertical, Changed);
-          Display := Gui.Create_Value (Column, "0.00000", Minimum_Width => 1, Expand => False, Compact => True);
+          Display := Gui.Create (Column, "", "0.00000", Minimum_Width => 1, Expand => False, Compact => True);
           Gui.Define_Range (Slider, Positions);
           Gui.Define_Tic_Frequency (Slider, Frequency);
         end Create;
