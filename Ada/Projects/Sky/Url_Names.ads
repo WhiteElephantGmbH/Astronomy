@@ -30,6 +30,8 @@ package Url_Names is
   Target : constant String := "target";
   Value  : constant String := "value";
 
+  Calibration_Status : constant String := "/calibration_status";
+
   Light_Parameters : constant String := "/ligth_parameters";
 
   Ra  : constant String := "ra";
@@ -45,7 +47,9 @@ package Url_Names is
 
   Receiver_Port : constant String := "receiver_port";
 
-  Response_Dark_Not_Available : constant String := "Master dark not available.";
+  Response_Calibration_Available : constant String := "OK";
+  Response_Flat_Not_Available    : constant String := "Master flat not available.";
+  Response_Dark_Not_Available    : constant String := "Master dark not available.";
 
   Rendering_Parameters : constant String := "/rendering_parameters";
 

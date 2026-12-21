@@ -24,6 +24,15 @@ with Text;
 
 package body User.Viewer is
 
+  Operation_Button : Gui.Button;
+  Progress_Group   : Gui.Group;
+  Count_Group      : Gui.Group;
+  Progress_Bar     : Gui.Progress_Bar;
+  Count_Box        : Gui.Value_Box;
+
+  The_Operation     : Operation := Disabled;
+  The_Picture_Count : Natural := 0;
+
   Telescope_Name : Gui.Value_Box;
   Camera_Name    : Gui.Value_Box;
   Lens_Name      : Gui.Value_Box;
@@ -224,6 +233,84 @@ package body User.Viewer is
   end Sensitivity_Changed;
 
 
+  procedure Define_Operation (Item : Operation) is
+
+    procedure Enable_Operation (Title   : String;
+                                Handler : Gui.Action_Routine) is
+    begin
+      Gui.Set_Action (Operation_Button, Handler);
+      Enable (Operation_Button, Title);
+    end Enable_Operation;
+
+
+    procedure Show_Count (Value : String := "") is
+    begin
+      if not Gui.Is_Hidden (Progress_Group) then
+        Gui.Report_Progress (Progress_Bar, Extent => 0);
+        Gui.Hide (Progress_Group);
+        Gui.Show (Count_Group);
+      end if;
+      Gui.Set_Text (Count_Box, Value);
+    end Show_Count;
+
+
+    procedure Show_Progress (Total : Units.Picture_Count) is
+    begin
+      Gui.Define_Range (Progress_Bar, Extent => Natural(Total));
+      Gui.Report_Progress (Progress_Bar, Extent => 0);
+      if Gui.Is_Hidden (Progress_Group) then
+        Gui.Hide (Count_Group);
+        Gui.Show (Progress_Group);
+      end if;
+    end Show_Progress;
+
+  begin -- Define_Operation
+    if Item = The_Operation then
+      return;
+    end if;
+    The_Operation := Item;
+    The_Picture_Count := 0;
+    case Item is
+    when Disabled =>
+      Disable (Operation_Button);
+      Gui.Set_Action (Operation_Button, No_Operation'access);
+      Show_Count;
+    when Take_Flats =>
+      Show_Count;
+      Enable_Operation ("Take Flats", Perform_Take_Flats'access);
+    when Take_Darks =>
+      Show_Count;
+      Enable_Operation ("Take Darks", Perform_Take_Darks'access);
+    when View =>
+      Show_Count;
+      Enable_Operation ("View", Perform_View'access);
+    when Taking_Flats =>
+      Show_Progress (Picture.Parameter.Number_Of_Flats);
+      Enable_Operation ("End", Perform_End_Taking'access);
+    when Taking_Darks =>
+      Show_Progress (Picture.Parameter.Number_Of_Darks);
+      Enable_Operation ("End", Perform_End_Taking'access);
+    when Viewing =>
+      Show_Count ("Sent: 0");
+      Enable_Operation ("End", Perform_End_Taking'access);
+    end case;
+  end Define_Operation;
+
+
+  procedure Increment_Picture_Count is
+  begin
+    case The_Operation is
+    when Taking_Flats | Taking_Darks =>
+      Gui.Increment_Progress (Progress_Bar);
+    when Viewing =>
+      The_Picture_Count := @ + 1;
+      Gui.Set_Text (Count_Box, "Sent: " & Text.Trimmed (The_Picture_Count'image));
+    when others =>
+      null;
+    end case;
+  end Increment_Picture_Count;
+
+
   procedure Define (Group : Gui.Group) is
 
     Name_Amount      : constant String := Lexicon.Image_Of (Lexicon.Amount);
@@ -238,6 +325,10 @@ package body User.Viewer is
     Name_Shadows     : constant String := Lexicon.Image_Of (Lexicon.Shadows);
     Name_Telescope   : constant String := Lexicon.Image_Of (Lexicon.Telescope);
     Name_Tones       : constant String := Lexicon.Image_Of (Lexicon.Tones);
+
+    Operation_Group : constant Gui.Group := Gui.Create (Group, Gui.Horizontal, Equal_Cells => False);
+    Button          : constant Gui.Button := Gui.Create (Operation_Group, "Take Darks", No_Operation'access);
+    Indicator_Group : constant Gui.Group := Gui.Create (Operation_Group, Gui.Vertical, Expand => Gui.Single);
 
     Sliders_Group : constant Gui.Group := Gui.Create (Group, Gui.Vertical,
                                                       Expand      => Gui.Single,
@@ -273,6 +364,14 @@ package body User.Viewer is
     end Create;
 
   begin -- Define
+    Operation_Button := Button;
+    Progress_Group := Gui.Create (Indicator_Group, Gui.Horizontal);
+    Progress_Bar := Gui.Create (Progress_Group);
+    Count_Group := Gui.Create (Indicator_Group, Gui.Horizontal);
+    Count_Box := Gui.Create (Count_Group, Minimum_Width => 100);
+    Gui.Hide (Progress_Group);
+    Disable (Operation_Button);
+
     Sliders := Sliders_Group;
     Acquisition_Controls := Acquisition_Group;
     Create (Tones_Group, Shadows_Slider, Shadows_Display, Name_Shadows, "0.00000",

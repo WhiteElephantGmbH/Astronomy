@@ -44,7 +44,11 @@ package Processor is
 
   procedure Start;
 
-  function Darks_Available (Parameters : Acquisition_Parameters) return Boolean;
+  function Darks_Available (Parameters     : Acquisition_Parameters;
+                            Report_Missing : Boolean := True) return Boolean;
+
+  function Flats_Available (Id             : String;
+                            Report_Missing : Boolean := True) return Boolean;
 
   procedure Evaluate_Darks (Parameters : Acquisition_Parameters);
 

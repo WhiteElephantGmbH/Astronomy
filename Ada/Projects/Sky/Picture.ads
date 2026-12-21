@@ -141,14 +141,12 @@ private
 
   package Log is new Traces (Id);
 
-  subtype Picture_Count is Units.Picture_Number range 1 .. 99;
-
   Processing_Is_Enabled : Boolean := False;
   The_Processor_Address : Network.Ip_Address;
   The_Processor_Port    : Network.Port_Number;
   The_Receiver_Port     : Network.Port_Number;
-  The_Number_Of_Darks   : Picture_Count;
-  The_Number_Of_Flats   : Picture_Count;
+  The_Number_Of_Darks   : Units.Picture_Count;
+  The_Number_Of_Flats   : Units.Picture_Count;
   The_Flats_Exposure    : Exposure.Item;
   The_Flats_Sensitivity : Sensitivity.Item;
   The_Exposure          : Exposure.Item;

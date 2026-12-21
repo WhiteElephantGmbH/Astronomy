@@ -29,7 +29,7 @@ package User.HPS is
 
   type Action_Handler is access procedure (The_Action : Action);
 
-  type Setup_Command is (Auto_Focus, Build_Pointing_Model, Take_Darks, Take_Flats);
+  type Setup_Command is (Auto_Focus, Build_Pointing_Model);
 
   subtype Setup_Command_No_Fucuser is Setup_Command range Build_Pointing_Model .. Setup_Command'last;
 
@@ -50,6 +50,10 @@ package User.HPS is
   procedure Signal_View;
 
   procedure Signal_Stop;
+
+  procedure Signal_Take_Flats;
+
+  procedure Signal_Take_Darks;
 
   procedure Signal_End_Taking;
 

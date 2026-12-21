@@ -124,9 +124,20 @@ package body User.HPS is
   end Signal_Stop;
 
 
+  procedure Signal_Take_Flats is
+  begin
+    Signal_Action (Take_Flats);
+  end Signal_Take_Flats;
+
+
+  procedure Signal_Take_Darks is
+  begin
+    Signal_Action (Take_Darks);
+  end Signal_Take_Darks;
+
+
   procedure Signal_End_Taking is
   begin
-    Setup_Command_Is_Active := False;
     Signal_Action (End_Taking);
   end Signal_End_Taking;
 
@@ -230,9 +241,6 @@ package body User.HPS is
     then
       Setup_Command_Change := False;
       The_Status := Information.Status;
-      if The_Mode in Telescope.Taking_Operation and Information.Mode = Normal then
-        Setup_Command_Is_Active := False;
-      end if;
       The_Mode := Information.Mode;
       Processing_Is_Enabled := Information.Processing_Enabled;
       Last_Target_Defined := Control.Target_Defined;

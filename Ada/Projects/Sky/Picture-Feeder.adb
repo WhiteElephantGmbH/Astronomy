@@ -52,7 +52,7 @@ package body Picture.Feeder is
 
   The_Camera_Model     : Units.Known_Camera_Model;
   The_Target_Direction : Space.Direction;
-  The_Pictures_To_Send : Picture_Count;
+  The_Pictures_To_Send : Units.Picture_Count;
 
   Response_No_Master_Dark : constant String := Url_Names.Response_Dark_Not_Available;
 

@@ -65,6 +65,8 @@ package Units is
   Picture_Number_Count : constant := 4;
   type Picture_Number is range 1 .. 10**Picture_Number_Count - 1;
 
+  subtype Picture_Count is Picture_Number range 1 .. 99;
+
   F_L_Delta : constant := 0.1;
   type Focal_Length is delta F_L_Delta range F_L_Delta .. 10_000.0 - F_L_Delta with Small => F_L_Delta;
 

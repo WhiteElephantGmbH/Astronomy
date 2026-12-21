@@ -37,6 +37,10 @@ package User is
 
   procedure Perform_Stop;
 
+  procedure Perform_Take_Flats;
+
+  procedure Perform_Take_Darks;
+
   procedure Perform_End_Taking;
 
   function Target_Name return String;

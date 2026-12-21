@@ -195,16 +195,37 @@ package body Processor is
   end Darks_Filename;
 
 
-  function Darks_Available (Parameters : Acquisition_Parameters) return Boolean is
-    Filename : constant String := Darks_Filename (Parameters);
+  function Flats_Filename (Id : String) return String is
+  begin
+    return Flats_Directory & "\" & Id & "_" & Stacked_Fit;
+  end Flats_Filename;
+
+
+  function Available (Id             : String;
+                      Filename       : String;
+                      Report_Missing : Boolean) return Boolean is
   begin
     if File.Exists (Filename) then
       return True;
-    else
-      Show ("Darks " & Filename & " not found", Warning);
-      return False;
+    elsif Report_Missing then
+      Show (Id & ' ' & Filename & " not found", Warning);
     end if;
+    return False;
+  end Available;
+
+
+  function Darks_Available (Parameters     : Acquisition_Parameters;
+                            Report_Missing : Boolean := True) return Boolean is
+  begin
+    return Available ("Darks", Darks_Filename (Parameters), Report_Missing);
   end Darks_Available;
+
+
+  function Flats_Available (Id             : String;
+                            Report_Missing : Boolean := True) return Boolean is
+  begin
+    return Available ("Flats", Flats_Filename (Id), Report_Missing);
+  end Flats_Available;
 
 
   procedure Generate_Darks is
@@ -225,7 +246,7 @@ package body Processor is
 
   procedure Generate_Flats is
     Flats_Work_Directory : constant String := Image.Flats_Work_Directory;
-    Flats_Fit_Filename   : constant String := Flats_Directory & "\" & The_Flats_Filename.S & "_" & Stacked_Fit;
+    Flats_Fit_Filename   : constant String := Flats_Filename (The_Flats_Filename.S);
   begin
     Show ("Generate " & Flats_Fit_Filename);
     Session.Open (User.Show_Progress'unrestricted_access);
@@ -266,7 +287,7 @@ package body Processor is
     Source_Directory : constant String := Image.Siril_LIGHT_Directory;
     Lights_Directory : constant String := Work_Directory & "\lights";
 
-    Flats_Stacked_Fit : constant String := Flats_Directory & "\" & The_Light_Parameters.Flats_Id.S & "_" & Stacked_Fit;
+    Flats_Stacked_Fit : constant String := Flats_Filename (The_Light_Parameters.Flats_Id.S);
     Darks_Stacked_Fit : constant String := Darks_Filename (The_Light_Parameters.Acquisition);
 
     Telescope_Focal_Length : constant Units.Focal_Length := The_Light_Parameters.Focal_Length;

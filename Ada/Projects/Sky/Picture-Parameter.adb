@@ -42,14 +42,17 @@ package body Picture.Parameter is
 
   function Options_For (Model : Units.Camera_Model) return Camera_Options is (The_Options(Model));
 
+  function Number_Of_Darks return Units.Picture_Count is (The_Number_Of_Darks);
+
+  function Number_Of_Flats return Units.Picture_Count is (The_Number_Of_Flats);
 
   procedure Define (Handle : Configuration.File_Handle) is
 
-    function Number_Of_Pictures (Key : String) return Picture_Count is
-      Minimum : constant Integer := Integer(Picture_Count'first);
-      Maximum : constant Integer := Integer(Picture_Count'last);
+    function Number_Of_Pictures (Key : String) return Units.Picture_Count is
+      Minimum : constant Integer := Integer(Units.Picture_Count'first);
+      Maximum : constant Integer := Integer(Units.Picture_Count'last);
     begin
-      return Picture_Count(Section.Value_Of (Key, Processor_Id, Minimum, Maximum));
+      return Units.Picture_Count(Section.Value_Of (Key, Processor_Id, Minimum, Maximum));
     end Number_Of_Pictures;
 
     procedure Read_Camera_Options is

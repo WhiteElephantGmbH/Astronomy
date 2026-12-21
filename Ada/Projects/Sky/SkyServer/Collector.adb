@@ -22,6 +22,7 @@ with AWS.Response;
 with AWS.Server;
 with AWS.Status;
 with Exposure;
+with File;
 with Image;
 with Network;
 with Processor;
@@ -99,13 +100,54 @@ package body Collector is
     end Log_Acquisition;
 
 
+    function Flats_Id_Of (P : AWS.Parameters.List) return String is
+      Id : constant String := P.Get (Url_Names.Flats);
+    begin
+      if not File.Is_Legal_Name (Id) then
+        raise Constraint_Error with "Invalid flats identification";
+      end if;
+      return Id;
+    end Flats_Id_Of;
+
+
     function Flats_Filename return String is
       P : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
-      Filename : constant String := P.Get (Url_Names.Flats);
+      Filename : constant String := Flats_Id_Of (P);
     begin
       Log.Write ("Flats - Filename : " & Filename);
       return Filename;
     end Flats_Filename;
+
+
+    function Calibration_Status (Parameters     : Processor.Acquisition_Parameters;
+                                 Flats_Id       : String;
+                                 Report_Missing : Boolean) return String is
+    begin
+      if not Processor.Flats_Available (Flats_Id, Report_Missing) then
+        return Url_Names.Response_Flat_Not_Available;
+      elsif not Processor.Darks_Available (Parameters, Report_Missing) then
+        return Url_Names.Response_Dark_Not_Available;
+      else
+        return Url_Names.Response_Calibration_Available;
+      end if;
+    end Calibration_Status;
+
+
+    function Calibration_Availability return AWS.Response.Data is
+    begin
+      declare
+        P : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
+        Status : constant String := Calibration_Status (Acquisition_Of (P), Flats_Id_Of (P),
+                                                        Report_Missing => False);
+      begin
+        return AWS.Response.Build (Content_Type => "text/plain",
+                                   Message_Body => Status,
+                                   Status_Code  => AWS.Messages.S200);
+      end;
+    exception
+    when Constraint_Error | Exposure.Unknown | Sensitivity.Unknown =>
+      return AWS.Response.Acknowledge (AWS.Messages.S400, "Invalid calibration parameters");
+    end Calibration_Availability;
 
 
     procedure Get_Camera_Parameters is
@@ -157,7 +199,7 @@ package body Collector is
         (Target => Space.Direction_Of (Ra_Image  => P.Get (Url_Names.Ra),
                                        Dec_Image => P.Get (Url_Names.Dec)),
          Acquisition      => Acquisition_Of (P),
-         Flats_Id         => [P.Get (Url_Names.Flats)],
+         Flats_Id         => [Flats_Id_Of (P)],
          Pixel_Size       => Units.Pixel_Size'value(P.Get (Url_Names.Pixel_Size)),
          Focal_Length     => Units.Focal_Length'value(P.Get (Url_Names.Focal_Length)),
          Receiver_Address => Network.Ip_Address_Of (Peer_Address),
@@ -184,24 +226,24 @@ package body Collector is
       declare
         Buffer   : Data_Array (1 .. Buffer_Size);
         Last     : Data_Offset;
-        File     : SIO.File_Type;
+        The_File : SIO.File_Type;
         Filename : constant String := Image.Collector_Filename (The_Index);
       begin
-        SIO.Create (File => File,
+        SIO.Create (File => The_File,
                     Mode => SIO.Out_File,
                     Name => Filename);
         while not AWS.Status.End_Of_Body (Request) loop
           AWS.Status.Read_Body (Request, Buffer, Last);
           if Last >= Buffer'first then
-            SIO.Write (File, Buffer(Buffer'first .. Last));
+            SIO.Write (The_File, Buffer(Buffer'first .. Last));
           end if;
         end loop;
-        SIO.Close (File);
+        SIO.Close (The_File);
         Log.Write ("Received " & Filename);
       exception
       when others =>
-        if SIO.Is_Open (File) then
-          SIO.Close (File);
+        if SIO.Is_Open (The_File) then
+          SIO.Close (The_File);
         end if;
         raise;
       end;
@@ -222,6 +264,8 @@ package body Collector is
     Log.Write ("Request " & URI);
     if Processor.Failed or else (Renderer.Failed and URI /= Url_Names.Stop) then
       return Processing_Failed;
+    elsif URI = Url_Names.Calibration_Status then
+      return Calibration_Availability;
     elsif URI = Url_Names.Rendering_Parameters then
       begin
         Renderer.Set (Rendering_Of (AWS.Status.Parameters (Request)));
@@ -258,20 +302,26 @@ package body Collector is
     elsif URI = Url_Names.Light_Parameters then
       Check (Stopped);
       Get_Light_Parameters;
-      if not Processor.Darks_Available (The_Light_Parameters.Acquisition) then
-        return AWS.Response.Build (Content_Type => "text/plain",
-                                   Message_Body => Url_Names.Response_Dark_Not_Available,
-                                   Status_Code  => AWS.Messages.S409);
-      elsif Image.Cleared then
-        Image.Set (The_Light_Parameters.Acquisition.Camera_Model);
-        The_Index := 0;
-        Processor.New_Sequence (The_Light_Parameters);
-        The_Processing := Lights;
-        return AWS.Response.Acknowledge (AWS.Messages.S200, "OK");
-      else
-        Log.Warning ("Light images not cleared.");
-        return AWS.Response.Acknowledge (AWS.Messages.S300, "WARNING");
-      end if;
+      declare
+        Status : constant String := Calibration_Status (The_Light_Parameters.Acquisition,
+                                                        The_Light_Parameters.Flats_Id.S,
+                                                        Report_Missing => True);
+      begin
+        if Status /= Url_Names.Response_Calibration_Available then
+          return AWS.Response.Build (Content_Type => "text/plain",
+                                     Message_Body => Status,
+                                     Status_Code  => AWS.Messages.S409);
+        elsif Image.Cleared then
+          Image.Set (The_Light_Parameters.Acquisition.Camera_Model);
+          The_Index := 0;
+          Processor.New_Sequence (The_Light_Parameters);
+          The_Processing := Lights;
+          return AWS.Response.Acknowledge (AWS.Messages.S200, "OK");
+        else
+          Log.Warning ("Light images not cleared.");
+          return AWS.Response.Acknowledge (AWS.Messages.S300, "WARNING");
+        end if;
+      end;
     elsif URI = Url_Names.Picture then
       The_Index := @ + 1;
       Get_Picture;

@@ -24,6 +24,16 @@ package User.Viewer is
 
   procedure Define (Group : Gui.Group);
 
+  type Operation is (Disabled, Take_Flats, Take_Darks, View, Taking_Flats, Taking_Darks, Viewing);
+
+  procedure Define_Operation (Item : Operation);
+  -- Set the actual operation before its first picture and return to an inactive
+  -- operation when the sequence ends.
+
+  procedure Increment_Picture_Count;
+  -- Called after each successful picture transmission.
+  -- Define_Operation and Increment_Picture_Count are called serially after Define.
+
   procedure Update (Acquisition_Enabled : Boolean);
 
   procedure Set (Tones : Units.Tones);

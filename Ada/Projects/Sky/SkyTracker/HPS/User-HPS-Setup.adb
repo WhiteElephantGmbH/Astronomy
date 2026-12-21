@@ -85,12 +85,6 @@ package body User.HPS.Setup is
     when Build_Pointing_Model =>
       Signal_Action (Start_New_Model);
       Is_Focusing := False;
-    when Take_Darks =>
-      Signal_Action (Take_Darks);
-      Is_Focusing := False;
-    when Take_Flats =>
-      Signal_Action (Take_Flats);
-      Is_Focusing := False;
     end case;
   exception
   when Occurrence: others =>

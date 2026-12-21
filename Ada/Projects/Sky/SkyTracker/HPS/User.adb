@@ -103,6 +103,10 @@ package body User is
 
   procedure Perform_Stop renames HPS.Signal_Stop;
 
+  procedure Perform_Take_Flats renames HPS.Signal_Take_Flats;
+
+  procedure Perform_Take_Darks renames HPS.Signal_Take_Darks;
+
   procedure Perform_End_Taking renames HPS.Signal_End_Taking;
 
   procedure Perform_Park renames HPS.Signal_Park;
