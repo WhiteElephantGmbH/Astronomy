@@ -20,7 +20,6 @@ with Astro;
 with Camera;
 with File;
 with Fits;
-with Picture.Feeder;
 with Picture.Receiver;
 with Stellarium;
 with Site;
@@ -526,33 +525,6 @@ package body Picture is
     return Earth.Direction_Of (Alt => +Alt,
                                Az  => Angle.Semi_Circle + Az);
   end Direction;
-
-
-  procedure Start_Taking_Darks (Target           : Name.Id;
-                                Target_Direction : Space.Direction) renames Feeder.New_Darks_Sequence;
-
-  function Taking_Next_Dark_Was_Last return Boolean renames Feeder.Send_Next_Dark_Was_Last;
-
-
-  procedure Start_Taking_Flats renames Feeder.New_Flats_Sequence;
-
-  function Taking_Next_Flat_Was_Last return Boolean renames Feeder.Send_Next_Flat_Was_Last;
-
-
-  procedure Start_Taking_Lights (Target           : Name.Id;
-                                 Target_Direction : Space.Direction;
-                                 Rendering        : Units.Rendering) renames Feeder.New_Light_Sequence;
-
-  procedure Set_Parameters (Rendering : Units.Rendering) renames Feeder.Send_Parameters;
-
-
-  procedure Take_Next_Light renames Feeder.Send_Next_Light;
-
-  procedure Stop_Taking renames Feeder.Stop;
-
-  function Taking_Exposure return Exposure.Item is (The_Exposure);
-
-  function Taking_Sensitivity return Sensitivity.Item is (The_Sensitivity);
 
 
   function Processing_Enabled return Boolean is (Processing_Is_Enabled);

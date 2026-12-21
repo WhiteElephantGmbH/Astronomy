@@ -51,10 +51,14 @@ package body Picture.Feeder is
   end Check;
 
   The_Camera_Model     : Units.Known_Camera_Model;
+  The_Exposure         : Exposure.Item;
+  The_Sensitivity      : Sensitivity.Item;
   The_Target_Direction : Space.Direction;
   The_Pictures_To_Send : Units.Picture_Count;
+  The_Flats_Id         : Text.String;
 
   Response_No_Master_Dark : constant String := Url_Names.Response_Dark_Not_Available;
+  Response_No_Master_Flat : constant String := Url_Names.Response_Flat_Not_Available;
 
 
   function Next_Picture return String is
@@ -83,17 +87,33 @@ package body Picture.Feeder is
   end Define_Parameters_For;
 
 
-  procedure Add_Acquisition_Parameters (P : in out AWS.Parameters.List) is
+  procedure Add_Acquisition_Parameters (P          : in out AWS.Parameters.List;
+                                        Model      : Units.Camera_Model;
+                                        Parameters : Acquisition_Parameters) is
   begin
-    P.Add (Url_Names.Camera_Model, The_Camera_Model'image);
-    P.Add (Url_Names.Exposure, The_Exposure'image);
-    P.Add (Url_Names.Sensitivity, The_Sensitivity'image);
+    P.Add (Url_Names.Camera_Model, Model'image);
+    P.Add (Url_Names.Exposure, Parameters.Exposure_Time'image);
+    P.Add (Url_Names.Sensitivity, Parameters.Sensitivity_Value'image);
   end Add_Acquisition_Parameters;
 
 
-  function Flats_Filename (Model : Units.Camera_Model := Stellarium.Camera_Model) return String is
+  procedure Add_Acquisition_Parameters (P : in out AWS.Parameters.List) is
   begin
-    return Stellarium.Telescope_Model'image & '_' & Model'image;
+    Add_Acquisition_Parameters (P, The_Camera_Model, (The_Exposure, The_Sensitivity));
+  end Add_Acquisition_Parameters;
+
+
+  function Flats_Filename (Telescope_Model : Units.Telescope_Model;
+                           Lens_Multiplier : Units.Lens_Multiplier;
+                           Model           : Units.Camera_Model) return String is
+  begin
+    return Telescope_Model'image & "_LENS_" & Units.Image_Of (Lens_Multiplier) & '_' & Model'image;
+  end Flats_Filename;
+
+
+  function Flats_Filename (Model : Units.Camera_Model) return String is
+  begin
+    return Flats_Filename (Stellarium.Telescope_Model, Stellarium.Lens_Multiplier, Model);
   end Flats_Filename;
 
 
@@ -103,6 +123,9 @@ package body Picture.Feeder is
     if Status in AWS.Messages.S409 and then AWS.Response.Message_Body (Result) =  Response_No_Master_Dark then
       Log.Warning (Response_No_Master_Dark);
       raise Darks_Not_Available;
+    elsif Status in AWS.Messages.S409 and then AWS.Response.Message_Body (Result) = Response_No_Master_Flat then
+      Log.Warning (Response_No_Master_Flat);
+      raise Flats_Not_Available;
     elsif not (Status in AWS.Messages.Success) then
       Log.Error ("Status:" & Status'image);
       if Status in AWS.Messages.S503 and then AWS.Response.Message_Body (Result) = "Picture processing failed." then
@@ -111,6 +134,33 @@ package body Picture.Feeder is
       raise Processor_Not_Connected;
     end if;
   end Check;
+
+
+  function Calibration_Status (Telescope_Model : Units.Telescope_Model;
+                               Lens_Multiplier : Units.Lens_Multiplier;
+                               Camera_Model    : Units.Camera_Model;
+                               Parameters      : Acquisition_Parameters) return Calibration_State is
+    P : AWS.Parameters.List;
+  begin
+    P.Add (Url_Names.Flats, Flats_Filename (Telescope_Model, Lens_Multiplier, Camera_Model));
+    Add_Acquisition_Parameters (P, Camera_Model, Parameters);
+    declare
+      Result   : constant AWS.Response.Data := AWS.Client.Get (Base_URL & Url_Names.Calibration_Status & P.URI_Format);
+      Response : constant String := AWS.Response.Message_Body (Result);
+    begin
+      Check (Result);
+      if Response = Url_Names.Response_Calibration_Available then
+        return Ready;
+      elsif Response = Response_No_Master_Flat then
+        return Flats_Required;
+      elsif Response = Response_No_Master_Dark then
+        return Darks_Required;
+      else
+        Log.Error ("Invalid calibration status: " & Response);
+        raise Processor_Failed;
+      end if;
+    end;
+  end Calibration_Status;
 
 
   procedure Send_Next is
@@ -154,8 +204,8 @@ package body Picture.Feeder is
   procedure Store_Flats is
     P : AWS.Parameters.List;
   begin
-    Log.Write ("store flats - filename: " & Flats_Filename);
-    P.Add (Url_Names.Flats, Flats_Filename);
+    Log.Write ("store flats - filename: " & The_Flats_Id.S);
+    P.Add (Url_Names.Flats, The_Flats_Id.S);
     Check (AWS.Client.Get (Base_URL & Url_Names.Store_Flats & P.URI_Format));
   end Store_Flats;
 
@@ -177,12 +227,12 @@ package body Picture.Feeder is
   end Add_Rendering_Parameters;
 
 
-  procedure Send_Parameters (Rendering : Units.Rendering) is
+  procedure Set_Parameters (Rendering : Units.Rendering) is
     P : AWS.Parameters.List;
   begin
     Add_Rendering_Parameters (P, Rendering);
     Check (AWS.Client.Get (Base_URL & Url_Names.Rendering_Parameters & P.URI_Format));
-  end Send_Parameters;
+  end Set_Parameters;
 
 
   procedure Send_Light_Parameters is
@@ -205,11 +255,54 @@ package body Picture.Feeder is
   end Send_Light_Parameters;
 
 
-  procedure New_Darks_Sequence (Target           : Name.Id;
+  procedure Start_Taking_Flats is
+    P : AWS.Parameters.List;
+  begin
+    Log.Write ("start taking flats");
+    Check (Start);
+    The_Pictures_To_Send := The_Number_Of_Flats;
+    The_Exposure := The_Flats_Exposure;
+    The_Sensitivity := The_Flats_Sensitivity;
+    The_Camera_Model := Camera.Actual_Model;
+    The_Flats_Id := [Flats_Filename (The_Camera_Model)];
+    P.Add (Url_Names.Camera_Model, The_Camera_Model'image);
+    declare
+      Url : constant String := Base_URL & Url_Names.New_Flats & P.URI_Format;
+    begin
+      Log.Write ("URL: " & Url);
+      Check (AWS.Client.Get (Url));
+    end;
+    The_Sequence_Type := Flats;
+  end Start_Taking_Flats;
+
+
+  function Taking_Next_Flat_Was_Last return Boolean is
+    use type Units.Picture_Number;
+  begin
+    Log.Write ("taking next flat was last");
+    Check (Flats);
+    Send_Next;
+    case The_Sequence_Type is
+    when Flats =>
+      if The_Pictures_To_Send = 1 then
+        Store_Flats;
+        The_Sequence_Type := Start;
+        return True;
+      else
+        The_Pictures_To_Send := @ - 1;
+        return False;
+      end if;
+    when others =>
+      raise Program_Error;
+    end case;
+  end Taking_Next_Flat_Was_Last;
+
+
+  procedure Start_Taking_Darks (Target           : Name.Id;
                                 Target_Direction : Space.Direction) is
     P : AWS.Parameters.List;
   begin
-    Log.Write ("new darks sequence for " & Name.Image_Of (Target));
+    Log.Write ("start taking darks for " & Name.Image_Of (Target));
     Check (Start);
     The_Pictures_To_Send := The_Number_Of_Darks;
     Define_Parameters_For (Target, Target_Direction);
@@ -221,13 +314,13 @@ package body Picture.Feeder is
       Check (AWS.Client.Get (Url));
     end;
     The_Sequence_Type := Darks;
-  end New_Darks_Sequence;
+  end Start_Taking_Darks;
 
 
-  function Send_Next_Dark_Was_Last return Boolean is
+  function Taking_Next_Dark_Was_Last return Boolean is
     use type Units.Picture_Number;
   begin
-    Log.Write ("send next dark");
+    Log.Write (" taking next dark was last");
     Check (Darks);
     The_Simulation := None;
     Send_Next;
@@ -244,77 +337,37 @@ package body Picture.Feeder is
     when others =>
       raise Program_Error;
     end case;
-  end Send_Next_Dark_Was_Last;
+  end Taking_Next_Dark_Was_Last;
 
 
-  procedure New_Flats_Sequence is
-    P : AWS.Parameters.List;
+  procedure Start_Taking_Lights (Target           : Name.Id;
+                                 Target_Direction : Space.Direction;
+                                 Rendering        : Units.Rendering) is
   begin
-    Log.Write ("new flats sequence");
-    Check (Start);
-    The_Pictures_To_Send := The_Number_Of_Flats;
-    The_Exposure := The_Flats_Exposure;
-    The_Sensitivity := The_Flats_Sensitivity;
-    P.Add (Url_Names.Camera_Model, Stellarium.Camera_Model'image);
-    declare
-      Url : constant String := Base_URL & Url_Names.New_Flats & P.URI_Format;
-    begin
-      Log.Write ("URL: " & Url);
-      Check (AWS.Client.Get (Url));
-    end;
-    The_Sequence_Type := Flats;
-  end New_Flats_Sequence;
-
-
-  function Send_Next_Flat_Was_Last return Boolean is
-    use type Units.Picture_Number;
-  begin
-    Log.Write ("send next flat");
-    Check (Flats);
-    Send_Next;
-    case The_Sequence_Type is
-    when Flats =>
-      if The_Pictures_To_Send = 1 then
-        Store_Flats;
-        The_Sequence_Type := Start;
-        return True;
-      else
-        The_Pictures_To_Send := @ - 1;
-        return False;
-      end if;
-    when others =>
-      raise Program_Error;
-    end case;
-  end Send_Next_Flat_Was_Last;
-
-
-  procedure New_Light_Sequence (Target           : Name.Id;
-                                Target_Direction : Space.Direction;
-                                Rendering        : Units.Rendering) is
-  begin
-    Log.Write ("new light sequence for " & Name.Image_Of (Target));
+    Log.Write ("start taking lights for " & Name.Image_Of (Target));
     Check (Start);
     Define_Parameters_For (Target, Target_Direction);
     The_Rendering := Rendering;
     The_Sequence_Type := Lights;
     Send_Light_Parameters;
   exception
-  when Darks_Not_Available =>
+  when Darks_Not_Available | Flats_Not_Available =>
     The_Sequence_Type := Start;
     raise;
-  end New_Light_Sequence;
+  end Start_Taking_Lights;
 
 
-  procedure Send_Next_Light is
+  procedure Take_Next_Light is
   begin
-    Log.Write ("send next light");
+    Log.Write ("take next light");
     Check (Lights);
     Send_Next;
-  end Send_Next_Light;
+  end Take_Next_Light;
 
 
-  procedure Stop is
+  procedure Stop_Taking is
   begin
+    Log.Write ("stop taking");
     if The_Sequence_Type /= Start then
       begin
         Check (AWS.Client.Get (Base_URL & Url_Names.Stop));
@@ -326,6 +379,11 @@ package body Picture.Feeder is
       end;
       The_Sequence_Type := Start;
     end if;
-  end Stop;
+  end Stop_Taking;
+
+
+  function Taking_Exposure return Exposure.Item is (The_Exposure);
+
+  function Taking_Sensitivity return Sensitivity.Item is (The_Sensitivity);
 
 end Picture.Feeder;

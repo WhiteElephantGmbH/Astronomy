@@ -17,6 +17,7 @@ pragma Style_Astronomy;
 
 with Camera;
 with Lexicon;
+with Picture.Feeder;
 with Picture.Parameter;
 with Renderer;
 with Stellarium;
@@ -32,6 +33,16 @@ package body User.Viewer is
 
   The_Operation     : Operation := Disabled;
   The_Picture_Count : Natural := 0;
+
+  type Calibration_Parameters is record
+    Telescope_Model : Units.Telescope_Model;
+    Lens_Multiplier : Units.Lens_Multiplier;
+    Camera_Model    : Units.Camera_Model;
+    Acquisition     : Picture.Acquisition_Parameters;
+  end record;
+
+  The_Calibration_Parameters : Calibration_Parameters;
+  Calibration_Checked : Boolean := False with Atomic;
 
   Telescope_Name : Gui.Value_Box;
   Camera_Name    : Gui.Value_Box;
@@ -504,7 +515,15 @@ package body User.Viewer is
   end Show;
 
 
-  procedure Update (Acquisition_Enabled : Boolean) is
+  procedure Refresh_Calibration is
+  begin
+    Calibration_Checked := False;
+  end Refresh_Calibration;
+
+
+  procedure Update (Acquisition_Enabled : Boolean;
+                    Taking_Enabled      : Boolean := False;
+                    Active_Operation    : Operation := Disabled) is
 
     procedure Clear_Optics is
     begin
@@ -512,7 +531,56 @@ package body User.Viewer is
       Gui.Set_Text (Lens_Name, "");
     end Clear_Optics;
 
+
+    procedure Check_Calibration (Telescope_Model : Units.Telescope_Model;
+                                 Lens_Multiplier : Units.Lens_Multiplier) is
+    begin
+      if Active_Operation in Taking_Flats | Taking_Darks | Viewing then
+        return;
+      end if;
+      if Taking_Enabled and then Telescope_Model not in Units.Unknown
+        and then Picture.Acquisition_Available (The_Camera_Model)
+      then
+        declare
+          Parameters : constant Calibration_Parameters := (Telescope_Model, Lens_Multiplier, The_Camera_Model,
+                                                           Picture.Selected_Parameters (The_Camera_Model));
+        begin
+          if not Calibration_Checked or else Parameters /= The_Calibration_Parameters then
+            The_Calibration_Parameters := Parameters;
+            Calibration_Checked := True;
+            Define_Operation (case Picture.Feeder.Calibration_Status (Parameters.Telescope_Model,
+                                                                      Parameters.Lens_Multiplier,
+                                                                      Parameters.Camera_Model,
+                                                                      Parameters.Acquisition) is
+                              when Picture.Feeder.Flats_Required => Take_Flats,
+                              when Picture.Feeder.Darks_Required => Take_Darks,
+                              when Picture.Feeder.Ready          => View);
+          end if;
+        exception
+        when Picture.Processor_Not_Connected | Picture.Processor_Failed =>
+          Define_Operation (Disabled);
+        end;
+      else
+        Refresh_Calibration;
+        Define_Operation (Disabled);
+      end if;
+    end Check_Calibration;
+
+
+    procedure Optics_Not_Available is
+    begin
+      Clear_Optics;
+      Refresh_Calibration;
+      if Active_Operation not in Taking_Flats | Taking_Darks | Viewing then
+        Define_Operation (Disabled);
+      end if;
+    end Optics_Not_Available;
+
   begin -- Update
+    if Active_Operation in Taking_Flats | Taking_Darks | Viewing then
+      Refresh_Calibration;
+      Define_Operation (Active_Operation);
+    end if;
     Show (Camera.Actual_Model);
     declare
       Enabled : constant Boolean := Acquisition_Enabled and then Picture.Acquisition_Available (The_Camera_Model);
@@ -526,15 +594,21 @@ package body User.Viewer is
       end if;
     end;
     if Stellarium.Has_Remote_Control then
+      declare
+        Telescope_Model : Units.Telescope_Model;
+        Lens_Multiplier : Units.Lens_Multiplier;
       begin
-        Show (Stellarium.Telescope_Model);
-        Show (Stellarium.Lens_Multiplier);
+        Telescope_Model := Stellarium.Telescope_Model;
+        Lens_Multiplier := Stellarium.Lens_Multiplier;
+        Show (Telescope_Model);
+        Show (Lens_Multiplier);
+        Check_Calibration (Telescope_Model, Lens_Multiplier);
       exception
       when Stellarium.Operation_Failed =>
-        Clear_Optics;
+        Optics_Not_Available;
       end;
     else
-      Clear_Optics;
+      Optics_Not_Available;
     end if;
   end Update;
 

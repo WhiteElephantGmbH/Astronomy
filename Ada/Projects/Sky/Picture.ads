@@ -88,29 +88,6 @@ package Picture is
 
   Acquisition_Not_Configured : exception;
 
-  procedure Start_Taking_Darks (Target           : Name.Id;
-                                Target_Direction : Space.Direction);
-
-  function Taking_Next_Dark_Was_Last return Boolean;
-
-  procedure Start_Taking_Flats;
-
-  function Taking_Next_Flat_Was_Last return Boolean;
-
-  procedure Start_Taking_Lights (Target           : Name.Id;
-                                 Target_Direction : Space.Direction;
-                                 Rendering        : Units.Rendering);
-
-  procedure Set_Parameters (Rendering : Units.Rendering);
-
-  procedure Take_Next_Light;
-
-  procedure Stop_Taking;
-
-  function Taking_Exposure return Exposure.Item;
-
-  function Taking_Sensitivity return Sensitivity.Item;
-
   function Processing_Enabled return Boolean;
 
   type Image_Handler is access procedure (Data      : Ada.Streams.Stream_Element_Array;
@@ -124,6 +101,7 @@ package Picture is
   Processor_Not_Connected : exception;
   Processor_Failed        : exception;
   Darks_Not_Available     : exception;
+  Flats_Not_Available     : exception;
 
   procedure Define_Lights_Simulation (Id : Name.Id);
 
@@ -149,8 +127,6 @@ private
   The_Number_Of_Flats   : Units.Picture_Count;
   The_Flats_Exposure    : Exposure.Item;
   The_Flats_Sensitivity : Sensitivity.Item;
-  The_Exposure          : Exposure.Item;
-  The_Sensitivity       : Sensitivity.Item;
 
   procedure Define (Default_Name : String);
 

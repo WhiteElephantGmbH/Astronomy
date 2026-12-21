@@ -34,7 +34,11 @@ package User.Viewer is
   -- Called after each successful picture transmission.
   -- Define_Operation and Increment_Picture_Count are called serially after Define.
 
-  procedure Update (Acquisition_Enabled : Boolean);
+  procedure Refresh_Calibration;
+
+  procedure Update (Acquisition_Enabled : Boolean;
+                    Taking_Enabled      : Boolean := False;
+                    Active_Operation    : Operation := Disabled);
 
   procedure Set (Tones : Units.Tones);
 

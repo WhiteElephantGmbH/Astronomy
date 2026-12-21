@@ -15,27 +15,36 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-private package Picture.Feeder is
+package Picture.Feeder is
 
-  procedure New_Darks_Sequence (Target           : Name.Id;
+  type Calibration_State is (Flats_Required, Darks_Required, Ready);
+
+  function Calibration_Status (Telescope_Model : Units.Telescope_Model;
+                               Lens_Multiplier : Units.Lens_Multiplier;
+                               Camera_Model    : Units.Camera_Model;
+                               Parameters      : Acquisition_Parameters) return Calibration_State;
+
+  procedure Start_Taking_Flats;
+
+  function Taking_Next_Flat_Was_Last return Boolean;
+
+  procedure Start_Taking_Darks (Target           : Name.Id;
                                 Target_Direction : Space.Direction);
 
-  function Send_Next_Dark_Was_Last return Boolean;
+  function Taking_Next_Dark_Was_Last return Boolean;
 
-  procedure New_Flats_Sequence;
+  procedure Start_Taking_Lights (Target           : Name.Id;
+                                 Target_Direction : Space.Direction;
+                                 Rendering        : Units.Rendering);
 
-  function Send_Next_Flat_Was_Last return Boolean;
+  procedure Set_Parameters (Rendering : Units.Rendering);
 
-  procedure New_Light_Sequence (Target           : Name.Id;
-                                Target_Direction : Space.Direction;
-                                Rendering        : Units.Rendering);
+  procedure Take_Next_Light;
 
-  procedure Send_Parameters (Rendering : Units.Rendering);
+  procedure Stop_Taking;
 
-  procedure Send_Next_Light;
+  function Taking_Exposure return Exposure.Item;
 
-  procedure Stop;
-
-  Operation_Failed : exception;
+  function Taking_Sensitivity return Sensitivity.Item;
 
 end Picture.Feeder;

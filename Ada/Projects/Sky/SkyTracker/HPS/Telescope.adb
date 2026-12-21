@@ -24,7 +24,7 @@ with Focus;
 with Focuser.HPS;
 with Focuser_Client;
 with Input;
-with Picture;
+with Picture.Feeder;
 with Renderer;
 with Stellarium;
 with Sun;
@@ -299,7 +299,7 @@ package body Telescope is
 
     function Target_Is_Sun return Boolean is (Name.Is_Sun (Next_Id));
 
-    function Is_Taking return Boolean is (The_Mode in Taking_Operation);
+    function Is_Taking return Boolean is (The_Mode in Acquiring | Taking_Darks | Taking_Flats);
 
 
     function Sun_Not_In_Limit_Distance return Boolean is
@@ -413,7 +413,7 @@ package body Telescope is
 
     procedure Cleanup is
     begin
-      Picture.Stop_Taking;
+      Picture.Feeder.Stop_Taking;
       if Picture.Exists then
         Picture.Delete;
       end if;
@@ -552,6 +552,8 @@ package body Telescope is
       Show_Error_And_End ("Picture processor not connected.");
     when Picture.Processor_Failed =>
       Show_Error_And_End ("Picture processing failed.");
+    when Picture.Flats_Not_Available =>
+      Show_Error_And_End (Url_Names.Response_Flat_Not_Available);
     when Picture.Darks_Not_Available =>
       Show_Error_And_End (Url_Names.Response_Dark_Not_Available);
     when Picture.Acquisition_Not_Configured =>
@@ -561,7 +563,7 @@ package body Telescope is
 
     procedure Start_Taking_Flats is
     begin
-      Picture.Start_Taking_Flats;
+      Picture.Feeder.Start_Taking_Flats;
       The_Mode := Taking_Flats;
       The_Phase := Capture;
       Picture.Define_Flats_Simulation;
@@ -570,7 +572,7 @@ package body Telescope is
 
     procedure Take_Next_Flat is
     begin
-      if Picture.Taking_Next_Flat_Was_Last then
+      if Picture.Feeder.Taking_Next_Flat_Was_Last then
         Cleanup;
       end if;
     end Take_Next_Flat;
@@ -578,7 +580,7 @@ package body Telescope is
 
     procedure Start_Taking_Darks is
     begin
-      Picture.Start_Taking_Darks (Next_Id, Actual_Target_Direction);
+      Picture.Feeder.Start_Taking_Darks (Next_Id, Actual_Target_Direction);
       The_Mode := Taking_Darks;
       The_Phase := Capture;
       Picture.Define_Darks_Simulation;
@@ -587,7 +589,7 @@ package body Telescope is
 
     procedure Take_Next_Dark is
     begin
-      if Picture.Taking_Next_Dark_Was_Last then
+      if Picture.Feeder.Taking_Next_Dark_Was_Last then
         Cleanup;
       end if;
     end Take_Next_Dark;
@@ -597,7 +599,9 @@ package body Telescope is
     begin
       Renderer.New_Sequence (Next_Id, Actual_Target_Direction);
       Ten_Micron.Start_Capturing;
-      Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
+      Camera.Capture (Picture.Filename,
+                      Picture.Feeder.Taking_Exposure,
+                      Picture.Feeder.Taking_Sensitivity);
       The_Phase := Taking;
     end Start_Taking_Lights;
 
@@ -652,7 +656,9 @@ package body Telescope is
             Perform (Start_Taking_Lights'access);
           when Capture =>
             Ten_Micron.Start_Capturing;
-            Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
+            Camera.Capture (Picture.Filename,
+                            Picture.Feeder.Taking_Exposure,
+                            Picture.Feeder.Taking_Sensitivity);
             The_Phase := Taking;
           when others =>
             null;
@@ -670,7 +676,9 @@ package body Telescope is
           case The_Phase is
           when Capture =>
             Ten_Micron.Start_Capturing;
-            Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
+            Camera.Capture (Picture.Filename,
+                            Picture.Feeder.Taking_Exposure,
+                            Picture.Feeder.Taking_Sensitivity);
             The_Phase := Taking;
           when others =>
             null;
@@ -696,7 +704,7 @@ package body Telescope is
             if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
               Ten_Micron.End_Capturing;
               The_Phase := Capture;
-              Perform (Picture.Take_Next_Light'access);
+              Perform (Picture.Feeder.Take_Next_Light'access);
             else
               Check_Camera_Error;
             end if;

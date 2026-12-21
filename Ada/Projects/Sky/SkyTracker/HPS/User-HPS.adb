@@ -184,8 +184,6 @@ package body User.HPS is
         Control.Enable_Handbox;
         if Is_Taking then
           Control.Define_Buttons (Go_To, End_Taking);
-        elsif Information.Target_Is_Sun then
-          Control.Define_Buttons (Go_To, Disable);
         elsif The_Mode = Normal and then Processing_Enabled then
           Control.Define_Buttons (View, Stop);
         else
@@ -265,7 +263,13 @@ package body User.HPS is
     when Is_Setup =>
       User.HPS.Setup.Show (Information.To_Setup);
     when Is_Image =>
-      Viewer.Update (Acquisition_Enabled => The_Mode = Normal);
+      Viewer.Update (Acquisition_Enabled => The_Mode = Normal,
+                     Taking_Enabled      => The_Status = Tracking and The_Mode = Normal,
+                     Active_Operation    => (case The_Mode is
+                                             when Taking_Flats => Viewer.Taking_Flats,
+                                             when Taking_Darks => Viewer.Taking_Darks,
+                                             when Acquiring    => Viewer.Viewing,
+                                             when others       => Viewer.Disabled));
     end case;
   end Show;
 
@@ -309,6 +313,7 @@ package body User.HPS is
 
   procedure Enter_Image_Page is
   begin
+    Viewer.Refresh_Calibration;
     Image_Page_Selected := True;
     The_Page := Is_Image;
   end Enter_Image_Page;
