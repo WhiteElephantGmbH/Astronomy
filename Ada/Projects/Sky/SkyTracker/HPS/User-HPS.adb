@@ -52,11 +52,9 @@ package body User.HPS is
 
   The_Status : State := Disconnected;
 
-  subtype Operation_Mode is Telescope.Operation_Mode;
+  use all type Telescope.Operation_Mode;
 
-  use all type Operation_Mode;
-
-  The_Mode : Operation_Mode := Normal;
+  The_Mode : Telescope.Operation_Mode := Normal;
 
   Processing_Is_Enabled : Boolean := False;
 
@@ -126,6 +124,13 @@ package body User.HPS is
   end Signal_Stop;
 
 
+  procedure Signal_End_Taking is
+  begin
+    Setup_Command_Is_Active := False;
+    Signal_Action (End_Taking);
+  end Signal_End_Taking;
+
+
   procedure Signal_Goto is
   begin
     Signal_Action (Go_To);
@@ -140,6 +145,8 @@ package body User.HPS is
 
   procedure Show (Information : Telescope.Data) is
 
+    Is_Taking : constant Boolean := Information.Mode in Telescope.Taking_Operation;
+
     procedure Define_Control_Buttons is
       use all type Control.Left_Button;
       use all type Control.Right_Button;
@@ -151,30 +158,36 @@ package body User.HPS is
       when Parked =>
         Control.Define_Buttons (Disable, Unpark);
         Control.Disable_Handbox;
-      when Slewing | Parking | Homing | Following | Transit_State | Positioned =>
+      when Slewing =>
+        if Is_Taking then
+          Control.Define_Buttons (Go_To, End_Taking);
+        else
+          Control.Define_Buttons (Go_To, Stop);
+        end if;
+      when Parking | Homing | Following | Transit_State | Positioned =>
         Control.Define_Buttons (Go_To, Stop);
       when Stopped | Outside =>
         Control.Define_Buttons (Go_To, Park);
         Control.Enable_Handbox;
       when Tracking =>
         Control.Enable_Handbox;
-        if Information.Target_Is_Sun then
+        if Is_Taking then
+          Control.Define_Buttons (Go_To, End_Taking);
+        elsif Information.Target_Is_Sun then
           Control.Define_Buttons (Go_To, Disable);
+        elsif The_Mode = Normal and then Processing_Enabled then
+          Control.Define_Buttons (View, Stop);
         else
-          case The_Mode is
-          when Normal =>
-            if Processing_Enabled then
-              Control.Define_Buttons (View, Stop);
-            else
-              Control.Define_Buttons (Go_To, Stop);
-            end if;
-          when Acquiring | Taking_Darks | Taking_Flats =>
-            Control.Define_Buttons (Disable, Stop);
-          when Building_Pointing_Model =>
-            Control.Define_Buttons (Go_To, Stop);
-          end case;
+          Control.Define_Buttons (Go_To, Stop);
         end if;
-      when Capturing | Focusing | Solving =>
+      when Capturing | Solving =>
+        Control.Disable_Handbox;
+        if Is_Taking then
+          Control.Define_Buttons (Go_To, End_Taking);
+        else
+          Control.Define_Buttons (Disable, Stop);
+        end if;
+      when Focusing =>
         Control.Disable_Handbox;
         Control.Define_Buttons (Disable, Stop);
       end case;
@@ -198,7 +211,11 @@ package body User.HPS is
           Setup.Define_Buttons (Disable, Park);
         end if;
       when Tracking =>
-        Setup.Define_Buttons (Commands, Stop);
+        if Is_Taking then
+          Setup.Define_Buttons (Disable, Stop);
+        else
+          Setup.Define_Buttons (Commands, Stop);
+        end if;
       when Capturing | Focusing | Slewing | Solving =>
         Setup.Define_Buttons (Disable, Stop);
       end case;
@@ -213,6 +230,9 @@ package body User.HPS is
     then
       Setup_Command_Change := False;
       The_Status := Information.Status;
+      if The_Mode in Telescope.Taking_Operation and Information.Mode = Normal then
+        Setup_Command_Is_Active := False;
+      end if;
       The_Mode := Information.Mode;
       Processing_Is_Enabled := Information.Processing_Enabled;
       Last_Target_Defined := Control.Target_Defined;

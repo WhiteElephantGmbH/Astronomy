@@ -37,6 +37,8 @@ package User is
 
   procedure Perform_Stop;
 
+  procedure Perform_End_Taking;
+
   function Target_Name return String;
 
   procedure Clear_Target;

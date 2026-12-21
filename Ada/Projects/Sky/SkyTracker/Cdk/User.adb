@@ -103,6 +103,8 @@ package body User is
 
   procedure Perform_Stop renames CDK.Signal_Stop;
 
+  procedure Perform_End_Taking renames No_Operation;
+
   procedure Perform_Park renames CDK.Signal_Shutdown; -- parking on the way to shutdown
 
   procedure Perform_Shutdown renames CDK.Signal_Shutdown;

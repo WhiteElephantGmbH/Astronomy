@@ -20,8 +20,8 @@ with Telescope;
 package User.HPS is
 
   type Action is (Define_Catalog, Define_Target, Update,
-                  Go_To, View, Auto_Focus_Start, Start_New_Model, Align, Take_Darks, Take_Flats, Park, Stop, Unpark,
-                  Close);
+                  Go_To, View, Auto_Focus_Start, Start_New_Model, Align, Take_Darks, Take_Flats, End_Taking,
+                  Park, Stop, Unpark, Close);
 
   subtype Command_Action is Action range Go_To .. Close;
 
@@ -50,6 +50,8 @@ package User.HPS is
   procedure Signal_View;
 
   procedure Signal_Stop;
+
+  procedure Signal_End_Taking;
 
   procedure Signal_Park;
 

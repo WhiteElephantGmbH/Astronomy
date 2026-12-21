@@ -700,6 +700,8 @@ package body User.Control is
       Enable_Control ("Park", Perform_Park'access);
     when Stop =>
       Enable_Control ("Stop", Perform_Stop'access);
+    when End_Taking =>
+      Enable_Control ("End", Perform_End_Taking'access);
     when Unpark =>
       Enable_Control ("Unpark", Perform_Unpark'access);
     when Shutdown =>

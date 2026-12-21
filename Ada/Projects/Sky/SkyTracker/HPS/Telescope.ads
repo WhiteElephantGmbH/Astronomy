@@ -27,6 +27,8 @@ package Telescope is
 
   type Operation_Mode is (Normal, Building_Pointing_Model, Taking_Darks, Taking_Flats, Acquiring);
 
+  subtype Taking_Operation is Operation_Mode range Taking_Darks .. Acquiring;
+
   subtype State is Ten_Micron.State;
 
   subtype Error_State is Ten_Micron.Error_State;
@@ -81,6 +83,8 @@ package Telescope is
   procedure Take_Darks;
 
   procedure Take_Flats;
+
+  procedure End_Taking;
 
   procedure Prepare_Tle;
 

@@ -58,6 +58,8 @@ package body Telescope is
 
     entry Take_Flats;
 
+    entry End_Taking;
+
     entry Park;
 
     entry Prepare_Tle;
@@ -146,6 +148,12 @@ package body Telescope is
   begin
     Control.Take_Flats;
   end Take_Flats;
+
+
+  procedure End_Taking is
+  begin
+    Control.End_Taking;
+  end End_Taking;
 
 
   procedure Prepare_Tle is
@@ -291,6 +299,8 @@ package body Telescope is
 
     function Target_Is_Sun return Boolean is (Name.Is_Sun (Next_Id));
 
+    function Is_Taking return Boolean is (The_Mode in Taking_Operation);
+
 
     function Sun_Not_In_Limit_Distance return Boolean is
     begin
@@ -401,28 +411,79 @@ package body Telescope is
     end Show_Error_And_Stop;
 
 
-    function Defined_Camera return Boolean is
+    procedure Cleanup is
+    begin
+      Picture.Stop_Taking;
+      if Picture.Exists then
+        Picture.Delete;
+      end if;
+      The_Mode := Normal;
+    end Cleanup;
+
+
+    procedure Stop_Capture_Or_Solving is
+    begin
+      case The_Phase is
+      when Solving | Taking =>
+        Camera.Stop;
+        Ten_Micron.End_Capturing;
+      when Centering =>
+        Picture.Stop_Solving;
+        Ten_Micron.End_Solving;
+      when First_Capture | First_Take | Capture =>
+        null;
+      end case;
+    end Stop_Capture_Or_Solving;
+
+
+    procedure Stop_Photography is
+    begin
+      if Is_Taking then
+        Stop_Capture_Or_Solving;
+        Cleanup;
+      end if;
+    end Stop_Photography;
+
+
+    procedure Show_Error_And_End (Message : String) is
+    begin
+      Stop_Photography;
+      User.Show_Error (Message);
+    end Show_Error_And_End;
+
+
+    function Defined_Camera (For_Taking : Boolean := False) return Boolean is
+
+      procedure Report_Error (Message : String) is
+      begin
+        if For_Taking then
+          Show_Error_And_End (Message);
+        else
+          Show_Error_And_Stop (Message);
+        end if;
+      end Report_Error;
+
     begin
       if Targets.Defined_Camera then
         return True;
       else
-        Show_Error_And_Stop ("Camera not available.");
+        Report_Error ("Camera not available.");
         return False;
       end if;
     exception
     when Stellarium.Not_Found =>
-      Show_Error_And_Stop ("Camera " & Camera.Model_Image & " not defined in Stellarium.");
+      Report_Error ("Camera " & Camera.Model_Image & " not defined in Stellarium.");
       return False;
     end Defined_Camera;
 
 
     function Defined_Acquisition return Boolean is
     begin
-      if Defined_Camera then
+      if Defined_Camera (For_Taking => True) then
         if Picture.Acquisition_Available (Camera.Actual_Model) then
           return True;
         end if;
-        Show_Error_And_Stop ("Acquisition parameters not configured for " & Camera.Model_Image & ".");
+        Show_Error_And_End ("Acquisition parameters not configured for " & Camera.Model_Image & ".");
       end if;
       return False;
     end Defined_Acquisition;
@@ -473,7 +534,7 @@ package body Telescope is
 
     procedure Error_Not_Solved is
     begin
-      Show_Error_And_Stop ("Picture not solved.");
+      Show_Error_And_End ("Picture not solved.");
     end Error_Not_Solved;
 
 
@@ -488,13 +549,13 @@ package body Telescope is
       end;
     exception
     when Picture.Processor_Not_Connected =>
-      Show_Error_And_Stop ("Picture processor not connected.");
+      Show_Error_And_End ("Picture processor not connected.");
     when Picture.Processor_Failed =>
-      Show_Error_And_Stop ("Picture processing failed.");
+      Show_Error_And_End ("Picture processing failed.");
     when Picture.Darks_Not_Available =>
-      Show_Error_And_Stop (Url_Names.Response_Dark_Not_Available);
+      Show_Error_And_End (Url_Names.Response_Dark_Not_Available);
     when Picture.Acquisition_Not_Configured =>
-      Show_Error_And_Stop ("Acquisition parameters not configured.");
+      Show_Error_And_End ("Acquisition parameters not configured.");
     end Perform;
 
 
@@ -510,9 +571,7 @@ package body Telescope is
     procedure Take_Next_Flat is
     begin
       if Picture.Taking_Next_Flat_Was_Last then
-        User.Perform_Stop;
-      else
-        The_Phase := Capture;
+        Cleanup;
       end if;
     end Take_Next_Flat;
 
@@ -529,9 +588,7 @@ package body Telescope is
     procedure Take_Next_Dark is
     begin
       if Picture.Taking_Next_Dark_Was_Last then
-        User.Perform_Stop;
-      else
-        The_Phase := Capture;
+        Cleanup;
       end if;
     end Take_Next_Dark;
 
@@ -543,13 +600,6 @@ package body Telescope is
       Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
       The_Phase := Taking;
     end Start_Taking_Lights;
-
-
-    procedure Take_Next_Light is
-    begin
-      Picture.Take_Next_Light;
-      The_Phase := Capture;
-    end Take_Next_Light;
 
 
     procedure Update_Handling is
@@ -571,19 +621,14 @@ package body Telescope is
         use type Camera.Status;
       begin
         if Camera.Actual_Information.State = Camera.Failed then
-          Show_Error_And_Stop (Camera.Error_Message);
+          if Is_Taking then
+            Show_Error_And_End (Camera.Error_Message);
+          else
+            Show_Error_And_Stop (Camera.Error_Message);
+          end if;
         end if;
       end Check_Camera_Error;
 
-
-      procedure Cleanup is
-      begin
-        Picture.Stop_Taking;
-        if Picture.Exists then
-          Picture.Delete;
-        end if;
-        The_Mode := Normal;
-      end Cleanup;
 
       use type Camera.Status;
 
@@ -650,7 +695,8 @@ package body Telescope is
           when Taking =>
             if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
               Ten_Micron.End_Capturing;
-              Perform (Take_Next_Light'access);
+              The_Phase := Capture;
+              Perform (Picture.Take_Next_Light'access);
             else
               Check_Camera_Error;
             end if;
@@ -660,6 +706,7 @@ package body Telescope is
         when Taking_Darks =>
           if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
             Ten_Micron.End_Capturing;
+            The_Phase := Capture;
             Perform (Take_Next_Dark'access);
           else
             Check_Camera_Error;
@@ -667,6 +714,7 @@ package body Telescope is
         when Taking_Flats =>
           if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
             Ten_Micron.End_Capturing;
+            The_Phase := Capture;
             Perform (Take_Next_Flat'access);
           else
             Check_Camera_Error;
@@ -700,6 +748,7 @@ package body Telescope is
           exception
           when Picture.Not_Solved =>
             Ten_Micron.End_Solving;
+            The_Phase := First_Take;
             Error_Not_Solved;
           end;
         when Building_Pointing_Model =>
@@ -798,6 +847,7 @@ package body Telescope is
           end Align;
         or
           accept Go_To do
+            Stop_Photography;
             case The_Mode is
             when Normal =>
               Set_Tracking_Rates;
@@ -810,7 +860,7 @@ package body Telescope is
           end Go_To;
         or
           accept Start_New_Model do
-            if Defined_Camera then
+            if not Is_Taking and then Defined_Camera then
               The_Mode := Building_Pointing_Model;
               Alignment.Clear;
               Goto_Next_Model_Star;
@@ -818,7 +868,7 @@ package body Telescope is
           end Start_New_Model;
         or
           accept View do
-            if Defined_Acquisition then
+            if The_Mode = Normal and then Defined_Acquisition then
               The_Mode := Acquiring;
               The_Phase := First_Capture;
               Picture.Define_Lights_Simulation (Next_Id);
@@ -826,16 +876,20 @@ package body Telescope is
           end View;
         or
           accept Take_Darks do
-            if Defined_Acquisition then
+            if The_Mode = Normal and then Defined_Acquisition then
               Perform (Start_Taking_Darks'access);
             end if;
           end Take_Darks;
         or
           accept Take_Flats do
-            if Defined_Camera then
+            if The_Mode = Normal and then Defined_Camera (For_Taking => True) then
               Perform (Start_Taking_Flats'access);
             end if;
           end Take_Flats;
+        or
+          accept End_Taking do
+            Stop_Photography;
+          end End_Taking;
         or
           accept Prepare_Tle do
             Ten_Micron.Load_Tle (Name.Object_Of (Next_Id));
@@ -853,20 +907,28 @@ package body Telescope is
           end Start_Auto_Focus;
         or
           accept Stop do
-            case The_Information.Status is
-            when Solving =>
-              Picture.Stop_Solving;
-            when Capturing =>
-              Camera.Stop;
-            when Focusing =>
-              Focus.Stop;
-            when others =>
-              null;
-            end case;
+            if Is_Taking then
+              Stop_Capture_Or_Solving;
+            else
+              case The_Information.Status is
+              when Solving =>
+                Picture.Stop_Solving;
+              when Capturing =>
+                Camera.Stop;
+              when Focusing =>
+                Focus.Stop;
+              when others =>
+                null;
+              end case;
+            end if;
             Set_Sideral_Rates;
             Ten_Micron.Stop;
-            The_Mode := Normal;
-           end Stop;
+            if Is_Taking then
+              Cleanup;
+            else
+              The_Mode := Normal;
+            end if;
+          end Stop;
         or
           accept Unpark do
             Ten_Micron.Unpark;
