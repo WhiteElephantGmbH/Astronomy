@@ -57,6 +57,25 @@ package body Picture.Feeder is
   The_Pictures_To_Send : Units.Picture_Count;
   The_Flats_Id         : Text.String;
 
+  The_Picture_Count : Natural := 0;
+  The_Count_Handler : Picture_Count_Handler := null;
+
+
+  procedure Define_Picture_Count_Handler (Handler : not null Picture_Count_Handler) is
+  begin
+    The_Count_Handler := Handler;
+    The_Count_Handler (The_Picture_Count);
+  end Define_Picture_Count_Handler;
+
+
+  procedure Report_Picture_Count (Count : Natural) is
+  begin
+    The_Picture_Count := Count;
+    if The_Count_Handler /= null then
+      The_Count_Handler (Count);
+    end if;
+  end Report_Picture_Count;
+
   Response_No_Master_Dark : constant String := Url_Names.Response_Dark_Not_Available;
   Response_No_Master_Flat : constant String := Url_Names.Response_Flat_Not_Available;
 
@@ -191,6 +210,7 @@ package body Picture.Feeder is
     Check (AWS.Client.Post (URL          => Base_URL & Url_Names.Picture,
                             Data         => Read_File,
                             Content_Type => "application/octet-stream"));
+    Report_Picture_Count (The_Picture_Count + 1);
   end Send_Next;
 
 
@@ -273,6 +293,7 @@ package body Picture.Feeder is
       Check (AWS.Client.Get (Url));
     end;
     The_Sequence_Type := Flats;
+    Report_Picture_Count (0);
   end Start_Taking_Flats;
 
 
@@ -314,6 +335,7 @@ package body Picture.Feeder is
       Check (AWS.Client.Get (Url));
     end;
     The_Sequence_Type := Darks;
+    Report_Picture_Count (0);
   end Start_Taking_Darks;
 
 
@@ -350,6 +372,7 @@ package body Picture.Feeder is
     The_Rendering := Rendering;
     The_Sequence_Type := Lights;
     Send_Light_Parameters;
+    Report_Picture_Count (0);
   exception
   when Darks_Not_Available | Flats_Not_Available =>
     The_Sequence_Type := Start;
@@ -379,6 +402,7 @@ package body Picture.Feeder is
       end;
       The_Sequence_Type := Start;
     end if;
+    Report_Picture_Count (0);
   end Stop_Taking;
 
 

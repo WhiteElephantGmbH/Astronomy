@@ -24,6 +24,11 @@ package Picture.Feeder is
                                Camera_Model    : Units.Camera_Model;
                                Parameters      : Acquisition_Parameters) return Calibration_State;
 
+  type Picture_Count_Handler is access procedure (Count : Natural);
+
+  procedure Define_Picture_Count_Handler (Handler : not null Picture_Count_Handler);
+  -- Reports the number of successfully sent pictures, zero at start and stop.
+
   procedure Start_Taking_Flats;
 
   function Taking_Next_Flat_Was_Last return Boolean;

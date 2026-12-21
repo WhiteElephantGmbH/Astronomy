@@ -31,8 +31,9 @@ package body User.Viewer is
   Progress_Bar     : Gui.Progress_Bar;
   Count_Box        : Gui.Value_Box;
 
-  The_Operation     : Operation := Disabled;
-  The_Picture_Count : Natural := 0;
+  The_Operation       : Operation := Disabled;
+  The_Picture_Count   : Natural := 0 with Atomic;
+  The_Displayed_Count : Natural := 0;
 
   type Calibration_Parameters is record
     Telescope_Model : Units.Telescope_Model;
@@ -280,7 +281,7 @@ package body User.Viewer is
       return;
     end if;
     The_Operation := Item;
-    The_Picture_Count := 0;
+    The_Displayed_Count := 0;
     case Item is
     when Disabled =>
       Disable (Operation_Button);
@@ -308,18 +309,27 @@ package body User.Viewer is
   end Define_Operation;
 
 
-  procedure Increment_Picture_Count is
+  procedure Set_Picture_Count (Count : Natural) is
   begin
-    case The_Operation is
-    when Taking_Flats | Taking_Darks =>
-      Gui.Increment_Progress (Progress_Bar);
-    when Viewing =>
-      The_Picture_Count := @ + 1;
-      Gui.Set_Text (Count_Box, "Sent: " & Text.Trimmed (The_Picture_Count'image));
-    when others =>
-      null;
-    end case;
-  end Increment_Picture_Count;
+    The_Picture_Count := Count;
+  end Set_Picture_Count;
+
+
+  procedure Update_Progress is
+    Count : constant Natural := The_Picture_Count;
+  begin
+    if Count /= The_Displayed_Count then
+      case The_Operation is
+      when Taking_Flats | Taking_Darks =>
+        Gui.Report_Progress (Progress_Bar, Extent => Count);
+      when Viewing =>
+        Gui.Set_Text (Count_Box, "Sent: " & Text.Trimmed (Count'image));
+      when others =>
+        return;
+      end case;
+      The_Displayed_Count := Count;
+    end if;
+  end Update_Progress;
 
 
   procedure Define (Group : Gui.Group) is
@@ -432,6 +442,7 @@ package body User.Viewer is
     Renderer.Define (Set_Enabled'access);
 
     Picture_Window := Gui.Create ("SkyTracker Live");
+    Picture.Feeder.Define_Picture_Count_Handler (Set_Picture_Count'access);
   end Define;
 
 
@@ -580,6 +591,7 @@ package body User.Viewer is
     if Active_Operation in Taking_Flats | Taking_Darks | Viewing then
       Refresh_Calibration;
       Define_Operation (Active_Operation);
+      Update_Progress;
     end if;
     Show (Camera.Actual_Model);
     declare
