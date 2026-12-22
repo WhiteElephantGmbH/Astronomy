@@ -25,10 +25,11 @@ package Url_Names is
   Store_Darks : constant String := "/store_darks";
   Store_Flats : constant String := "/store_flats";
 
-  Flats  : constant String := "flats";
-  Mode   : constant String := "mode";
-  Target : constant String := "target";
-  Value  : constant String := "value";
+  Dark_Limit : constant String := "dark_limit";
+  Flats      : constant String := "flats";
+  Mode       : constant String := "mode";
+  Target     : constant String := "target";
+  Value      : constant String := "value";
 
   Calibration_Status : constant String := "/calibration_status";
 
@@ -50,6 +51,7 @@ package Url_Names is
   Response_Calibration_Available : constant String := "OK";
   Response_Flat_Not_Available    : constant String := "Master flat not available.";
   Response_Dark_Not_Available    : constant String := "Master dark not available.";
+  Response_Camera_Not_Covered    : constant String := "Camera not covered.";
 
   Rendering_Parameters : constant String := "/rendering_parameters";
 

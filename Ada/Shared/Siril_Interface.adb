@@ -98,7 +98,8 @@ package body Siril_Interface is
   end Open;
 
 
-  procedure Execute (Command : String) is
+  procedure Execute (Command     : String;
+                     Log_Handler : access procedure (Message : String) := null) is
 
     Not_Enough_Stars_Detected : Boolean := False;
     Plate_Solving_Failure     : Boolean := False;
@@ -222,6 +223,9 @@ package body Siril_Interface is
                 Plate_Solving_Failure := True;
               end if;
               Log.Write ("< " & Response);
+              if The_State = Started and then Log_Handler /= null then
+                Log_Handler (Text.Trimmed (Response(Response'first + Keyword'length .. Response'last)));
+              end if;
               return False;
             elsif Keyword = "progress:" then
               if The_State = Started then

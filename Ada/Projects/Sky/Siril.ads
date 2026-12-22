@@ -52,6 +52,17 @@ package Siril is
   procedure Load (File_Name : String);
   -- Loads an individual image - full path including extension required!
 
+  subtype Brightness is Long_Float range 0.0 .. 1.0;
+
+  function Mean_Brightness return Brightness;
+  -- Maximum of the channel means of the loaded image, normalized to 0.0 .. 1.0.
+
+  function Maximum_Mean_Brightness (Sequence_Name : String;
+                                    Work_Area     : String;
+                                    Count         : Positive) return Brightness;
+  -- Maximum of the channel means of all images in the sequence.
+  -- Work_Area must be Siril's current working directory.
+
   procedure Auto_Stretch;
   -- Applies an automatic stretch to the loaded image.
 

@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Directory;
 with Distributor;
 with File;
 with Fits;
@@ -31,11 +32,13 @@ package body Processor is
   package SI is new Siril_Interface ("processor");
   package Session is new Siril (SI);
 
-  type Action is (Process_Darks, Process_Flats, Start_Light_Sequence, Processing, Stop, Shutdown);
+  type Action is (Check_Dark, Process_Darks, Process_Flats, Start_Light_Sequence, Processing, Stop, Shutdown);
 
 
   protected Action_Handler is
 
+    procedure Request_Dark_Check;
+    function Dark_Check_Active return Boolean;
     procedure Evaluate_Darks;
 
     procedure Evaluate_Flats;
@@ -63,8 +66,11 @@ package body Processor is
     procedure Set_Complete;
 
     entry Await_Completion;
+    procedure Set_Dark_Complete (Result : Dark_Result);
+    entry Await_Dark_Completion (Result : out Dark_Result);
 
   private
+    The_Dark_Result     : Dark_Result;
     Is_Waiting          : Boolean := True;
     Is_Complete         : Boolean := False;
     Is_Stopped          : Boolean := False;
@@ -106,18 +112,40 @@ package body Processor is
 
 
   The_Darks_Parameters : Acquisition_Parameters;
+  The_Darks_Count      : Image.Number;
+  The_Dark_Limit       : Dark_Level;
 
-  procedure Evaluate_Darks (Parameters : Acquisition_Parameters) is
+  function Check_First_Dark (Limit : Dark_Level) return Dark_Result is
+    Result : Dark_Result;
+  begin
+    The_Dark_Limit := Limit;
+    Action_Handler.Request_Dark_Check;
+    Action_Handler.Await_Dark_Completion (Result);
+    return Result;
+  end Check_First_Dark;
+
+
+  function Evaluate_Darks (Parameters : Acquisition_Parameters;
+                           Count      : Image.Number;
+                           Limit      : Dark_Level) return Dark_Result is
+    Result : Dark_Result;
   begin
     Show ("Evaluate Darks");
     The_Darks_Parameters := Parameters;
+    The_Darks_Count := Count;
+    The_Dark_Limit := Limit;
     Action_Handler.Evaluate_Darks;
     Log.Write ("Await Completion");
-    Action_Handler.Await_Completion;
-    Show ("Darks Evaluated");
-    if not Image.Cleared then
-      Show ("Image area not cleared !", Warning);
+    Action_Handler.Await_Dark_Completion (Result);
+    if Result.Status /= Dark_Stopped then
+      if Result.Status = Dark_Accepted then
+        Show ("Darks Evaluated");
+      end if;
+      if not Image.Cleared then
+        Show ("Image area not cleared !", Warning);
+      end if;
     end if;
+    return Result;
   end Evaluate_Darks;
 
 
@@ -229,19 +257,55 @@ package body Processor is
   end Flats_Available;
 
 
+  function Check_Dark_Level (Level : Dark_Level) return Dark_Result is
+  begin
+    if not Action_Handler.Dark_Check_Active then
+      return (others => <>);
+    end if;
+    Log.Write ("Dark mean:" & Level'image);
+    if Level > The_Dark_Limit then
+      Show ("Camera not covered", Warning);
+      return (Status => Dark_Too_Bright, Level => Level);
+    end if;
+    return (Status => Dark_Accepted, Level => Level);
+  end Check_Dark_Level;
+
+
+  procedure Verify_First_Dark is
+    Work_Area : constant String := Image.Siril_Work_Directory & "\cover";
+    Result    : Dark_Result;
+  begin
+    Show ("Check camera cover");
+    Directory.Create (Work_Area);
+    Session.Open;
+    Session.Change_Directory (Image.Collector_Directory);
+    Session.Convert_Dark (Destination => Work_Area);
+    Session.Load (Work_Area & "\dark_00001.fit");
+    Result := Check_Dark_Level (Session.Mean_Brightness);
+    Session.Close;
+    Action_Handler.Set_Dark_Complete (Result);
+  end Verify_First_Dark;
+
+
   procedure Generate_Darks is
     Darks_Work_Directory : constant String := Image.Darks_Work_Directory;
     Darks_Fit_Filename   : constant String := Darks_Filename (The_Darks_Parameters);
+    Result               : Dark_Result;
   begin
     User.Show ("Generate " & Darks_Fit_Filename);
     Session.Open (User.Show_Progress'unrestricted_access);
     Session.Change_Directory (Image.Collector_Directory);
     Session.Convert_Dark (Destination => Darks_Work_Directory);
     Session.Change_Directory (Darks_Work_Directory);
-    Session.Stack_Dark (Darks_Fit_Filename);
+    Result := Check_Dark_Level (Session.Maximum_Mean_Brightness (Sequence_Name => "dark",
+                                                                Work_Area     => Darks_Work_Directory,
+                                                                Count         => Positive(The_Darks_Count)));
+    if Result.Status = Dark_Accepted and then Action_Handler.Dark_Check_Active then
+      Session.Stack_Dark (Darks_Fit_Filename);
+      Log.Write ("Generated " & Darks_Fit_Filename);
+    end if;
     Session.Close;
-    Action_Handler.Set_Complete;
-    Log.Write ("Generated " & Darks_Fit_Filename);
+    Action_Handler.Set_Dark_Complete (Result);
   end Generate_Darks;
 
 
@@ -355,6 +419,8 @@ package body Processor is
       begin
         Action_Handler.Get (The_Action);
         case The_Action is
+        when Check_Dark =>
+          Verify_First_Dark;
         when Process_Darks =>
           Generate_Darks;
         when Process_Flats =>
@@ -398,12 +464,27 @@ package body Processor is
 
   protected body Action_Handler is
 
+    procedure Request_Dark_Check is
+    begin
+      if not Is_Failed and then not (The_Action in Shutdown | Stop) then
+        The_Action := Check_Dark;
+        Is_Waiting := False;
+        Is_Complete := False;
+        The_Dark_Result := (others => <>);
+      end if;
+    end Request_Dark_Check;
+
+
+    function Dark_Check_Active return Boolean is (The_Action in Check_Dark | Process_Darks);
+
+
     procedure Evaluate_Darks is
     begin
       if not Is_Failed and then not (The_Action in Shutdown | Stop) then
         The_Action := Process_Darks;
         Is_Waiting := False;
         Is_Complete := False;
+        The_Dark_Result := (others => <>);
       end if;
     end Evaluate_Darks;
 
@@ -453,6 +534,7 @@ package body Processor is
     procedure Set_Stop is
     begin
       if not Is_Failed then
+        The_Dark_Result := (others => <>);
         Is_Complete := True;
         Is_Waiting := False;
         The_Action := Stop;
@@ -493,6 +575,22 @@ package body Processor is
     begin
       Is_Complete := False;
     end Await_Completion;
+
+
+    procedure Set_Dark_Complete (Result : Dark_Result) is
+    begin
+      if The_Action in Check_Dark | Process_Darks then
+        The_Dark_Result := Result;
+        Is_Complete := True;
+      end if;
+    end Set_Dark_Complete;
+
+
+    entry Await_Dark_Completion (Result : out Dark_Result) when Is_Complete is
+    begin
+      Result := The_Dark_Result;
+      Is_Complete := False;
+    end Await_Dark_Completion;
 
 
     procedure Set_Stopped is

@@ -29,6 +29,7 @@ with Processor;
 with Renderer;
 with Sensitivity;
 with Space;
+with Text;
 with Traces;
 with Url_Names;
 with Units;
@@ -73,6 +74,7 @@ package body Collector is
 
   The_Processing      : Processing := Stopped;
   The_Dark_Parameters : Processor.Acquisition_Parameters;
+  The_Dark_Limit      : Processor.Dark_Level := Processor.Dark_Level'last;
 
   procedure Check (Item : Processing) is
   begin
@@ -249,6 +251,31 @@ package body Collector is
       end;
     end Get_Picture;
 
+    function Dark_Response (Result : Processor.Dark_Result;
+                            Final  : Boolean := False) return AWS.Response.Data is
+    begin
+      case Result.Status is
+      when Processor.Dark_Accepted =>
+        if Final then
+          The_Processing := Stopped;
+        end if;
+        return AWS.Response.Build (Content_Type => "text/plain",
+                                   Message_Body => Text.Trimmed (Result.Level'image),
+                                   Status_Code  => AWS.Messages.S200);
+      when Processor.Dark_Too_Bright =>
+        The_Processing := Stopped;
+        if not Final and then not Image.Cleared then
+          Log.Warning ("Dark work area not cleared.");
+        end if;
+        return AWS.Response.Build (Content_Type => "text/plain",
+                                   Message_Body => Url_Names.Response_Camera_Not_Covered,
+                                   Status_Code  => AWS.Messages.S409);
+      when Processor.Dark_Stopped =>
+        return AWS.Response.Acknowledge (AWS.Messages.S409, "Dark sequence stopped.");
+      end case;
+    end Dark_Response;
+
+
     function Processing_Failed return AWS.Response.Data is
     begin
       return AWS.Response.Build (Content_Type => "text/plain",
@@ -277,9 +304,20 @@ package body Collector is
     elsif URI = Url_Names.New_Darks then
       Check (Stopped);
       if Image.Cleared then
-        The_Dark_Parameters := Acquisition_Of (AWS.Status.Parameters (Request));
+        declare
+          P     : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
+          Limit : constant String := P.Get (Url_Names.Dark_Limit);
+        begin
+          The_Dark_Parameters := Acquisition_Of (P);
+          The_Dark_Limit := (if Limit = "" then Processor.Dark_Level'last
+                            else Processor.Dark_Level'value(Limit));
+        exception
+        when Constraint_Error | Exposure.Unknown | Sensitivity.Unknown =>
+          return AWS.Response.Acknowledge (AWS.Messages.S400, "Invalid dark parameters");
+        end;
         Log.Write ("New dark sequence");
         Log_Acquisition (The_Dark_Parameters);
+        Log.Write ("      - Dark limit:" & The_Dark_Limit'image);
         Image.Set (The_Dark_Parameters.Camera_Model);
         The_Processing := Darks;
         The_Index := 0;
@@ -326,7 +364,11 @@ package body Collector is
       The_Index := @ + 1;
       Get_Picture;
       case The_Processing is
-      when Darks | Flats =>
+      when Darks =>
+        if The_Index = 1 then
+          return Dark_Response (Processor.Check_First_Dark (The_Dark_Limit));
+        end if;
+      when Flats =>
         null;
       when Lights =>
         Processor.Set (The_Index);
@@ -340,9 +382,13 @@ package body Collector is
                                  Message_Body => "OK");
     elsif URI = Url_Names.Store_Darks then
       Check (Darks);
-      Processor.Evaluate_Darks (The_Dark_Parameters);
-      The_Processing := Stopped;
-      return AWS.Response.Acknowledge (AWS.Messages.S200, "OK");
+      if The_Index = 0 then
+        return AWS.Response.Acknowledge (AWS.Messages.S400, "No dark frames");
+      end if;
+      return Dark_Response (Processor.Evaluate_Darks (Parameters => The_Dark_Parameters,
+                                                      Count      => The_Index,
+                                                      Limit      => The_Dark_Limit),
+                            Final => True);
     elsif URI = Url_Names.Store_Flats then
       Processor.Evaluate_Flats (Flats_Filename);
       The_Processing := Stopped;

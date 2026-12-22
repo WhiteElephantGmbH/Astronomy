@@ -50,7 +50,20 @@ package Processor is
   function Flats_Available (Id             : String;
                             Report_Missing : Boolean := True) return Boolean;
 
-  procedure Evaluate_Darks (Parameters : Acquisition_Parameters);
+  subtype Dark_Level is Long_Float range 0.0 .. 1.0;
+
+  type Dark_Status is (Dark_Stopped, Dark_Accepted, Dark_Too_Bright);
+
+  type Dark_Result is record
+    Status : Dark_Status := Dark_Stopped;
+    Level  : Dark_Level := 0.0;
+  end record;
+
+  function Check_First_Dark (Limit : Dark_Level) return Dark_Result;
+
+  function Evaluate_Darks (Parameters : Acquisition_Parameters;
+                           Count      : Image.Number;
+                           Limit      : Dark_Level) return Dark_Result;
 
   procedure Evaluate_Flats (Filename : String);
 
