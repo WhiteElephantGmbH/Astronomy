@@ -16,6 +16,7 @@
 pragma Style_Astronomy;
 
 with Camera;
+with File;
 with Picture.Feeder;
 with Renderer;
 with Stellarium;
@@ -343,6 +344,17 @@ package body Acquisition is
     procedure Capture is
     begin
       if Requests.Can_Capture then
+        if Actual.Mode /= Darks and then Picture.Is_Simulated and then
+          not File.Exists (Picture.Simulated_Filename)
+        then
+          if Actual.Mode = Lights then
+            Log.Write ("End of simulation");
+            Cleanup;
+          else
+            Failed ("Not enough simulated flat pictures.");
+          end if;
+          return;
+        end if;
         Requests.Change_State (Capturing);
         Is_Capturing := True;
         Camera.Capture (Picture.Filename, Picture.Feeder.Taking_Exposure, Picture.Feeder.Taking_Sensitivity);

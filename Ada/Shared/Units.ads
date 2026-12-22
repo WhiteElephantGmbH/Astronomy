@@ -124,6 +124,8 @@ package Units is
   Tone_Delta : constant := 0.00001;
   type Tone is delta Tone_Delta range 0.0 .. 1.0 with Small => Tone_Delta;
 
+  type Dark_Level is new Tone;
+
   type Tones is record
     Shadows    : Tone;
     Midtones   : Tone;

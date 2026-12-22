@@ -74,7 +74,7 @@ package body Collector is
 
   The_Processing      : Processing := Stopped;
   The_Dark_Parameters : Processor.Acquisition_Parameters;
-  The_Dark_Limit      : Processor.Dark_Level := Processor.Dark_Level'last;
+  The_Dark_Limit      : Units.Dark_Level := Units.Dark_Level'last;
 
   procedure Check (Item : Processing) is
   begin
@@ -309,8 +309,8 @@ package body Collector is
           Limit : constant String := P.Get (Url_Names.Dark_Limit);
         begin
           The_Dark_Parameters := Acquisition_Of (P);
-          The_Dark_Limit := (if Limit = "" then Processor.Dark_Level'last
-                            else Processor.Dark_Level'value(Limit));
+          The_Dark_Limit := (if Limit = "" then Units.Dark_Level'last
+                            else Units.Dark_Level'value(Limit));
         exception
         when Constraint_Error | Exposure.Unknown | Sensitivity.Unknown =>
           return AWS.Response.Acknowledge (AWS.Messages.S400, "Invalid dark parameters");

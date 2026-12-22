@@ -56,20 +56,13 @@ package body Picture.Parameter is
       return Units.Picture_Count(Section.Value_Of (Key, Processor_Id, Minimum, Maximum));
     end Number_Of_Pictures;
 
-    function Dark_Limit_Of (Camera_Name : String) return Dark_Level is
+    function Dark_Limit_Of (Camera_Name : String) return Units.Dark_Level is
+      Image : constant String := Section.String_Of (Dark_Limit_Key, Camera_Name);
     begin
-      if not Section.Exists (Dark_Limit_Key) then
-        Log.Warning (Dark_Limit_Key & " not configured for " & Camera_Name);
-        return Dark_Level'last;
-      end if;
-      declare
-        Image : constant String := Section.String_Of (Dark_Limit_Key, Camera_Name);
-      begin
-        return Dark_Level'value(Image);
-      exception
-      when Constraint_Error =>
-        Error.Raise_With ("Incorrect " & Camera_Name & " " & Dark_Limit_Key & ": <" & Image & ">");
-      end;
+      return Units.Dark_Level'value(Image);
+    exception
+    when Constraint_Error =>
+      Error.Raise_With ("Incorrect " & Camera_Name & " " & Dark_Limit_Key & ": <" & Image & ">");
     end Dark_Limit_Of;
 
 

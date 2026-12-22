@@ -304,7 +304,7 @@ package body User.Viewer is
       Show_Progress (Picture.Parameter.Number_Of_Darks);
       Enable_Operation ("End", Perform_End_Taking'access);
     when Viewing =>
-      Show_Count ("Sent: 0");
+      Show_Count;
       Enable_Operation ("End", Perform_End_Taking'access);
     end case;
   end Define_Operation;
@@ -324,7 +324,7 @@ package body User.Viewer is
       when Taking_Flats | Taking_Darks =>
         Gui.Report_Progress (Progress_Bar, Extent => Count);
       when Viewing =>
-        Gui.Set_Text (Count_Box, "Sent: " & Text.Trimmed (Count'image));
+        Gui.Set_Text (Count_Box, (if Count = 0 then "" else "Sent: " & Text.Trimmed (Count'image)));
       when others =>
         return;
       end case;

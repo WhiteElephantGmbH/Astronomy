@@ -113,9 +113,9 @@ package body Processor is
 
   The_Darks_Parameters : Acquisition_Parameters;
   The_Darks_Count      : Image.Number;
-  The_Dark_Limit       : Dark_Level;
+  The_Dark_Limit       : Units.Dark_Level;
 
-  function Check_First_Dark (Limit : Dark_Level) return Dark_Result is
+  function Check_First_Dark (Limit : Units.Dark_Level) return Dark_Result is
     Result : Dark_Result;
   begin
     The_Dark_Limit := Limit;
@@ -127,7 +127,7 @@ package body Processor is
 
   function Evaluate_Darks (Parameters : Acquisition_Parameters;
                            Count      : Image.Number;
-                           Limit      : Dark_Level) return Dark_Result is
+                           Limit      : Units.Dark_Level) return Dark_Result is
     Result : Dark_Result;
   begin
     Show ("Evaluate Darks");
@@ -257,7 +257,9 @@ package body Processor is
   end Flats_Available;
 
 
-  function Check_Dark_Level (Level : Dark_Level) return Dark_Result is
+  function Check_Dark_Level (Brightness : Session.Brightness) return Dark_Result is
+    Level : constant Units.Dark_Level := Units.Dark_Level(Brightness);
+    use type Units.Dark_Level;
   begin
     if not Action_Handler.Dark_Check_Active then
       return (others => <>);
@@ -283,6 +285,9 @@ package body Processor is
     Session.Load (Work_Area & "\dark_00001.fit");
     Result := Check_Dark_Level (Session.Mean_Brightness);
     Session.Close;
+    if Result.Status = Dark_Accepted and then Action_Handler.Dark_Check_Active then
+      Show ("Camera cover OK - collecting darks");
+    end if;
     Action_Handler.Set_Dark_Complete (Result);
   end Verify_First_Dark;
 
