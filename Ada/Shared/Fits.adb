@@ -17,6 +17,8 @@ pragma Style_Astronomy;
 
 with Ada.Direct_IO;
 with Ada.IO_Exceptions;
+with Ada.Numerics.Generic_Real_Arrays;
+with Astro;
 with Exceptions;
 with Text;
 with Traces;
@@ -24,6 +26,10 @@ with Traces;
 package body Fits is
 
   package Log is new Traces ("Fits");
+
+  package Numeric is new Ada.Numerics.Generic_Real_Arrays (Angle.Degrees);
+
+  subtype Matrix is Numeric.Real_Matrix (1 .. 2, 1 .. 2);
 
   subtype Card is String(1 .. 80);
 
@@ -37,6 +43,14 @@ package body Fits is
   Undefined_Date : constant Time.JD := Time.JD'first;
 
   The_Mid_Exposer_Date : Time.JD := Undefined_Date;
+
+  type Plate_Field is (Ra, Dec, Equinox, Cdelt1, Cdelt2, Pc1_1, Pc1_2, Pc2_1, Pc2_2);
+  type Plate_Values is array (Plate_Field) of Angle.Degrees;
+
+  Undefined_Field : constant Angle.Degrees := Angle.Degrees'last;
+
+  The_Plate_Values : Plate_Values := [others => Undefined_Field];
+  The_Plate_Solved : Boolean := False;
 
   function Read_Header (Filename : String) return Boolean is
 
@@ -63,13 +77,14 @@ package body Fits is
       return False;
     end Opened_File;
 
-    Id_Size    : constant := 8;
-    Value_Size : constant := 20;
+    Id_Size : constant := 8;
 
   begin -- Read_Header
     The_Axis_Elements_1 := Undefined;
     The_Axis_Elements_2 := Undefined;
     The_Mid_Exposer_Date := Undefined_Date;
+    The_Plate_Values := [others => Undefined_Field];
+    The_Plate_Solved := False;
     if not Opened_File then
       return False;
     end if;
@@ -81,6 +96,8 @@ package body Fits is
       begin
         if Id = "END" then
           exit Header;
+        elsif Has_Header and then Id in "" | "COMMENT" | "HISTORY" then
+          null;
         elsif The_Card(The_Card'first + Id_Size) /= '=' then
           if Has_Header then
             Log.Error ("Missing '=' after " & Id);
@@ -109,9 +126,19 @@ package body Fits is
               return Index;
             end Last;
 
+            function Value_Last return Positive is
+            begin
+              for Index in First .. The_Card'last loop
+                if The_Card(Index) = '/' then
+                  return Index - 1;
+                end if;
+              end loop;
+              return The_Card'last;
+            end Value_Last;
+
             Value : constant String := (if The_Card(First) = '''
                                         then The_Card(First + 1 .. Last - 1)
-                                        else Text.Trimmed (The_Card(First .. First + Value_Size - 1)));
+                                        else Text.Trimmed (The_Card(First .. Value_Last)));
           begin
             if not Has_Header then
               if Id = "SIMPLE" and then Value = "T" then
@@ -120,6 +147,18 @@ package body Fits is
               else
                 exit Header;
               end if;
+            elsif Id = "PLTSOLVD" then
+              The_Plate_Solved := Value = "T";
+            elsif Id in "RA" | "DEC" | "EQUINOX" | "CDELT1" | "CDELT2" |
+                        "PC1_1" | "PC1_2" | "PC2_1" | "PC2_2" then
+              declare
+                Field : constant Plate_Field := Plate_Field'value(Id);
+              begin
+                The_Plate_Values(Field) := Angle.Degrees'value(Value);
+              exception
+              when Constraint_Error =>
+                The_Plate_Values(Field) := Undefined_Field;
+              end;
             elsif Id = "INSTRUME" then
               Log.Write ("Instrument: " & Value);
             elsif Id = "NAXIS1" then
@@ -149,13 +188,52 @@ package body Fits is
       end;
     end loop Header;
     Fits_Io.Close (The_File);
+    if not Has_Header then
+      The_Plate_Solved := False;
+    end if;
     return Has_Header;
   exception
   when Item: others =>
     Log.Termination (Item);
-    Fits_Io.Close (The_File);
+    The_Plate_Solved := False;
+    if Fits_Io.Is_Open (The_File) then
+      Fits_Io.Close (The_File);
+    end if;
     return False;
   end Read_Header;
+
+
+  function Plate_Solution return Plate_Information is
+    use type Angle.Degrees;
+  begin
+    if not The_Plate_Solved or else
+      (for some Value of The_Plate_Values => Value = Undefined_Field)
+    then
+      return (others => <>);
+    end if;
+    if The_Plate_Values(Equinox) /= 2000.0 then
+      return (others => <>);
+    end if;
+    declare
+      use type Matrix;
+
+      CDELT : constant Matrix := [[The_Plate_Values(Cdelt1), 0.0],
+                                  [0.0, The_Plate_Values(Cdelt2)]];
+
+      PC : constant Matrix := [[The_Plate_Values(Pc1_1), The_Plate_Values(Pc1_2)],
+                               [The_Plate_Values(Pc2_1), The_Plate_Values(Pc2_2)]];
+
+      CD : constant Matrix := CDELT * PC;
+    begin
+      if Numeric.Determinant (CD) = 0.0 then
+        return (others => <>);
+      end if;
+      return (Available => True,
+              Ra        => The_Plate_Values(Ra),
+              Dec       => The_Plate_Values(Dec),
+              Rotation  => Units.Rotation(Astro.MATLIB.ATN2 (-CD(1,2), CD(2,2))));
+    end;
+  end Plate_Solution;
 
 
   function Is_Landscape return Boolean is

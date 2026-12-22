@@ -97,14 +97,26 @@ package body Siril is
   end Convert_Light;
 
 
-  procedure Calibrate_Light (Dark : String;
-                             Flat : String) is
+  First_Light_Filename : constant String := "light_00001.fit";
+  Calibrated_Prefix    : constant String := "pp_";
+
+  procedure Calibrate_Light (Dark         : String;
+                             Flat         : String;
+                             Single_Image : Boolean := False) is
+    Command : constant String := (if Single_Image then "calibrate_single " & First_Light_Filename
+                                                   else "calibrate light");
   begin
     Check_File (Dark);
     Check_File (Flat);
-    SI.Execute ("calibrate light -dark=" & Dark & " -flat=" & Flat
-              & " -cc=dark 3 3 -equalize_cfa -debayer -prefix=pp_");
+    SI.Execute (Command & " -dark=" & Dark & " -flat=" & Flat
+              & " -cc=dark 3 3 -equalize_cfa -debayer -prefix=" & Calibrated_Prefix);
   end Calibrate_Light;
+
+
+  procedure Load_First_Light is
+  begin
+    SI.Execute ("load " & Calibrated_Prefix & First_Light_Filename);
+  end Load_First_Light;
 
 
   procedure Register_Light is

@@ -17,6 +17,7 @@ pragma Style_Astronomy;
 
 with Distributor;
 with File;
+with Fits;
 with Renderer;
 with Siril;
 with Siril_Interface;
@@ -30,7 +31,7 @@ package body Processor is
   package SI is new Siril_Interface ("processor");
   package Session is new Siril (SI);
 
-  type Action is (Process_Darks, Process_Flats, Start_Light_Sequence, Show_First, Processing, Stop, Shutdown);
+  type Action is (Process_Darks, Process_Flats, Start_Light_Sequence, Processing, Stop, Shutdown);
 
 
   protected Action_Handler is
@@ -261,28 +262,33 @@ package body Processor is
 
 
   Picture_Name  : constant String := Image.Picture_Name;
-  Jpeg_Filename : constant String := Image.Jpeg_Filename;
   Fits_Filename : constant String := Image.Fits_Filename;
 
 
-  procedure Generate_First_Jpeg is
+  procedure Log_Plate_Solution is
+    use type Units.Rotation;
   begin
-    File.Delete (Jpeg_Filename);
-    Session.Open;
-    Session.Load (Image.First_LIGHT_Filename);
-    Session.Auto_Stretch;
-    Session.Change_Directory (Work_Directory);
-    Session.Save_Jpeg (Picture_Name);
-    Session.Close;
-    User.Show ("Generated first picture");
-  exception
-  when Session.Not_Enough_Stars | Session.Plate_Solving_Failed =>
-    Session.Close;
-    raise;
-  end Generate_First_Jpeg;
+    if Fits.Read_Header (Fits_Filename) then
+      declare
+        Solution : constant Fits.Plate_Information := Fits.Plate_Solution;
+      begin
+        if Solution.Available then
+          Log.Write ("FITS plate solution: " & Space.Image_Of (Space.Direction_Of (Ra  => Solution.Ra,
+                                                                                Dec => Solution.Dec)));
+          Log.Write ("FITS rotation (ASTAP convention):" & Solution.Rotation'image);
+          Log.Write ("FITS rotation (+180):" & Units.Rotation'image(Solution.Rotation + 180.0));
+        else
+          Log.Warning ("FITS plate solution not available");
+        end if;
+      end;
+    else
+      Log.Warning ("Cannot read FITS header");
+    end if;
+  end Log_Plate_Solution;
 
 
-  function Generated_Fits return Boolean is
+  function Generated_Fits (Collected_Count : Image.Count) return Boolean is
+    use type Image.Count;
 
     Source_Directory : constant String := Image.Siril_LIGHT_Directory;
     Lights_Directory : constant String := Work_Directory & "\lights";
@@ -309,11 +315,16 @@ package body Processor is
       Session.Convert_Light (Destination => Lights_Directory);
       Session.Change_Directory (Lights_Directory);
 
-      Session.Calibrate_Light (Dark => Darks_Stacked_Fit,
-                             Flat => Flats_Stacked_Fit);
-      Session.Register_Light;
-      Session.Stack_Light;
-      Session.Load_Stacked_Light;
+      Session.Calibrate_Light (Dark         => Darks_Stacked_Fit,
+                              Flat         => Flats_Stacked_Fit,
+                              Single_Image => Collected_Count = 1);
+      if Collected_Count = 1 then
+        Session.Load_First_Light;
+      else
+        Session.Register_Light;
+        Session.Stack_Light;
+        Session.Load_Stacked_Light;
+      end if;
 
       Session.Plate_Solve (The_Light_Parameters.Target, Telescope_Focal_Length, Camera_Pixel_Size);
 
@@ -323,6 +334,7 @@ package body Processor is
       Session.Change_Directory ("..");
       Session.Save_Fits (Picture_Name);
       Session.Close;
+      Log_Plate_Solution;
       User.Show ("Generated new picture");
       return True;
     end if;
@@ -351,15 +363,12 @@ package body Processor is
           Generate_Flats;
         when Start_Light_Sequence =>
           Collected_Count := 0;
-        when Show_First =>
-          Generate_First_Jpeg;
-          Distributor.Send_Jpeg (Jpeg_Filename, Processed => False);
         when Processing =>
           Processed_Count := Collected_Count + 1;
           Action_Handler.Get_Collected (Collected_Count);
           Image.Move (Processed_Count, Collected_Count);
           User.Show ("Process 1 .." & Collected_Count'image);
-          if Generated_Fits then
+          if Generated_Fits (Collected_Count) then
             Renderer.New_Picture;
           end if;
         when Stop =>
@@ -427,11 +436,7 @@ package body Processor is
     begin
       if not Is_Failed and then not (The_Action in Shutdown | Stop) then
         The_Collected_Count := The_Index;
-        if The_Collected_Count = 1 then
-          The_Action := Show_First;
-        else
-          The_Action := Processing;
-        end if;
+        The_Action := Processing;
         Is_Waiting := The_Collected_Count = 0 or else The_Collected_Count <= The_Processed_Count;
       end if;
     end Set_Collected;
@@ -441,6 +446,9 @@ package body Processor is
     begin
       The_Processed_Count := The_Collected_Count;
       The_Index := The_Collected_Count;
+      if The_Action = Processing then
+        Is_Waiting := True;
+      end if;
     end Get_Collected;
 
 

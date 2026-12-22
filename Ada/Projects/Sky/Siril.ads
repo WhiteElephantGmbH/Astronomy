@@ -59,10 +59,14 @@ package Siril is
   -- Converts the light images to FITS files.
   -- raises Name_Error if the destination directory does not exist
 
-  procedure Calibrate_Light (Dark : String;
-                             Flat : String);
+  procedure Calibrate_Light (Dark         : String;
+                             Flat         : String;
+                             Single_Image : Boolean := False);
   -- Calibrates the light images using the specified dark and flat masters.
   -- raises Name_Error Dark or Flat files do not exist
+
+  procedure Load_First_Light;
+  -- Loads the calibrated first light image.
 
   procedure Register_Light;
   -- Registers the calibrated light images.
