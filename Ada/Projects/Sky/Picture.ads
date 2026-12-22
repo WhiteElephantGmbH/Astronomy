@@ -20,6 +20,7 @@ with Angle;
 with Astap;
 with Earth;
 with Exif;
+with Fits;
 with Name;
 with Space;
 with Time;
@@ -90,9 +91,10 @@ package Picture is
 
   function Processing_Enabled return Boolean;
 
-  type Image_Handler is access procedure (Data      : Ada.Streams.Stream_Element_Array;
-                                          Sequence  : Units.Sequence_Number;
-                                          Processed : Boolean);
+  type Image_Handler is access procedure (Data        : Ada.Streams.Stream_Element_Array;
+                                          Sequence    : Units.Sequence_Number;
+                                          Processed   : Boolean;
+                                          Information : Fits.Plate_Information);
 
   procedure Start_Receiving (Handler : not null Image_Handler);
 

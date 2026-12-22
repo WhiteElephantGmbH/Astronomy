@@ -40,6 +40,10 @@ package body Renderer is
 
     procedure Request_Sequence (Rendering : Units.Rendering);
 
+    procedure Request_Picture (Information : Fits.Plate_Information);
+
+    function Plate_Solution return Fits.Plate_Information;
+
     procedure Store (Rendering : Units.Rendering);
 
     procedure Request (Item : Action);
@@ -61,6 +65,8 @@ package body Renderer is
     The_Rendering  : Units.Rendering := (Seq => 0,
                                          Ton => (0.00016, 0.00018, 1.0),
                                          Sat => (0.9, 1.0));
+    Pending_Information : Fits.Plate_Information;
+
     Is_Changed     : Boolean := False;
     Is_Pending     : Boolean := False;
     Is_Complete    : Boolean := False;
@@ -78,14 +84,26 @@ package body Renderer is
     end Request_Sequence;
 
 
+    procedure Request_Picture (Information : Fits.Plate_Information) is
+    begin
+      Request (Copy_Picture);
+      Pending_Information := Information;
+    end Request_Picture;
+
+
+    function Plate_Solution return Fits.Plate_Information is (Pending_Information);
+
+
     procedure Store (Rendering : Units.Rendering) is
-      use type Units.Rendering;
+      use type Units.Tones;
+      use type Units.Saturation;
       use type Units.Sequence_Number;
     begin
       if not Is_Failed and then Rendering.Seq = The_Rendering.Seq
-        and then Rendering /= The_Rendering
+        and then (Rendering.Ton /= The_Rendering.Ton or Rendering.Sat /= The_Rendering.Sat)
       then
-        The_Rendering := Rendering;
+        The_Rendering.Ton := Rendering.Ton;
+        The_Rendering.Sat := Rendering.Sat;
         Is_Changed := True;
       end if;
     end Store;
@@ -186,9 +204,9 @@ package body Renderer is
   end Failed;
 
 
-  procedure New_Picture is
+  procedure New_Picture (Information : Fits.Plate_Information) is
   begin
-    Action_Handler.Request (Copy_Picture);
+    Action_Handler.Request_Picture (Information);
     Await_Action;
   end New_Picture;
 
@@ -227,6 +245,7 @@ package body Renderer is
     The_Action     : Action;
 
     Picture_Available : Boolean := False;
+    The_Information   : Fits.Plate_Information;
 
     procedure Generate_Jpeg is
     begin
@@ -248,7 +267,9 @@ package body Renderer is
     procedure Send_Jpeg is
     begin
       if Picture_Available then
-        Distributor.Send_Jpeg (Image.Renderer_Jpeg_Filename, Processed => True);
+        Distributor.Send_Jpeg (Image.Renderer_Jpeg_Filename,
+                               Processed   => True,
+                               Information => The_Information);
       end if;
     end Send_Jpeg;
 
@@ -259,9 +280,15 @@ package body Renderer is
       case The_Action is
       when Start_Sequence =>
         Picture_Available := False;
+        The_Information := (others => <>);
         Action_Handler.Set_Complete;
       when Copy_Picture =>
         Picture_Available := Image.Copied_Fits;
+        if Picture_Available then
+          The_Information := Action_Handler.Plate_Solution;
+        else
+          The_Information := (others => <>);
+        end if;
         Action_Handler.Set_Complete;
         Generate_Jpeg;
         Send_Jpeg;

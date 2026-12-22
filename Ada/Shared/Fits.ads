@@ -25,16 +25,16 @@ package Fits is
 
   type Plate_Information is record
     Available : Boolean := False;
-    Ra         : Angle.Degrees := 0.0;
-    Dec        : Angle.Degrees := 0.0;
-    Rotation   : Units.Rotation := 0.0; -- ASTAP convention, without Stellarium's adjustment
+    Ra        : Angle.Degrees := 0.0;
+    Dec       : Angle.Degrees := 0.0;
+    Rotation  : Units.Rotation := 0.0; -- ASTAP convention, without Stellarium's adjustment
   end record;
 
   function Read_Header (Filename : String) return Boolean;
 
   function Plate_Solution return Plate_Information;
   -- Read_Header must have been called
-  
+
   function Is_Landscape return Boolean;
   -- Read_Header must have been called
 

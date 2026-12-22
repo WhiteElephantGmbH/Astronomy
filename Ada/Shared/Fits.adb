@@ -45,6 +45,7 @@ package body Fits is
   The_Mid_Exposer_Date : Time.JD := Undefined_Date;
 
   type Plate_Field is (Ra, Dec, Equinox, Cdelt1, Cdelt2, Pc1_1, Pc1_2, Pc2_1, Pc2_2);
+
   type Plate_Values is array (Plate_Field) of Angle.Degrees;
 
   Undefined_Field : constant Angle.Degrees := Angle.Degrees'last;

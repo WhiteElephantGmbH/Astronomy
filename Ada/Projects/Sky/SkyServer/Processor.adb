@@ -265,8 +265,7 @@ package body Processor is
   Fits_Filename : constant String := Image.Fits_Filename;
 
 
-  procedure Log_Plate_Solution is
-    use type Units.Rotation;
+  function Plate_Solution return Fits.Plate_Information is
   begin
     if Fits.Read_Header (Fits_Filename) then
       declare
@@ -274,17 +273,17 @@ package body Processor is
       begin
         if Solution.Available then
           Log.Write ("FITS plate solution: " & Space.Image_Of (Space.Direction_Of (Ra  => Solution.Ra,
-                                                                                Dec => Solution.Dec)));
-          Log.Write ("FITS rotation (ASTAP convention):" & Solution.Rotation'image);
-          Log.Write ("FITS rotation (+180):" & Units.Rotation'image(Solution.Rotation + 180.0));
+                                                                                   Dec => Solution.Dec)));
+          Log.Write ("FITS rotation:" & Solution.Rotation'image);
         else
           Log.Warning ("FITS plate solution not available");
         end if;
+        return Solution;
       end;
-    else
-      Log.Warning ("Cannot read FITS header");
     end if;
-  end Log_Plate_Solution;
+    Log.Warning ("Cannot read FITS header");
+    return (others => <>);
+  end Plate_Solution;
 
 
   function Generated_Fits (Collected_Count : Image.Count) return Boolean is
@@ -334,7 +333,6 @@ package body Processor is
       Session.Change_Directory ("..");
       Session.Save_Fits (Picture_Name);
       Session.Close;
-      Log_Plate_Solution;
       User.Show ("Generated new picture");
       return True;
     end if;
@@ -369,7 +367,7 @@ package body Processor is
           Image.Move (Processed_Count, Collected_Count);
           User.Show ("Process 1 .." & Collected_Count'image);
           if Generated_Fits (Collected_Count) then
-            Renderer.New_Picture;
+            Renderer.New_Picture (Plate_Solution);
           end if;
         when Stop =>
           Processed_Count := 0;

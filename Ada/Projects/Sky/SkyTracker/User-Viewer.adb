@@ -20,6 +20,7 @@ with Lexicon;
 with Picture.Feeder;
 with Picture.Parameter;
 with Renderer;
+with Space;
 with Stellarium;
 with Text;
 
@@ -625,12 +626,18 @@ package body User.Viewer is
   end Update;
 
 
-  procedure Show_Picture (Data      : Ada.Streams.Stream_Element_Array;
-                          Sequence  : Units.Sequence_Number;
-                          Processed : Boolean) is
+  procedure Show_Picture (Data        : Ada.Streams.Stream_Element_Array;
+                          Sequence    : Units.Sequence_Number;
+                          Processed   : Boolean;
+                          Information : Fits.Plate_Information) is
   begin
     if Renderer.Is_Current (Sequence) then
       Gui.Show (Picture_Window, Data);
+      if Information.Available then
+        Log.Write ("Received plate solution: " & Space.Image_Of (Space.Direction_Of (Ra  => Information.Ra,
+                                                                                     Dec => Information.Dec)));
+        Log.Write ("Received plate rotation:" & Information.Rotation'image);
+      end if;
       if Processed then
         Renderer.Set_Received (Sequence);
       end if;

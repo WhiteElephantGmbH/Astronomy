@@ -24,7 +24,7 @@ package body Siril is
   procedure Open (Progress : Progress_Handler := null) is
   begin
     SI.Open (Progress);
-    SI.Execute ("requires 1.4.4");
+    SI.Execute ("requires 1.4.6");
   end Open;
 
 

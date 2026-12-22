@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Fits;
 with Network;
 with Units;
 
@@ -24,7 +25,8 @@ package Distributor is
                              Port     : Network.Port_Number;
                              Sequence : Units.Sequence_Number);
 
-  procedure Send_Jpeg (Filename  : String;
-                       Processed : Boolean);
+  procedure Send_Jpeg (Filename    : String;
+                       Processed   : Boolean;
+                       Information : Fits.Plate_Information);
 
 end Distributor;

@@ -73,7 +73,7 @@ package body Space is
 
   function Image_Of (The_Direction : Direction) return String is
   begin
-    return "- Ra: " & Ra_Image_Of (The_Direction) & " - Dec: " & Dec_Image_Of (The_Direction);
+    return "Ra: " & Ra_Image_Of (The_Direction) & " - Dec: " & Dec_Image_Of (The_Direction);
   end Image_Of;
 
 

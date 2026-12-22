@@ -55,6 +55,7 @@ package Url_Names is
 
   Sequence   : constant String := "sequence";
   Processed  : constant String := "processed";
+  Rotation   : constant String := "rotation";
   Shadows    : constant String := "shadows";
   Midtones   : constant String := "midtones";
   Highlights : constant String := "highlights";

@@ -19,6 +19,7 @@ with Ada.Streams.Stream_IO;
 with Ada.Unchecked_Deallocation;
 with AWS.Client;
 with AWS.Messages;
+with AWS.Parameters;
 with AWS.Response;
 with Text;
 with Traces;
@@ -40,15 +41,16 @@ package body Distributor is
   procedure Free is new Ada.Unchecked_Deallocation (Data_Array, Data_Ptr);
 
   The_Receiver_URL : Text.String;
+  The_Sequence     : Units.Sequence_Number := 0;
 
 
   procedure Define_Receiver (Address  : Network.Ip_Address;
                              Port     : Network.Port_Number;
                              Sequence : Units.Sequence_Number) is
   begin
-    The_Receiver_URL := ["http://" & Network.Image_Of (Address) & ':' & Network.Image_Of (Port) & Url_Names.Image
-                         & "?" & Url_Names.Sequence & "=" & Text.Trimmed(Sequence'image)];
-    Log.Write ("Receiver: " & The_Receiver_URL.S);
+    The_Receiver_URL := ["http://" & Network.Image_Of (Address) & ':' & Network.Image_Of (Port) & Url_Names.Image];
+    The_Sequence := Sequence;
+    Log.Write ("Receiver: " & The_Receiver_URL.S & "?" & Url_Names.Sequence & "=" & Text.Trimmed(Sequence'image));
   end Define_Receiver;
 
 
@@ -61,14 +63,23 @@ package body Distributor is
   end Check;
 
 
-  procedure Send_Jpeg (Filename  : String;
-                       Processed : Boolean) is
+  procedure Send_Jpeg (Filename    : String;
+                       Processed   : Boolean;
+                       Information : Fits.Plate_Information) is
+    P        : AWS.Parameters.List;
     The_File : SIO.File_Type;
     Data     : Data_Ptr;
     Last     : Data_Offset;
   begin
     if The_Receiver_URL.S = "" then
       raise Program_Error;
+    end if;
+    P.Add (Url_Names.Sequence, Text.Trimmed(The_Sequence'image));
+    P.Add (Url_Names.Processed, Processed'image);
+    if Information.Available then
+      P.Add (Url_Names.Ra, Text.Trimmed(Information.Ra'image));
+      P.Add (Url_Names.Dec, Text.Trimmed(Information.Dec'image));
+      P.Add (Url_Names.Rotation, Text.Trimmed(Information.Rotation'image));
     end if;
     SIO.Open (The_File, SIO.In_File, Filename);
     Data := new Data_Array (1 .. Data_Offset(SIO.Size (The_File)));
@@ -77,7 +88,7 @@ package body Distributor is
     if Last /= Data'last then
       raise Program_Error with "Incomplete JPEG file read";
     end if;
-    Check (AWS.Client.Post (URL          => The_Receiver_URL.S & "&" & Url_Names.Processed & "=" & Processed'image,
+    Check (AWS.Client.Post (URL          => The_Receiver_URL.S & P.URI_Format,
                             Data         => Data.all,
                             Content_Type => "image/jpeg"));
     Free (Data);

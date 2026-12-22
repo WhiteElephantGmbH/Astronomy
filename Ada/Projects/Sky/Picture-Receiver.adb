@@ -36,6 +36,21 @@ package body Picture.Receiver is
   Is_Started : Boolean := False;
 
 
+  function Plate_Information_Of (P : AWS.Parameters.List) return Fits.Plate_Information is
+    Ra_Image       : constant String := P.Get (Url_Names.Ra);
+    Dec_Image      : constant String := P.Get (Url_Names.Dec);
+    Rotation_Image : constant String := P.Get (Url_Names.Rotation);
+  begin
+    if Ra_Image = "" and Dec_Image = "" and Rotation_Image = "" then
+      return (others => <>);
+    end if;
+    return (Available => True,
+            Ra        => Angle.Degrees'value(Ra_Image),
+            Dec       => Angle.Degrees'value(Dec_Image),
+            Rotation  => Units.Rotation'value(Rotation_Image));
+  end Plate_Information_Of;
+
+
   function Callback (Request : AWS.Status.Data) return AWS.Response.Data is
     use type AWS.Status.Request_Method;
     use type Ada.Streams.Stream_Element_Offset;
@@ -54,19 +69,27 @@ package body Picture.Receiver is
       return AWS.Response.Acknowledge (AWS.Messages.S400, "Empty JPEG");
     end if;
     declare
-      P         : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
-      Sequence  : constant String := P.Get (Url_Names.Sequence);
-      Number    : constant Sequence_Number := (if Sequence = "" then 0 else Sequence_Number'value(Sequence));
-      Processed : constant Boolean := P.Get (Url_Names.Processed) = "TRUE";
-      The_Data  : Data_Ptr := new Ada.Streams.Stream_Element_Array (1 .. AWS.Status.Binary_Size (Request));
-      The_Last  : Ada.Streams.Stream_Element_Offset;
+      P           : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
+      Sequence    : constant String := P.Get (Url_Names.Sequence);
+      Number      : constant Sequence_Number := (if Sequence = "" then 0 else Sequence_Number'value(Sequence));
+      Processed   : constant Boolean := P.Get (Url_Names.Processed) = "TRUE";
+      Information : Fits.Plate_Information;
+      The_Data    : Data_Ptr;
+      The_Last    : Ada.Streams.Stream_Element_Offset;
     begin
+      begin
+        Information := Plate_Information_Of (P);
+      exception
+      when Constraint_Error =>
+        return AWS.Response.Acknowledge (AWS.Messages.S400, "Invalid plate information");
+      end;
+      The_Data := new Ada.Streams.Stream_Element_Array (1 .. AWS.Status.Binary_Size (Request));
       AWS.Status.Reset_Body_Index (Request);
       AWS.Status.Read_Body (Request, The_Data.all, The_Last);
       if The_Last /= The_Data'last then
         raise Program_Error;
       end if;
-      Show_Image (The_Data.all, Number, Processed);
+      Show_Image (The_Data.all, Number, Processed, Information);
       Free (The_Data);
       Log.Write ("Received JPEG");
     exception

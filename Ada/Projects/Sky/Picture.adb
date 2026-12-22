@@ -19,7 +19,6 @@ with Ada.Calendar;
 with Astro;
 with Camera;
 with File;
-with Fits;
 with Picture.Receiver;
 with Stellarium;
 with Site;
