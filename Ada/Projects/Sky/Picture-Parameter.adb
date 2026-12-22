@@ -36,6 +36,7 @@ package body Picture.Parameter is
 
   Exposure_Times_Key : constant String := "Exposure Times";
   Sensitivities_Key  : constant String := "Sensitivities";
+  Dark_Limit_Key     : constant String := "Dark Limit";
 
   The_Options : array (Units.Camera_Model) of Camera_Options;
 
@@ -55,6 +56,23 @@ package body Picture.Parameter is
       return Units.Picture_Count(Section.Value_Of (Key, Processor_Id, Minimum, Maximum));
     end Number_Of_Pictures;
 
+    function Dark_Limit_Of (Camera_Name : String) return Dark_Level is
+    begin
+      if not Section.Exists (Dark_Limit_Key) then
+        Log.Warning (Dark_Limit_Key & " not configured for " & Camera_Name);
+        return Dark_Level'last;
+      end if;
+      declare
+        Image : constant String := Section.String_Of (Dark_Limit_Key, Camera_Name);
+      begin
+        return Dark_Level'value(Image);
+      exception
+      when Constraint_Error =>
+        Error.Raise_With ("Incorrect " & Camera_Name & " " & Dark_Limit_Key & ": <" & Image & ">");
+      end;
+    end Dark_Limit_Of;
+
+
     procedure Read_Camera_Options is
     begin
       for Model in Units.Known_Camera_Model loop
@@ -64,7 +82,8 @@ package body Picture.Parameter is
           Section.Set (Configuration.Handle_For (Handle, Camera_Name));
           if Section.Exists then
             The_Options(Model) := (new Exposure.List'(Section.Exposures_Of (Exposure_Times_Key, Camera_Name)),
-                                   new Sensitivity.List'(Section.Sensitivities_Of (Sensitivities_Key, Camera_Name)));
+                                   new Sensitivity.List'(Section.Sensitivities_Of (Sensitivities_Key, Camera_Name)),
+                                   Dark_Limit_Of (Camera_Name));
             declare
               Exposures     : Exposure.List renames The_Options(Model).Exposure_Times.all;
               Sensitivities : Sensitivity.List renames The_Options(Model).Sensitivities.all;
@@ -136,6 +155,7 @@ package body Picture.Parameter is
     Put ("[" & Units.Image_Of (Units.Canon_Eos_6D) & "]");
     Put (Exposure_Times_Key & " = 10, 30, 60.0");
     Put (Sensitivities_Key & "  = 800, 1600, 6400");
+    Put (Dark_Limit_Key & "     = 0.05");
   end Defaults;
 
 end Picture.Parameter;

@@ -21,6 +21,7 @@ with AWS.Messages;
 with AWS.Parameters;
 with AWS.Response;
 with Camera;
+with Picture.Parameter;
 with Stellarium;
 with Text;
 with Url_Names;
@@ -145,6 +146,11 @@ package body Picture.Feeder is
     elsif Status in AWS.Messages.S409 and then AWS.Response.Message_Body (Result) = Response_No_Master_Flat then
       Log.Warning (Response_No_Master_Flat);
       raise Flats_Not_Available;
+    elsif Status in AWS.Messages.S409 and then
+      AWS.Response.Message_Body (Result) = Url_Names.Response_Camera_Not_Covered
+    then
+      Log.Warning (Url_Names.Response_Camera_Not_Covered);
+      raise Camera_Not_Covered;
     elsif not (Status in AWS.Messages.Success) then
       Log.Error ("Status:" & Status'image);
       if Status in AWS.Messages.S503 and then AWS.Response.Message_Body (Result) = "Picture processing failed." then
@@ -328,6 +334,7 @@ package body Picture.Feeder is
     The_Pictures_To_Send := The_Number_Of_Darks;
     Define_Parameters_For (Target, Target_Direction);
     Add_Acquisition_Parameters (P);
+    P.Add (Url_Names.Dark_Limit, Text.Trimmed (Parameter.Options_For (The_Camera_Model).Dark_Limit'image));
     declare
       Url : constant String := Base_URL & Url_Names.New_Darks & P.URI_Format;
     begin
@@ -359,6 +366,10 @@ package body Picture.Feeder is
     when others =>
       raise Program_Error;
     end case;
+  exception
+  when Camera_Not_Covered =>
+    The_Sequence_Type := Start;
+    raise;
   end Taking_Next_Dark_Was_Last;
 
 

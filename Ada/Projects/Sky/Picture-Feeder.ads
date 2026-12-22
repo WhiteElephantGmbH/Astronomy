@@ -33,6 +33,8 @@ package Picture.Feeder is
 
   function Taking_Next_Flat_Was_Last return Boolean;
 
+  Camera_Not_Covered : exception;
+
   procedure Start_Taking_Darks (Target           : Name.Id;
                                 Target_Direction : Space.Direction);
 

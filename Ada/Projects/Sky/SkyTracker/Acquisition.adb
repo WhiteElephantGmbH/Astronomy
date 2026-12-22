@@ -440,6 +440,8 @@ package body Acquisition is
         Failed (Url_Names.Response_Flat_Not_Available, Abort_Rendering => True);
       when Picture.Darks_Not_Available =>
         Failed (Url_Names.Response_Dark_Not_Available, Abort_Rendering => True);
+      when Picture.Feeder.Camera_Not_Covered =>
+        Failed (Url_Names.Response_Camera_Not_Covered);
       when Picture.Acquisition_Not_Configured =>
         Failed ("Acquisition parameters not configured.", Abort_Rendering => True);
       end;

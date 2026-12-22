@@ -24,9 +24,12 @@ package Picture.Parameter is
 
   procedure Define (Handle : Configuration.File_Handle);
 
+  subtype Dark_Level is Long_Float range 0.0 .. 1.0;
+
   type Camera_Options is record
     Exposure_Times : access Exposure.List;
     Sensitivities  : access Sensitivity.List;
+    Dark_Limit     : Dark_Level := Dark_Level'last;
   end record;
 
   function Options_For (Model : Units.Camera_Model) return Camera_Options;
