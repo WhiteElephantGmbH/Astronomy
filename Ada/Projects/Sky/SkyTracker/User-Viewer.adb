@@ -15,12 +15,12 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition;
 with Camera;
 with Lexicon;
 with Picture.Feeder;
 with Picture.Parameter;
 with Renderer;
-with Space;
 with Stellarium;
 with Text;
 
@@ -633,11 +633,7 @@ package body User.Viewer is
   begin
     if Renderer.Is_Current (Sequence) then
       Gui.Show (Picture_Window, Data);
-      if Information.Available then
-        Log.Write ("Received plate solution: " & Space.Image_Of (Space.Direction_Of (Ra  => Information.Ra,
-                                                                                     Dec => Information.Dec)));
-        Log.Write ("Received plate rotation:" & Information.Rotation'image);
-      end if;
+      Acquisition.Received (Sequence, Information);
       if Processed then
         Renderer.Set_Received (Sequence);
       end if;

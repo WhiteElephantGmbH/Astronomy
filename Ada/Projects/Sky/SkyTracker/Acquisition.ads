@@ -1,0 +1,61 @@
+-- *********************************************************************************************************************
+-- *                            (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                             *
+-- *                                               www.white-elephant.ch                                               *
+-- *                                                                                                                   *
+-- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
+-- *    Public License as published by the Free Software Foundation; either version 2 of the License, or               *
+-- *    (at your option) any later version.                                                                            *
+-- *                                                                                                                   *
+-- *    This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the     *
+-- *    implied warranty of MERCHANTABILITY or FITNESS for A PARTICULAR PURPOSE. See the GNU General Public License    *
+-- *    for more details.                                                                                              *
+-- *                                                                                                                   *
+-- *    You should have received a copy of the GNU General Public License along with this program; if not, write to    *
+-- *    the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.                *
+-- *********************************************************************************************************************
+pragma Style_Astronomy;
+
+with Fits;
+with Name;
+with Space;
+with Units;
+
+package Acquisition is
+
+  type Operation_Mode is (None, Lights, Darks, Flats);
+  subtype Taking_Mode is Operation_Mode range Lights .. Flats;
+
+  type Operation_State is (Idle, Preparing, Ready, Capturing, Sending, Ending);
+
+  type Information is record
+    Mode  : Operation_Mode := None;
+    State : Operation_State := Idle;
+  end record;
+
+  type Mount_State is (Tracking, Busy, Unavailable);
+
+  procedure Start;
+
+  procedure Start_Taking (Item      : Taking_Mode;
+                          Target    : Name.Id;
+                          Direction : Space.Direction);
+
+  procedure Update_Mount (Item : Mount_State);
+  -- Called by the telescope control task on each existing information update.
+
+  procedure Received (Sequence : Units.Sequence_Number;
+                      Item     : Fits.Plate_Information);
+
+  function Actual return Information;
+
+  function Active return Boolean;
+
+  procedure Request_End;
+  -- Signals the end without waiting (e.g. for a mount Stop).
+
+  procedure End_Taking;
+  -- Returns after capture and the processing sequence have been stopped.
+
+  procedure Finish;
+
+end Acquisition;
