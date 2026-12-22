@@ -593,8 +593,9 @@ package body User.Viewer is
       Refresh_Calibration;
       Define_Operation (Active_Operation);
       Update_Progress;
+    else
+      Show (Camera.Actual_Model);
     end if;
-    Show (Camera.Actual_Model);
     declare
       Enabled : constant Boolean := Acquisition_Enabled and then Picture.Acquisition_Available (The_Camera_Model);
     begin
