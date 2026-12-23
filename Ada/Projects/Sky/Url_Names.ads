@@ -17,56 +17,81 @@ pragma Style_Astronomy;
 
 package Url_Names is
 
-  Id : constant String := "id";
+  ----------------
+  -- Stellarium --
+  ----------------
+  Id     : constant String := "id";
+  Mode   : constant String := "mode";
+  Target : constant String := "target";
+  Value  : constant String := "value";
 
-  New_Darks : constant String := "/new_darks";
+  -----------------------------------
+  -- Shared SkyTracker / SkyServer --
+  -----------------------------------
+  Camera_Model    : constant String := "camera";
+  Telescope_Model : constant String := "telescope";
+  Exposure        : constant String := "exposure";
+  Sensitivity     : constant String := "sensitivity";
+  Flats           : constant String := "flats";
+
+  Sequence : constant String := "sequence";
+  Ra       : constant String := "ra";
+  Dec      : constant String := "dec";
+
+  -----------------------------
+  -- SkyTracker to SkyServer --
+  -----------------------------
+
+  -- Calibration_Status (Camera_Model, Exposure, Sensitivity, Flats)
+  Calibration_Status : constant String := "/calibration_status";
+
+  -- New_Darks
+  New_Darks  : constant String := "/new_darks";
+  Dark_Limit : constant String := "dark_limit";
+
+  -- New_Flats
   New_Flats : constant String := "/new_flats";
 
+  -- Store
   Store_Darks : constant String := "/store_darks";
   Store_Flats : constant String := "/store_flats";
 
-  Dark_Limit : constant String := "dark_limit";
-  Flats      : constant String := "flats";
-  Mode       : constant String := "mode";
-  Target     : constant String := "target";
-  Value      : constant String := "value";
+  -- Rendering_Parameters (Sequence, Shadows, Midtones, Highlights, Amount, Multiplier)
+  Rendering_Parameters : constant String := "/rendering_parameters";
+  Shadows              : constant String := "shadows";
+  Midtones             : constant String := "midtones";
+  Highlights           : constant String := "highlights";
+  Amount               : constant String := "amount";
+  Multiplier           : constant String := "multiplier";
 
-  Calibration_Status : constant String := "/calibration_status";
-
+  -- Light_Parameters
   Light_Parameters : constant String := "/ligth_parameters";
+  Pixel_Size       : constant String := "pixel";
+  Focal_Length     : constant String := "focal";
+  Receiver_Port    : constant String := "receiver_port";
 
-  Ra  : constant String := "ra";
-  Dec : constant String := "dec";
+  -- Picture
+  Picture : constant String := "/picture";
+  Stop    : constant String := "/stop";
 
-  Camera_Model : constant String := "camera";
-  Exposure     : constant String := "exposure";
-  Sensitivity  : constant String := "sensitivity";
-  Pixel_Size   : constant String := "pixel";
+  -----------------------------
+  -- SkyServer to SkyTracker --
+  -----------------------------
 
-  Telescope_Model : constant String := "telescope";
-  Focal_Length    : constant String := "focal";
+  -- Plate_Solution
+  Plate_Solution : constant String := "/plate_solution";
+  Index          : constant String := "index";
+  Rotation       : constant String := "rotation";
 
-  Receiver_Port : constant String := "receiver_port";
+  -- Image
+  Image     : constant String := "/image";
+  Processed : constant String := "processed";
+
+  -- Response messages
 
   Response_Calibration_Available : constant String := "OK";
   Response_Flat_Not_Available    : constant String := "Master flat not available.";
   Response_Dark_Not_Available    : constant String := "Master dark not available.";
   Response_Camera_Not_Covered    : constant String := "Camera not covered.";
-
-  Rendering_Parameters : constant String := "/rendering_parameters";
-
-  Sequence   : constant String := "sequence";
-  Processed  : constant String := "processed";
-  Rotation   : constant String := "rotation";
-  Shadows    : constant String := "shadows";
-  Midtones   : constant String := "midtones";
-  Highlights : constant String := "highlights";
-  Amount     : constant String := "amount";
-  Multiplier : constant String := "multiplier";
-
-  Picture : constant String := "/picture";
-  Image   : constant String := "/image";
-
-  Stop : constant String := "/stop";
 
 end Url_Names;

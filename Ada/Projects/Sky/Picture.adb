@@ -19,116 +19,14 @@ with Ada.Calendar;
 with Astro;
 with Camera;
 with File;
-with Picture.Receiver;
+with Fits;
 with Stellarium;
 with Site;
-with Ten_Micron;
 with Text;
 
 package body Picture is
 
   The_Filename : Text.String;
-
-  type Acquisition_Selection is record
-    Is_Configured : Boolean := False;
-    Parameters    : Acquisition_Parameters;
-  end record;
-
-  type Acquisition_Table is array (Units.Camera_Model) of Acquisition_Selection;
-
-  protected Selection is
-
-    procedure Initialize (Model : Units.Camera_Model;
-                          Item  : Acquisition_Parameters);
-
-    procedure Change_Exposure (Model : Units.Camera_Model;
-                               Item  : Exposure.Item);
-
-    procedure Change_Sensitivity (Model : Units.Camera_Model;
-                                  Item  : Sensitivity.Item);
-
-    function Configured (Model : Units.Camera_Model) return Boolean;
-
-    function Snapshot (Model : Units.Camera_Model) return Acquisition_Parameters;
-
-  private
-    The_Selections : Acquisition_Table;
-  end Selection;
-
-
-  protected body Selection is
-
-    procedure Initialize (Model : Units.Camera_Model;
-                          Item  : Acquisition_Parameters) is
-    begin
-      The_Selections(Model) := (Is_Configured => True,
-                                Parameters    => Item);
-    end Initialize;
-
-
-    procedure Change_Exposure (Model : Units.Camera_Model;
-                               Item  : Exposure.Item) is
-    begin
-      if not The_Selections(Model).Is_Configured then
-        raise Program_Error;
-      end if;
-      The_Selections(Model).Parameters.Exposure_Time := Item;
-    end Change_Exposure;
-
-
-    procedure Change_Sensitivity (Model : Units.Camera_Model;
-                                  Item  : Sensitivity.Item) is
-    begin
-      if not The_Selections(Model).Is_Configured then
-        raise Program_Error;
-      end if;
-      The_Selections(Model).Parameters.Sensitivity_Value := Item;
-    end Change_Sensitivity;
-
-
-    function Configured (Model : Units.Camera_Model) return Boolean is
-      (The_Selections(Model).Is_Configured);
-
-
-    function Snapshot (Model : Units.Camera_Model) return Acquisition_Parameters is
-    begin
-      if not The_Selections(Model).Is_Configured then
-        raise Acquisition_Not_Configured;
-      end if;
-      return The_Selections(Model).Parameters;
-    end Snapshot;
-
-  end Selection;
-
-
-  procedure Define_Acquisition (Model : Units.Camera_Model;
-                                Item  : Acquisition_Parameters) is
-  begin
-    Selection.Initialize (Model, Item);
-  end Define_Acquisition;
-
-
-  procedure Set (Model : Units.Camera_Model;
-                 Item  : Exposure.Item) is
-  begin
-    Selection.Change_Exposure (Model, Item);
-  end Set;
-
-
-  procedure Set (Model : Units.Camera_Model;
-                 Item  : Sensitivity.Item) is
-  begin
-    Selection.Change_Sensitivity (Model, Item);
-  end Set;
-
-
-  function Acquisition_Available (Model : Units.Camera_Model) return Boolean is
-    (Selection.Configured (Model));
-
-
-  function Selected_Parameters (Model : Units.Camera_Model) return Acquisition_Parameters is
-    (Selection.Snapshot (Model));
-
 
   procedure Define (Default_Name : String) is
   begin
@@ -524,68 +422,5 @@ package body Picture is
     return Earth.Direction_Of (Alt => +Alt,
                                Az  => Angle.Semi_Circle + Az);
   end Direction;
-
-
-  function Processing_Enabled return Boolean is (Processing_Is_Enabled);
-
-
-  procedure Start_Receiving (Handler : not null Image_Handler) renames Receiver.Start;
-
-  procedure Stop_Receiving renames Receiver.Close;
-
-
-  function Defined_Simulation (Item : Simulation) return Boolean is
-  begin
-    if Ten_Micron.Is_Simulation_Mode then
-      Simulation_Index := 1;
-      The_Simulation := Item;
-      if File.Exists (Simulated_Filename) then
-        return True;
-      end if;
-    end if;
-    The_Simulation := None;
-    return False;
-  end Defined_Simulation;
-
-
-  procedure Define_Lights_Simulation (Id : Name.Id) is
-    Parts : constant Text.Strings := Text.Strings_Of (Name.Image_Of (Id), Separator => '[');
-    Image : constant String := Text.Identifier_Of (Parts(1));
-  begin
-    if Defined_Simulation (Simulation_Target'value(Image)) then
-      Log.Write ("Defined lights simulation for " & The_Simulation'image);
-      return;
-    end if;
-  exception
-  when others =>
-    The_Simulation := None;
-  end Define_Lights_Simulation;
-
-
-  procedure Define_Darks_Simulation is
-  begin
-    if Defined_Simulation (Darks) then
-      Log.Write ("Defined Dark simulation");
-    end if;
-  end Define_Darks_Simulation;
-
-
-  procedure Define_Flats_Simulation is
-  begin
-    if Defined_Simulation (Flats) then
-      Log.Write ("Defined Flat simulation");
-    end if;
-  end Define_Flats_Simulation;
-
-
-  function Is_Simulated return Boolean is (The_Simulation /= None);
-
-
-  function Simulated_Filename return String is
-    Index_Image   : constant String := "000" & Text.Trimmed (Simulation_Index'image);
-    Picture_Index : constant String := Index_Image(Index_Image'last - 3 .. Index_Image'last);
-  begin
-    return "D:\Pictures\" & The_Simulation'image & "\Image_" & Picture_Index & Camera.File_Extension;
-  end Simulated_Filename;
 
 end Picture;

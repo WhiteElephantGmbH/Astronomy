@@ -15,11 +15,11 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Acquisition;
+with Acquisition.Parameter;
 with Camera;
 with Lexicon;
-with Picture.Feeder;
-with Picture.Parameter;
+with Feeder;
+with Receiver;
 with Renderer;
 with Stellarium;
 with Text;
@@ -40,7 +40,7 @@ package body User.Viewer is
     Telescope_Model : Units.Telescope_Model;
     Lens_Multiplier : Units.Lens_Multiplier;
     Camera_Model    : Units.Camera_Model;
-    Acquisition     : Picture.Acquisition_Parameters;
+    Camera_Settings : Acquisition.Acquisition_Parameters;
   end record;
 
   The_Calibration_Parameters : Calibration_Parameters;
@@ -215,12 +215,12 @@ package body User.Viewer is
   procedure Exposure_Changed is
     Model    : constant Units.Camera_Model := The_Camera_Model;
     Selected : constant String := Gui.Contents_Of (Exposure_Box);
-    Options  : constant Picture.Parameter.Camera_Options := Picture.Parameter.Options_For (Model);
+    Options  : constant Acquisition.Parameter.Camera_Options := Acquisition.Parameter.Options_For (Model);
   begin
     if Options.Exposure_Times /= null then
       for Item of Options.Exposure_Times.all loop
         if Item'image = Selected then
-          Picture.Set (Model, Item);
+          Acquisition.Set (Model, Item);
           return;
         end if;
       end loop;
@@ -232,12 +232,12 @@ package body User.Viewer is
   procedure Sensitivity_Changed is
     Model    : constant Units.Camera_Model := The_Camera_Model;
     Selected : constant String := Gui.Contents_Of (Sensitivity_Box);
-    Options  : constant Picture.Parameter.Camera_Options := Picture.Parameter.Options_For (Model);
+    Options  : constant Acquisition.Parameter.Camera_Options := Acquisition.Parameter.Options_For (Model);
   begin
     if Options.Sensitivities /= null then
       for Item of Options.Sensitivities.all loop
         if Item'image = Selected then
-          Picture.Set (Model, Item);
+          Acquisition.Set (Model, Item);
           return;
         end if;
       end loop;
@@ -298,10 +298,10 @@ package body User.Viewer is
       Show_Count;
       Enable_Operation ("View", Perform_View'access);
     when Taking_Flats =>
-      Show_Progress (Picture.Parameter.Number_Of_Flats);
+      Show_Progress (Acquisition.Parameter.Number_Of_Flats);
       Enable_Operation ("End", Perform_End_Taking'access);
     when Taking_Darks =>
-      Show_Progress (Picture.Parameter.Number_Of_Darks);
+      Show_Progress (Acquisition.Parameter.Number_Of_Darks);
       Enable_Operation ("End", Perform_End_Taking'access);
     when Viewing =>
       Show_Count;
@@ -443,7 +443,8 @@ package body User.Viewer is
     Renderer.Define (Set_Enabled'access);
 
     Picture_Window := Gui.Create ("SkyTracker Live");
-    Picture.Feeder.Define_Picture_Count_Handler (Set_Picture_Count'access);
+    Feeder.Define_Picture_Count_Handler (Set_Picture_Count'access);
+    Receiver.Define_Plate_Handler (Acquisition.Received'access);
   end Define;
 
 
@@ -488,7 +489,7 @@ package body User.Viewer is
 
 
   procedure Show (Camera_Model : Units.Camera_Model) is
-    Options : constant Picture.Parameter.Camera_Options := Picture.Parameter.Options_For (Camera_Model);
+    Options : constant Acquisition.Parameter.Camera_Options := Acquisition.Parameter.Options_For (Camera_Model);
     use type Units.Camera_Model;
   begin
     if Camera_Model /= The_Camera_Model then
@@ -509,9 +510,9 @@ package body User.Viewer is
         end loop;
         Gui.Select_First (Sensitivity_Box);
       end if;
-      if Picture.Acquisition_Available (Camera_Model) then
+      if Acquisition.Acquisition_Available (Camera_Model) then
         declare
-          Parameters : constant Picture.Acquisition_Parameters := Picture.Selected_Parameters (Camera_Model);
+          Parameters : constant Acquisition.Acquisition_Parameters := Acquisition.Selected_Parameters (Camera_Model);
         begin
           Gui.Select_Text (Exposure_Box, Parameters.Exposure_Time'image);
           Gui.Select_Text (Sensitivity_Box, Parameters.Sensitivity_Value'image);
@@ -551,25 +552,25 @@ package body User.Viewer is
         return;
       end if;
       if Taking_Enabled and then Telescope_Model not in Units.Unknown
-        and then Picture.Acquisition_Available (The_Camera_Model)
+        and then Acquisition.Acquisition_Available (The_Camera_Model)
       then
         declare
           Parameters : constant Calibration_Parameters := (Telescope_Model, Lens_Multiplier, The_Camera_Model,
-                                                           Picture.Selected_Parameters (The_Camera_Model));
+                                                           Acquisition.Selected_Parameters (The_Camera_Model));
         begin
           if not Calibration_Checked or else Parameters /= The_Calibration_Parameters then
             The_Calibration_Parameters := Parameters;
             Calibration_Checked := True;
-            Define_Operation (case Picture.Feeder.Calibration_Status (Parameters.Telescope_Model,
-                                                                      Parameters.Lens_Multiplier,
-                                                                      Parameters.Camera_Model,
-                                                                      Parameters.Acquisition) is
-                              when Picture.Feeder.Flats_Required => Take_Flats,
-                              when Picture.Feeder.Darks_Required => Take_Darks,
-                              when Picture.Feeder.Ready          => View);
+            Define_Operation (case Feeder.Calibration_Status (Parameters.Telescope_Model,
+                                                              Parameters.Lens_Multiplier,
+                                                              Parameters.Camera_Model,
+                                                              Parameters.Camera_Settings) is
+                              when Feeder.Flats_Required => Take_Flats,
+                              when Feeder.Darks_Required => Take_Darks,
+                              when Feeder.Ready          => View);
           end if;
         exception
-        when Picture.Processor_Not_Connected | Picture.Processor_Failed =>
+        when Feeder.Processor_Not_Connected | Feeder.Processor_Failed =>
           Define_Operation (Disabled);
         end;
       else
@@ -597,7 +598,7 @@ package body User.Viewer is
       Show (Camera.Actual_Model);
     end if;
     declare
-      Enabled : constant Boolean := Acquisition_Enabled and then Picture.Acquisition_Available (The_Camera_Model);
+      Enabled : constant Boolean := Acquisition_Enabled and then Acquisition.Acquisition_Available (The_Camera_Model);
     begin
       if Enabled /= Gui.Is_Enabled (Acquisition_Controls) then
         if Enabled then
@@ -627,14 +628,12 @@ package body User.Viewer is
   end Update;
 
 
-  procedure Show_Picture (Data        : Ada.Streams.Stream_Element_Array;
-                          Sequence    : Units.Sequence_Number;
-                          Processed   : Boolean;
-                          Information : Fits.Plate_Information) is
+  procedure Show_Picture (Data      : Ada.Streams.Stream_Element_Array;
+                          Sequence  : Units.Sequence_Number;
+                          Processed : Boolean) is
   begin
     if Renderer.Is_Current (Sequence) then
       Gui.Show (Picture_Window, Data);
-      Acquisition.Received (Sequence, Information);
       if Processed then
         Renderer.Set_Received (Sequence);
       end if;

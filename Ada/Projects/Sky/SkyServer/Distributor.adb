@@ -48,9 +48,10 @@ package body Distributor is
                              Port     : Network.Port_Number;
                              Sequence : Units.Sequence_Number) is
   begin
-    The_Receiver_URL := ["http://" & Network.Image_Of (Address) & ':' & Network.Image_Of (Port) & Url_Names.Image];
+    The_Receiver_URL := ["http://" & Network.Image_Of (Address) & ':' & Network.Image_Of (Port)];
     The_Sequence := Sequence;
-    Log.Write ("Receiver: " & The_Receiver_URL.S & "?" & Url_Names.Sequence & "=" & Text.Trimmed(Sequence'image));
+    Log.Write ("Receiver: " & The_Receiver_URL.S & Url_Names.Image
+               & "?" & Url_Names.Sequence & "=" & Text.Trimmed(Sequence'image));
   end Define_Receiver;
 
 
@@ -63,9 +64,28 @@ package body Distributor is
   end Check;
 
 
-  procedure Send_Jpeg (Filename    : String;
-                       Processed   : Boolean;
-                       Information : Fits.Plate_Information) is
+  procedure Send_Plate (Index       : Units.Picture_Number;
+                        Information : Fits.Plate_Information) is
+    P : AWS.Parameters.List;
+  begin
+    if not Information.Available then
+      return;
+    end if;
+    if The_Receiver_URL.S = "" then
+      raise Program_Error;
+    end if;
+    P.Add (Url_Names.Sequence, Text.Trimmed(The_Sequence'image));
+    P.Add (Url_Names.Index, Text.Trimmed(Index'image));
+    P.Add (Url_Names.Ra, Text.Trimmed(Information.Ra'image));
+    P.Add (Url_Names.Dec, Text.Trimmed(Information.Dec'image));
+    P.Add (Url_Names.Rotation, Text.Trimmed(Information.Rotation'image));
+    Log.Write ("Send plate solution for light" & Index'image);
+    Check (AWS.Client.Get (The_Receiver_URL.S & Url_Names.Plate_Solution & P.URI_Format));
+  end Send_Plate;
+
+
+  procedure Send_Jpeg (Filename  : String;
+                       Processed : Boolean) is
     P        : AWS.Parameters.List;
     The_File : SIO.File_Type;
     Data     : Data_Ptr;
@@ -76,11 +96,6 @@ package body Distributor is
     end if;
     P.Add (Url_Names.Sequence, Text.Trimmed(The_Sequence'image));
     P.Add (Url_Names.Processed, Processed'image);
-    if Information.Available then
-      P.Add (Url_Names.Ra, Text.Trimmed(Information.Ra'image));
-      P.Add (Url_Names.Dec, Text.Trimmed(Information.Dec'image));
-      P.Add (Url_Names.Rotation, Text.Trimmed(Information.Rotation'image));
-    end if;
     SIO.Open (The_File, SIO.In_File, Filename);
     Data := new Data_Array (1 .. Data_Offset(SIO.Size (The_File)));
     SIO.Read (The_File, Data.all, Last);
@@ -88,7 +103,7 @@ package body Distributor is
     if Last /= Data'last then
       raise Program_Error with "Incomplete JPEG file read";
     end if;
-    Check (AWS.Client.Post (URL          => The_Receiver_URL.S & P.URI_Format,
+    Check (AWS.Client.Post (URL          => The_Receiver_URL.S & Url_Names.Image & P.URI_Format,
                             Data         => Data.all,
                             Content_Type => "image/jpeg"));
     Free (Data);

@@ -319,8 +319,7 @@ package body Processor is
   end Generate_Flats;
 
 
-  Picture_Name  : constant String := Image.Picture_Name;
-  Fits_Filename : constant String := Image.Fits_Filename;
+  Picture_Name : constant String := Image.Picture_Name;
 
 
   function Plate_Solution (Filename : String) return Fits.Plate_Information is
@@ -353,7 +352,6 @@ package body Processor is
     Flats_Stacked_Fit : constant String := Image.Flats_Filename (The_Light_Parameters.Flats_Id.S);
     Darks_Stacked_Fit : constant String := Darks_Filename (The_Light_Parameters.Acquisition);
 
-    Information  : Fits.Plate_Information;
     Light_Solved : Boolean := False;
 
     procedure Solve is
@@ -376,17 +374,14 @@ package body Processor is
                                Single_Image => True);
 
       -- Solve the unregistered light, not the stack (which has the fixed reference position).
-      Information := (others => <>);
       Light_Solved := False;
       begin
         Session.Load_First_Light;
         Solve;
         Light_Solved := True;
-        if First /= 1 or else Last /= 1 then
-          Session.Save_Fits (Image.Plate_Name);
-          Log.Write ("Plate solution for light" & Index'image);
-          Information := Plate_Solution (Image.Plate_Filename);
-        end if;
+        Session.Save_Fits (Image.Plate_Name);
+        Log.Write ("Plate solution for light" & Index'image);
+        Distributor.Send_Plate (Units.Picture_Number(Index), Plate_Solution (Image.Plate_Filename));
       exception
       when Session.Not_Enough_Stars | Session.Plate_Solving_Failed =>
         Show ("Cannot plate solve light" & Index'image, Warning);
@@ -473,12 +468,8 @@ package body Processor is
     Session.Save_Fits (Picture_Name);
     Session.Close;
 
-    if First = 1 and Last = 1 then
-      Log.Write ("Plate solution for light 1");
-      Information := Plate_Solution (Fits_Filename);
-    end if;
     User.Show ("Generated new picture");
-    Renderer.New_Picture (Information);
+    Renderer.New_Picture;
 
     Clear_Incoming;
   exception

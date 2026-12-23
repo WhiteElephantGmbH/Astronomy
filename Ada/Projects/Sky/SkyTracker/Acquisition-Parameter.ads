@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                           (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                              *
+-- *                            (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                             *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -7,7 +7,7 @@
 -- *    (at your option) any later version.                                                                            *
 -- *                                                                                                                   *
 -- *    This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the     *
--- *    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License    *
+-- *    implied warranty of MERCHANTABILITY or FITNESS for A PARTICULAR PURPOSE. See the GNU General Public License    *
 -- *    for more details.                                                                                              *
 -- *                                                                                                                   *
 -- *    You should have received a copy of the GNU General Public License along with this program; if not, write to    *
@@ -15,10 +15,35 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-private package Picture.Receiver is
+with Configuration;
+with Network;
 
-  procedure Start (Handler : not null Image_Handler);
+package Acquisition.Parameter is
 
-  procedure Close;
+  procedure Define (Handle : Configuration.File_Handle);
 
-end Picture.Receiver;
+  procedure Defaults (Put : access procedure (Item : String));
+
+  function Processor_Address return Network.Ip_Address;
+
+  function Processor_Port return Network.Port_Number;
+
+  function Receiver_Port return Network.Port_Number;
+
+  function Number_Of_Darks return Units.Picture_Count;
+
+  function Number_Of_Flats return Units.Picture_Count;
+
+  function Flats_Exposure return Exposure.Item;
+
+  function Flats_Sensitivity return Sensitivity.Item;
+
+  type Camera_Options is record
+    Exposure_Times : access Exposure.List;
+    Sensitivities  : access Sensitivity.List;
+    Dark_Limit     : Units.Dark_Level := Units.Dark_Level'last;
+  end record;
+
+  function Options_For (Model : Units.Camera_Model) return Camera_Options;
+
+end Acquisition.Parameter;

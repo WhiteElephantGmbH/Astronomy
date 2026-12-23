@@ -40,10 +40,6 @@ package body Renderer is
 
     procedure Request_Sequence (Rendering : Units.Rendering);
 
-    procedure Request_Picture (Information : Fits.Plate_Information);
-
-    function Plate_Solution return Fits.Plate_Information;
-
     procedure Store (Rendering : Units.Rendering);
 
     procedure Request (Item : Action);
@@ -64,8 +60,6 @@ package body Renderer is
     The_Action    : Action := Idle;
     The_Rendering : Units.Rendering;
 
-    Pending_Information : Fits.Plate_Information;
-
     Is_Changed     : Boolean := False;
     Is_Pending     : Boolean := False;
     Is_Complete    : Boolean := False;
@@ -81,16 +75,6 @@ package body Renderer is
       The_Rendering := Rendering;
       Is_Changed := False;
     end Request_Sequence;
-
-
-    procedure Request_Picture (Information : Fits.Plate_Information) is
-    begin
-      Request (Copy_Picture);
-      Pending_Information := Information;
-    end Request_Picture;
-
-
-    function Plate_Solution return Fits.Plate_Information is (Pending_Information);
 
 
     procedure Store (Rendering : Units.Rendering) is
@@ -203,9 +187,9 @@ package body Renderer is
   end Failed;
 
 
-  procedure New_Picture (Information : Fits.Plate_Information) is
+  procedure New_Picture is
   begin
-    Action_Handler.Request_Picture (Information);
+    Action_Handler.Request (Copy_Picture);
     Await_Action;
   end New_Picture;
 
@@ -244,7 +228,6 @@ package body Renderer is
     The_Action     : Action;
 
     Picture_Available : Boolean := False;
-    The_Information   : Fits.Plate_Information;
 
     procedure Generate_Jpeg is
     begin
@@ -263,12 +246,10 @@ package body Renderer is
       end if;
     end Generate_Jpeg;
 
-    procedure Send_Jpeg (Information : Fits.Plate_Information) is
+    procedure Send_Jpeg is
     begin
       if Picture_Available then
-        Distributor.Send_Jpeg (Image.Renderer_Jpeg_Filename,
-                               Processed   => True,
-                               Information => Information);
+        Distributor.Send_Jpeg (Image.Renderer_Jpeg_Filename, Processed => True);
       end if;
     end Send_Jpeg;
 
@@ -279,22 +260,16 @@ package body Renderer is
       case The_Action is
       when Start_Sequence =>
         Picture_Available := False;
-        The_Information := (others => <>);
         Action_Handler.Set_Complete;
       when Copy_Picture =>
         Picture_Available := Image.Copied_Fits;
-        if Picture_Available then
-          The_Information := Action_Handler.Plate_Solution;
-        else
-          The_Information := (others => <>);
-        end if;
         Action_Handler.Set_Complete;
         Generate_Jpeg;
-        Send_Jpeg (The_Information);
+        Send_Jpeg;
       when Render =>
         if Picture_Available then
           Generate_Jpeg;
-          Send_Jpeg ((others => <>));
+          Send_Jpeg;
         end if;
       when Shutdown =>
         Action_Handler.Set_Complete;

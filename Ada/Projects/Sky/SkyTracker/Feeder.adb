@@ -15,26 +15,33 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition.Parameter;
 with Ada.Streams.Stream_IO;
 with AWS.Client;
 with AWS.Messages;
 with AWS.Parameters;
 with AWS.Response;
 with Camera;
-with Picture.Parameter;
+with File;
+with Network;
+with Picture;
 with Stellarium;
 with Text;
+with Ten_Micron; -- !!! not for CDK !!!
+with Traces;
 with Url_Names;
 
-package body Picture.Feeder is
+package body Feeder is
+
+  package Log is new Traces ("Feeder");
 
   package SIO renames Ada.Streams.Stream_IO;
 
   function Base_URL return String is
-    Processor_Address : constant String := Network.Image_Of (The_Processor_Address);
-    Processor_Port    : constant String := Network.Image_Of (The_Processor_Port);
+    Processor_Address : constant String := Network.Image_Of (Acquisition.Parameter.Processor_Address);
+    Processor_Port    : constant String := Network.Image_Of (Acquisition.Parameter.Processor_Port);
   begin
-    if not Processing_Is_Enabled then
+    if not Acquisition.Enabled then
       raise Program_Error;
     end if;
     return "http://" & Processor_Address & ':' & Processor_Port;
@@ -60,6 +67,13 @@ package body Picture.Feeder is
 
   The_Picture_Count : Natural := 0;
   The_Count_Handler : Picture_Count_Handler := null;
+
+  type Simulation is (None, Darks, Flats, M13, M15, M27, M57, M103, NGC_6992, NGC_7331);
+
+  subtype Simulation_Target is Simulation range M13 .. Simulation'last;
+
+  The_Simulation   : Simulation := None;
+  Simulation_Index : Positive := 1;
 
 
   procedure Define_Picture_Count_Handler (Handler : not null Picture_Count_Handler) is
@@ -94,7 +108,7 @@ package body Picture.Feeder is
                                    Target_Direction : Space.Direction) is
     Target_Name : constant String := Name.Image_Of (Target);
     Model       : constant Units.Camera_Model := Camera.Actual_Model;
-    Parameters  : constant Acquisition_Parameters := Selected_Parameters (Model);
+    Parameters  : constant Acquisition.Acquisition_Parameters := Acquisition.Selected_Parameters (Model);
   begin
     Log.Write ("Define parameters for " & Target_Name);
     Log.Write ("Target Type: " & Text.Legible_Of (Name.Type_Of (Target)'image));
@@ -109,7 +123,7 @@ package body Picture.Feeder is
 
   procedure Add_Acquisition_Parameters (P          : in out AWS.Parameters.List;
                                         Model      : Units.Camera_Model;
-                                        Parameters : Acquisition_Parameters) is
+                                        Parameters : Acquisition.Acquisition_Parameters) is
   begin
     P.Add (Url_Names.Camera_Model, Model'image);
     P.Add (Url_Names.Exposure, Parameters.Exposure_Time'image);
@@ -164,7 +178,7 @@ package body Picture.Feeder is
   function Calibration_Status (Telescope_Model : Units.Telescope_Model;
                                Lens_Multiplier : Units.Lens_Multiplier;
                                Camera_Model    : Units.Camera_Model;
-                               Parameters      : Acquisition_Parameters) return Calibration_State is
+                               Parameters      : Acquisition.Acquisition_Parameters) return Calibration_State is
     P : AWS.Parameters.List;
   begin
     P.Add (Url_Names.Flats, Flats_Filename (Telescope_Model, Lens_Multiplier, Camera_Model));
@@ -197,7 +211,9 @@ package body Picture.Feeder is
       The_File : SIO.File_Type;
       use type Data_Offset;
     begin
-      SIO.Open (The_File, SIO.In_File, (case The_Simulation is when None => Filename, when others => Next_Picture));
+      SIO.Open (The_File, SIO.In_File, (case The_Simulation is
+                                        when None => Picture.Filename,
+                                        when others => Next_Picture));
       declare
         Size : constant Data_Offset := Data_Offset (SIO.Size (The_File));
         Data : Data_Array (1 .. Size);
@@ -270,7 +286,7 @@ package body Picture.Feeder is
     Add_Acquisition_Parameters (P);
     P.Add (Url_Names.Pixel_Size, Text.Trimmed(Stellarium.Pixel_Size'image));
     P.Add (Url_Names.Focal_Length, Text.Trimmed(Stellarium.Telescope_Focal_Length'image));
-    P.Add (Url_Names.Receiver_Port, Network.Image_Of (The_Receiver_Port));
+    P.Add (Url_Names.Receiver_Port, Network.Image_Of (Acquisition.Parameter.Receiver_Port));
     Add_Rendering_Parameters (P, The_Rendering);
     declare
       Url : constant String := Base_URL & Url_Names.Light_Parameters & P.URI_Format;
@@ -286,9 +302,9 @@ package body Picture.Feeder is
   begin
     Log.Write ("start taking flats");
     Check (Start);
-    The_Pictures_To_Send := The_Number_Of_Flats;
-    The_Exposure := The_Flats_Exposure;
-    The_Sensitivity := The_Flats_Sensitivity;
+    The_Pictures_To_Send := Acquisition.Parameter.Number_Of_Flats;
+    The_Exposure := Acquisition.Parameter.Flats_Exposure;
+    The_Sensitivity := Acquisition.Parameter.Flats_Sensitivity;
     The_Camera_Model := Camera.Actual_Model;
     The_Flats_Id := [Flats_Filename (The_Camera_Model)];
     P.Add (Url_Names.Camera_Model, The_Camera_Model'image);
@@ -331,10 +347,10 @@ package body Picture.Feeder is
   begin
     Log.Write ("start taking darks for " & Name.Image_Of (Target));
     Check (Start);
-    The_Pictures_To_Send := The_Number_Of_Darks;
+    The_Pictures_To_Send := Acquisition.Parameter.Number_Of_Darks;
     Define_Parameters_For (Target, Target_Direction);
     Add_Acquisition_Parameters (P);
-    P.Add (Url_Names.Dark_Limit, Text.Trimmed (Parameter.Options_For (The_Camera_Model).Dark_Limit'image));
+    P.Add (Url_Names.Dark_Limit, Text.Trimmed (Acquisition.Parameter.Options_For (The_Camera_Model).Dark_Limit'image));
     declare
       Url : constant String := Base_URL & Url_Names.New_Darks & P.URI_Format;
     begin
@@ -421,4 +437,58 @@ package body Picture.Feeder is
 
   function Taking_Sensitivity return Sensitivity.Item is (The_Sensitivity);
 
-end Picture.Feeder;
+
+  function Defined_Simulation (Item : Simulation) return Boolean is
+  begin
+    if Ten_Micron.Is_Simulation_Mode then
+      Simulation_Index := 1;
+      The_Simulation := Item;
+      if File.Exists (Simulated_Filename) then
+        return True;
+      end if;
+    end if;
+    The_Simulation := None;
+    return False;
+  end Defined_Simulation;
+
+
+  procedure Define_Lights_Simulation (Id : Name.Id) is
+    Parts : constant Text.Strings := Text.Strings_Of (Name.Image_Of (Id), Separator => '[');
+    Image : constant String := Text.Identifier_Of (Parts(1));
+  begin
+    if Defined_Simulation (Simulation_Target'value(Image)) then
+      Log.Write ("Defined lights simulation for " & The_Simulation'image);
+      return;
+    end if;
+  exception
+  when others =>
+    The_Simulation := None;
+  end Define_Lights_Simulation;
+
+
+  procedure Define_Darks_Simulation is
+  begin
+    if Defined_Simulation (Darks) then
+      Log.Write ("Defined Dark simulation");
+    end if;
+  end Define_Darks_Simulation;
+
+
+  procedure Define_Flats_Simulation is
+  begin
+    if Defined_Simulation (Flats) then
+      Log.Write ("Defined Flat simulation");
+    end if;
+  end Define_Flats_Simulation;
+
+
+  function Simulated_Filename return String is
+    Index_Image   : constant String := "000" & Text.Trimmed (Simulation_Index'image);
+    Picture_Index : constant String := Index_Image(Index_Image'last - 3 .. Index_Image'last);
+  begin
+    return "D:\Pictures\" & The_Simulation'image & "\Image_" & Picture_Index & Camera.File_Extension;
+  end Simulated_Filename;
+
+  function Is_Simulated return Boolean is (The_Simulation /= None);
+
+end Feeder;

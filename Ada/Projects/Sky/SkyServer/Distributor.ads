@@ -25,8 +25,10 @@ package Distributor is
                              Port     : Network.Port_Number;
                              Sequence : Units.Sequence_Number);
 
-  procedure Send_Jpeg (Filename    : String;
-                       Processed   : Boolean;
-                       Information : Fits.Plate_Information);
+  procedure Send_Plate (Index       : Units.Picture_Number;
+                        Information : Fits.Plate_Information);
+
+  procedure Send_Jpeg (Filename  : String;
+                       Processed : Boolean);
 
 end Distributor;

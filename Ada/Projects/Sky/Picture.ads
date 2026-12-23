@@ -15,19 +15,13 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Ada.Streams;
 with Angle;
 with Astap;
 with Earth;
 with Exif;
-with Fits;
-with Name;
 with Space;
 with Time;
 with Units;
-with Exposure;
-with Sensitivity;
-private with Network;
 private with Traces;
 
 package Picture is
@@ -72,74 +66,12 @@ package Picture is
   -- PRECONDITION: The site must be defined (persistent type in package Site) or the camera must provide the location.
   -- returns the center of the picture in alt/az coordinates.
 
-  type Acquisition_Parameters is record
-    Exposure_Time     : Exposure.Item;
-    Sensitivity_Value : Sensitivity.Item;
-  end record;
-
-  procedure Set (Model : Units.Camera_Model;
-                 Item  : Exposure.Item);
-
-  procedure Set (Model : Units.Camera_Model;
-                 Item  : Sensitivity.Item);
-
-  function Acquisition_Available (Model : Units.Camera_Model) return Boolean;
-
-  function Selected_Parameters (Model : Units.Camera_Model) return Acquisition_Parameters;
-
-  Acquisition_Not_Configured : exception;
-
-  function Processing_Enabled return Boolean;
-
-  type Image_Handler is access procedure (Data        : Ada.Streams.Stream_Element_Array;
-                                          Sequence    : Units.Sequence_Number;
-                                          Processed   : Boolean;
-                                          Information : Fits.Plate_Information);
-
-  procedure Start_Receiving (Handler : not null Image_Handler);
-
-  procedure Stop_Receiving;
-
-  Processor_Not_Connected : exception;
-  Processor_Failed        : exception;
-  Darks_Not_Available     : exception;
-  Flats_Not_Available     : exception;
-
-  procedure Define_Lights_Simulation (Id : Name.Id);
-
-  procedure Define_Darks_Simulation;
-
-  procedure Define_Flats_Simulation;
-
-  function Is_Simulated return Boolean;
-
-  function Simulated_Filename return String;
-
 private
 
   Id : constant String := "Picture";
 
   package Log is new Traces (Id);
 
-  Processing_Is_Enabled : Boolean := False;
-  The_Processor_Address : Network.Ip_Address;
-  The_Processor_Port    : Network.Port_Number;
-  The_Receiver_Port     : Network.Port_Number;
-  The_Number_Of_Darks   : Units.Picture_Count;
-  The_Number_Of_Flats   : Units.Picture_Count;
-  The_Flats_Exposure    : Exposure.Item;
-  The_Flats_Sensitivity : Sensitivity.Item;
-
   procedure Define (Default_Name : String);
-
-  procedure Define_Acquisition (Model : Units.Camera_Model;
-                                Item  : Acquisition_Parameters);
-
-  type Simulation is (None, Darks, Flats, M13, M15, M27, M57, M103, NGC_6992, NGC_7331);
-
-  subtype Simulation_Target is Simulation range M13 .. Simulation'last;
-
-  The_Simulation   : Simulation := None;
-  Simulation_Index : Positive := 1;
 
 end Picture;

@@ -17,17 +17,118 @@ pragma Style_Astronomy;
 
 with Camera;
 with File;
-with Picture.Feeder;
+with Feeder;
+with Picture;
 with Renderer;
 with Stellarium;
 with Targets;
-with Traces;
 with Url_Names;
 with User;
 
 package body Acquisition is
 
-  package Log is new Traces ("Acquisition");
+  function Enabled return Boolean is (Is_Enabled);
+
+  type Acquisition_Selection is record
+    Is_Configured : Boolean := False;
+    Parameters    : Acquisition_Parameters;
+  end record;
+
+  type Acquisition_Table is array (Units.Camera_Model) of Acquisition_Selection;
+
+  protected Selection is
+
+    procedure Initialize (Model : Units.Camera_Model;
+                          Item  : Acquisition_Parameters);
+
+    procedure Change_Exposure (Model : Units.Camera_Model;
+                               Item  : Exposure.Item);
+
+    procedure Change_Sensitivity (Model : Units.Camera_Model;
+                                  Item  : Sensitivity.Item);
+
+    function Configured (Model : Units.Camera_Model) return Boolean;
+
+    function Snapshot (Model : Units.Camera_Model) return Acquisition_Parameters;
+
+  private
+    The_Selections : Acquisition_Table;
+  end Selection;
+
+
+  protected body Selection is
+
+    procedure Initialize (Model : Units.Camera_Model;
+                          Item  : Acquisition_Parameters) is
+    begin
+      The_Selections(Model) := (Is_Configured => True,
+                                Parameters    => Item);
+    end Initialize;
+
+
+    procedure Change_Exposure (Model : Units.Camera_Model;
+                               Item  : Exposure.Item) is
+    begin
+      if not The_Selections(Model).Is_Configured then
+        raise Program_Error;
+      end if;
+      The_Selections(Model).Parameters.Exposure_Time := Item;
+    end Change_Exposure;
+
+
+    procedure Change_Sensitivity (Model : Units.Camera_Model;
+                                  Item  : Sensitivity.Item) is
+    begin
+      if not The_Selections(Model).Is_Configured then
+        raise Program_Error;
+      end if;
+      The_Selections(Model).Parameters.Sensitivity_Value := Item;
+    end Change_Sensitivity;
+
+
+    function Configured (Model : Units.Camera_Model) return Boolean is
+      (The_Selections(Model).Is_Configured);
+
+
+    function Snapshot (Model : Units.Camera_Model) return Acquisition_Parameters is
+    begin
+      if not The_Selections(Model).Is_Configured then
+        raise Acquisition_Not_Configured;
+      end if;
+      return The_Selections(Model).Parameters;
+    end Snapshot;
+
+  end Selection;
+
+
+  procedure Define_Acquisition (Model : Units.Camera_Model;
+                                Item  : Acquisition_Parameters) is
+  begin
+    Selection.Initialize (Model, Item);
+  end Define_Acquisition;
+
+
+  procedure Set (Model : Units.Camera_Model;
+                 Item  : Exposure.Item) is
+  begin
+    Selection.Change_Exposure (Model, Item);
+  end Set;
+
+
+  procedure Set (Model : Units.Camera_Model;
+                 Item  : Sensitivity.Item) is
+  begin
+    Selection.Change_Sensitivity (Model, Item);
+  end Set;
+
+
+  function Acquisition_Available (Model : Units.Camera_Model) return Boolean is
+    (Selection.Configured (Model));
+
+
+  function Selected_Parameters (Model : Units.Camera_Model) return Acquisition_Parameters is
+    (Selection.Snapshot (Model));
+
 
   type Action is (Start_Sequence, Update_Sequence, Evaluate_Plate, End_Sequence, Shutdown);
 
@@ -240,11 +341,12 @@ package body Acquisition is
 
 
   procedure Received (Sequence : Units.Sequence_Number;
+                      Index    : Units.Picture_Number;
                       Item     : Fits.Plate_Information) is
   begin
-    if Item.Available then
-      Log.Write ("Received plate solution: " & Space.Image_Of (Space.Direction_Of (Ra  => Item.Ra,
-                                                                                   Dec => Item.Dec)));
+    if Item.Available and then Renderer.Is_Current (Sequence) then
+      Log.Write ("Received plate solution for light" & Index'image & ": "
+                 & Space.Image_Of (Space.Direction_Of (Ra => Item.Ra, Dec => Item.Dec)));
       Log.Write ("Received plate rotation:" & Item.Rotation'image);
       Requests.Report_Plate ((Sequence, Item));
     end if;
@@ -295,7 +397,7 @@ package body Acquisition is
       if Abort_Rendering then
         Renderer.Abort_Sequence;
       else
-        Picture.Feeder.Stop_Taking;
+        Feeder.Stop_Taking;
       end if;
       if Picture.Exists then
         Picture.Delete;
@@ -319,20 +421,20 @@ package body Acquisition is
         Failed ("Camera not available.");
         return;
       end if;
-      if Sequence.Mode /= Flats and then not Picture.Acquisition_Available (Camera.Actual_Model) then
+      if Sequence.Mode /= Flats and then not Acquisition_Available (Camera.Actual_Model) then
         Failed ("Acquisition parameters not configured for " & Camera.Model_Image & ".");
         return;
       end if;
       case Sequence.Mode is
       when Lights =>
-        Picture.Define_Lights_Simulation (Sequence.Target);
+        Feeder.Define_Lights_Simulation (Sequence.Target);
         Renderer.New_Sequence (Sequence.Target, Sequence.Direction);
       when Darks =>
-        Picture.Feeder.Start_Taking_Darks (Sequence.Target, Sequence.Direction);
-        Picture.Define_Darks_Simulation;
+        Feeder.Start_Taking_Darks (Sequence.Target, Sequence.Direction);
+        Feeder.Define_Darks_Simulation;
       when Flats =>
-        Picture.Feeder.Start_Taking_Flats;
-        Picture.Define_Flats_Simulation;
+        Feeder.Start_Taking_Flats;
+        Feeder.Define_Flats_Simulation;
       end case;
       Requests.Change_State (Ready);
     exception
@@ -344,8 +446,8 @@ package body Acquisition is
     procedure Capture is
     begin
       if Requests.Can_Capture then
-        if Actual.Mode /= Darks and then Picture.Is_Simulated and then
-          not File.Exists (Picture.Simulated_Filename)
+        if Actual.Mode /= Darks and then Feeder.Is_Simulated and then
+          not File.Exists (Feeder.Simulated_Filename)
         then
           if Actual.Mode = Lights then
             Log.Write ("End of simulation");
@@ -357,7 +459,7 @@ package body Acquisition is
         end if;
         Requests.Change_State (Capturing);
         Is_Capturing := True;
-        Camera.Capture (Picture.Filename, Picture.Feeder.Taking_Exposure, Picture.Feeder.Taking_Sensitivity);
+        Camera.Capture (Picture.Filename, Feeder.Taking_Exposure, Feeder.Taking_Sensitivity);
       end if;
     end Capture;
 
@@ -369,11 +471,11 @@ package body Acquisition is
       Requests.Change_State (Sending);
       case Actual.Mode is
       when Lights =>
-        Picture.Feeder.Take_Next_Light;
+        Feeder.Take_Next_Light;
       when Darks =>
-        Is_Last := Picture.Feeder.Taking_Next_Dark_Was_Last;
+        Is_Last := Feeder.Taking_Next_Dark_Was_Last;
       when Flats =>
-        Is_Last := Picture.Feeder.Taking_Next_Flat_Was_Last;
+        Is_Last := Feeder.Taking_Next_Flat_Was_Last;
       when None =>
         raise Program_Error;
       end case;
@@ -444,17 +546,17 @@ package body Acquisition is
           exit;
         end case;
       exception
-      when Picture.Processor_Not_Connected =>
+      when Feeder.Processor_Not_Connected =>
         Failed ("Picture processor not connected.", Abort_Rendering => True);
-      when Picture.Processor_Failed =>
+      when Feeder.Processor_Failed =>
         Failed ("Picture processing failed.", Abort_Rendering => True);
-      when Picture.Flats_Not_Available =>
+      when Feeder.Flats_Not_Available =>
         Failed (Url_Names.Response_Flat_Not_Available, Abort_Rendering => True);
-      when Picture.Darks_Not_Available =>
+      when Feeder.Darks_Not_Available =>
         Failed (Url_Names.Response_Dark_Not_Available, Abort_Rendering => True);
-      when Picture.Feeder.Camera_Not_Covered =>
+      when Feeder.Camera_Not_Covered =>
         Failed (Url_Names.Response_Camera_Not_Covered);
-      when Picture.Acquisition_Not_Configured =>
+      when Acquisition_Not_Configured =>
         Failed ("Acquisition parameters not configured.", Abort_Rendering => True);
       end;
     end loop;

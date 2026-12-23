@@ -20,7 +20,6 @@ with Ada.Real_Time;
 with Astro;
 with Camera;
 with Clock;
-with File;
 with Focus;
 with Focuser.HPS;
 with Focuser_Client;
@@ -104,7 +103,7 @@ package body Telescope is
     if Focuser_Client.Server_Exists then
       Focus.Start (Focuser.HPS.New_Device, Ten_Micron.Is_Simulation_Mode);
     end if;
-    if Picture.Processing_Enabled then
+    if Acquisition.Enabled then
       Acquisition.Start;
     end if;
     Input.Open (Execute'access);
@@ -440,11 +439,6 @@ package body Telescope is
 
     function Solve_Picture return Boolean is
     begin
-      if Picture.Is_Simulated then
-        Log.Warning ("solve simulated picture: " & Picture.Simulated_Filename);
-        File.Copy (Picture.Simulated_Filename, Picture.Filename);
-        Time.Wait (0.3);
-      end if;
       if not Picture.Solve (Actual_Target_Direction) then
         Log.Warning ("solve picture not started");
         return False;
@@ -491,7 +485,7 @@ package body Telescope is
             Selected_Direction : constant Space.Direction := Targets.Stellarium_Direction;
             Mount_Direction    : constant Space.Direction := The_Information.Direction;
           begin
-            Processing_Is_Enabled := Picture.Processing_Enabled and then
+            Processing_Is_Enabled := Acquisition.Enabled and then
                                      Space.Angle_Between (Selected_Direction, Mount_Direction,
                                                           Smaller_Than => +Angle.One_Minute);
           end;
@@ -624,7 +618,7 @@ package body Telescope is
     procedure Begin_Taking (Item : Acquisition.Taking_Mode) is
     begin
       if The_Mode = Normal and then not Is_Taking and then The_Information.Status = Tracking and then
-        Picture.Processing_Enabled
+        Acquisition.Enabled
       then
         Acquisition.Start_Taking (Item, Next_Id, Actual_Target_Direction);
       end if;
@@ -810,7 +804,7 @@ package body Telescope is
     if Focuser_Client.Server_Exists then
       Focus.Finish;
     end if;
-    if Picture.Processing_Enabled then
+    if Acquisition.Enabled then
       Acquisition.Finish;
     end if;
     Camera.Finish;
@@ -822,7 +816,7 @@ package body Telescope is
     if Focuser_Client.Server_Exists then
       Focus.Finish;
     end if;
-    if Picture.Processing_Enabled then
+    if Acquisition.Enabled then
       Acquisition.Finish;
     end if;
     Camera.Finish;

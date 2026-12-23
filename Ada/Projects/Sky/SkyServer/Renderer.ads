@@ -15,7 +15,6 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Fits;
 with Units;
 
 package Renderer is
@@ -28,7 +27,7 @@ package Renderer is
 
   function Failed return Boolean;
 
-  procedure New_Picture (Information : Fits.Plate_Information);
+  procedure New_Picture;
 
   procedure Close;
 

@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition.Parameter;
 with Ada.Text_IO;
 with Application;
 with Camera.Parameter;
@@ -138,6 +139,8 @@ package body Parameter is
       Focus.Parameter.Defaults (Put'access);
       Put ("");
       Picture.Parameter.Defaults (Put'access);
+      Put ("");
+      Acquisition.Parameter.Defaults (Put'access);
       Put ("");
       Satellite.Parameter.Defaults (Put'access);
       Put ("");
@@ -274,6 +277,7 @@ package body Parameter is
       Camera.Parameter.Define (Handle);
       Focus.Parameter.Define (Handle);
       Picture.Parameter.Define (Handle);
+      Acquisition.Parameter.Define (Handle);
       Satellite.Parameter.Define (Handle);
       Stellarium.Parameter.Define (Handle);
     exception

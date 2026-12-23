@@ -15,7 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Picture.Feeder;
+with Feeder;
 with Rt;
 with Traces;
 with User;
@@ -79,7 +79,7 @@ package body Renderer is
     The_Rendering : Units.Rendering;
   begin
     The_Control.Start_Sequence (The_Rendering);
-    Picture.Feeder.Start_Taking_Lights (Target, Target_Direction, The_Rendering);
+    Feeder.Start_Taking_Lights (Target, Target_Direction, The_Rendering);
   end New_Sequence;
 
 
@@ -100,7 +100,7 @@ package body Renderer is
   procedure Abort_Sequence is
   begin
     The_Control.Stop_Sequence;
-    Picture.Feeder.Stop_Taking;
+    Feeder.Stop_Taking;
   end Abort_Sequence;
 
 
@@ -202,12 +202,12 @@ package body Renderer is
       or
         when Is_Available and Has_Update => delay until The_Update_Time;
         begin
-          Picture.Feeder.Set_Parameters (The_Rendering);
+          Feeder.Set_Parameters (The_Rendering);
           Has_Update := False;
         exception
-        when Picture.Processor_Not_Connected =>
+        when Feeder.Processor_Not_Connected =>
           Failed ("Picture processor not connected.");
-        when Picture.Processor_Failed =>
+        when Feeder.Processor_Failed =>
           Failed ("Picture processing failed.");
         end;
       end select;

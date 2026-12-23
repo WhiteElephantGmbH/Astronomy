@@ -15,43 +15,24 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-package Picture.Feeder is
+with Ada.Streams;
+with Fits;
+with Units;
 
-  type Calibration_State is (Flats_Required, Darks_Required, Ready);
+package Receiver is
 
-  function Calibration_Status (Telescope_Model : Units.Telescope_Model;
-                               Lens_Multiplier : Units.Lens_Multiplier;
-                               Camera_Model    : Units.Camera_Model;
-                               Parameters      : Acquisition_Parameters) return Calibration_State;
+  type Image_Handler is access procedure (Data      : Ada.Streams.Stream_Element_Array;
+                                          Sequence  : Units.Sequence_Number;
+                                          Processed : Boolean);
 
-  type Picture_Count_Handler is access procedure (Count : Natural);
+  type Plate_Handler is access procedure (Sequence : Units.Sequence_Number;
+                                          Index    : Units.Picture_Number;
+                                          Item     : Fits.Plate_Information);
 
-  procedure Define_Picture_Count_Handler (Handler : not null Picture_Count_Handler);
-  -- Reports the number of successfully sent pictures, zero at start and stop.
+  procedure Define_Plate_Handler (Handler : not null Plate_Handler);
 
-  procedure Start_Taking_Flats;
+  procedure Start (Handler : not null Image_Handler);
 
-  function Taking_Next_Flat_Was_Last return Boolean;
+  procedure Close;
 
-  Camera_Not_Covered : exception;
-
-  procedure Start_Taking_Darks (Target           : Name.Id;
-                                Target_Direction : Space.Direction);
-
-  function Taking_Next_Dark_Was_Last return Boolean;
-
-  procedure Start_Taking_Lights (Target           : Name.Id;
-                                 Target_Direction : Space.Direction;
-                                 Rendering        : Units.Rendering);
-
-  procedure Set_Parameters (Rendering : Units.Rendering);
-
-  procedure Take_Next_Light;
-
-  procedure Stop_Taking;
-
-  function Taking_Exposure return Exposure.Item;
-
-  function Taking_Sensitivity return Sensitivity.Item;
-
-end Picture.Feeder;
+end Receiver;

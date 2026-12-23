@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition.Parameter;
 with Ada.Text_IO;
 with Alignment.Parameter;
 with Application;
@@ -77,6 +78,8 @@ package body Parameter is
       Put ("");
       Picture.Parameter.Defaults (Put'access);
       Put ("");
+      Acquisition.Parameter.Defaults (Put'access);
+      Put ("");
       Alignment.Parameter.Defaults (Put'access);
       Put ("");
       Satellite.Parameter.Defaults (Put'access);
@@ -109,6 +112,7 @@ package body Parameter is
         User.Show_Error;
       end;
       Picture.Parameter.Define (Handle);
+      Acquisition.Parameter.Define (Handle);
       Alignment.Parameter.Define (Handle);
       Satellite.Parameter.Define (Handle);
       Stellarium.Parameter.Define (Handle);

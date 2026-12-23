@@ -15,12 +15,34 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Exposure;
 with Fits;
 with Name;
+with Sensitivity;
 with Space;
 with Units;
+private with Traces;
 
 package Acquisition is
+
+  type Acquisition_Parameters is record
+    Exposure_Time     : Exposure.Item;
+    Sensitivity_Value : Sensitivity.Item;
+  end record;
+
+  function Enabled return Boolean;
+
+  procedure Set (Model : Units.Camera_Model;
+                 Item  : Exposure.Item);
+
+  procedure Set (Model : Units.Camera_Model;
+                 Item  : Sensitivity.Item);
+
+  function Acquisition_Available (Model : Units.Camera_Model) return Boolean;
+
+  function Selected_Parameters (Model : Units.Camera_Model) return Acquisition_Parameters;
+
+  Acquisition_Not_Configured : exception;
 
   type Operation_Mode is (None, Lights, Darks, Flats);
   subtype Taking_Mode is Operation_Mode range Lights .. Flats;
@@ -44,6 +66,7 @@ package Acquisition is
   -- Called by the telescope control task on each existing information update.
 
   procedure Received (Sequence : Units.Sequence_Number;
+                      Index    : Units.Picture_Number;
                       Item     : Fits.Plate_Information);
 
   function Actual return Information;
@@ -57,5 +80,16 @@ package Acquisition is
   -- Returns after capture and the processing sequence have been stopped.
 
   procedure Finish;
+
+private
+
+  Id : constant String := "Acquisition";
+
+  package Log is new Traces (Id);
+
+  procedure Define_Acquisition (Model : Units.Camera_Model;
+                                Item  : Acquisition_Parameters);
+
+  Is_Enabled : Boolean := False;
 
 end Acquisition;
