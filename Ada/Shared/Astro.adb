@@ -72,70 +72,108 @@ package body Astro is
 
   package body MATLIB is
 
-    RAD : constant REAL := 0.0174532925199433;
-    C   : constant REAL := 90.0;
+    Full_Circle : constant := 360.0;
+    Half_Circle : constant := Full_Circle / 2.0;
+    Right_Angle : constant := Half_Circle / 2.0;
+
+    Rounded_Unit_Limit : constant REAL := 1.0 + 4.0 * REAL'model_epsilon;
+
+    --ORIGINAL:
+    --RAD : constant REAL := 0.0174532925199433;
+    RAD : constant REAL := Ada.Numerics.Pi / Half_Circle;
 
     -------------------------------------------
     -- ACS: Arcus-Cosinus-Funktion (Gradmass)
     -------------------------------------------
+    --ORIGINAL:
+    -- C : constant REAL := 90.0;
+    --
+    --function ACS (X : REAL) return REAL is
+    --  EPS : constant REAL := 1.0E-7;
+    --begin
+    --  if abs(X)=1.0 then
+    --    return C-X*C;
+    --  elsif (abs(X)>EPS) then
+    --    return C-ARCTAN(X/SQRT((1.0-X)*(1.0+X)))/RAD;
+    --  else
+    --    return C-X/RAD;
+    --  end if;
+    --end ACS;
     function ACS (X : REAL) return REAL is
-      EPS : constant REAL := 1.0E-7;
     begin
-      if abs(X)=1.0 then
-        return C-X*C;
-      elsif (abs(X)>EPS) then
-        return C-ARCTAN(X/SQRT((1.0-X)*(1.0+X)))/RAD;
-      else
-        return C-X/RAD;
+      if abs(X) in 1.0 .. Rounded_Unit_Limit then
+        return (if X > 0.0 then 0.0 else Half_Circle);
       end if;
+      return Numeric.Arccos (X, Cycle => Full_Circle);
     end ACS;
 
     -----------------------------------------
     -- ASN: Arcus-Sinus-Funktion (Gradmass)
     -----------------------------------------
-    function ASN (X:REAL) return REAL is
-      EPS : constant REAL := 1.0E-7;
+    --ORIGINAL:
+    --function ASN (X:REAL) return REAL is
+    --  EPS : constant REAL := 1.0E-7;
+    --begin
+    --  if abs(X)=1.0 then
+    --    return 90.0*X;
+    --  elsif (abs(X)>EPS) then
+    --    return ARCTAN(X/SQRT((1.0-X)*(1.0+X)))/RAD;
+    --  else
+    --    return X/RAD;
+    --  end if;
+    --end ASN;
+    function ASN (X : REAL) return REAL is
     begin
-      if abs(X)=1.0 then
-        return 90.0*X;
-      elsif (abs(X)>EPS) then
-        return ARCTAN(X/SQRT((1.0-X)*(1.0+X)))/RAD;
-      else
-        return X/RAD;
+      if abs(X) in 1.0 .. Rounded_Unit_Limit then
+        return (if X > 0.0 then Right_Angle else -Right_Angle);
       end if;
+      return Numeric.Arcsin (X, Cycle => Full_Circle);
     end ASN;
 
     -------------------------------------------
     -- ATN: Arcus-Tangens-Funktion (Gradmass)
     -------------------------------------------
-    function ATN (X:REAL) return REAL is
+    --ORIGINAL:
+    --function ATN (X:REAL) return REAL is
+    --begin
+    --  return ARCTAN(X)/RAD;
+    --end ATN;
+    function ATN (X : REAL) return REAL is
     begin
-      return ARCTAN(X)/RAD;
+      return Numeric.Arctan (X, Cycle => Full_Circle);
     end ATN;
 
     -----------------------------------------------------------------
     -- ATN2: Arcus-Tangens von y/x fuer zwei Argumente
     --       (quadrantenrichtig mit -180 Grad <= ATN2 <= +180 Grad)
     -----------------------------------------------------------------
-    function ATN2 (Y,X:REAL) return REAL is
-      AX,AY,PHI: REAL;
+    --ORIGINAL:
+    --function ATN2 (Y,X:REAL) return REAL is
+    --  AX,AY,PHI: REAL;
+    --begin
+    --  if (X=0.0) and (Y=0.0) then
+    --    return 0.0;
+    --  end if;
+    --  AX:=abs(X); AY:=abs(Y);
+    --  if AX>AY then
+    --    PHI:=ARCTAN(AY/AX)/RAD;
+    --  else
+    --    PHI:=90.0-ARCTAN(AX/AY)/RAD;
+    --  end if;
+    --  if X<0.0 then
+    --    PHI:=180.0-PHI;
+    --  end if;
+    --  if Y<0.0 then
+    --    PHI:=-PHI;
+    --  end if;
+    --  return PHI;
+    --end ATN2;
+    function ATN2 (Y, X : REAL) return REAL is
     begin
-      if (X=0.0) and (Y=0.0) then
-        return 0.0;
+      if Y = 0.0 then
+        return (if X < 0.0 then Half_Circle else 0.0);
       end if;
-      AX:=abs(X); AY:=abs(Y);
-      if AX>AY then
-        PHI:=ARCTAN(AY/AX)/RAD;
-      else
-        PHI:=90.0-ARCTAN(AX/AY)/RAD;
-      end if;
-      if X<0.0 then
-        PHI:=180.0-PHI;
-      end if;
-      if Y<0.0 then
-        PHI:=-PHI;
-      end if;
-      return PHI;
+      return Numeric.Arctan (Y, X, Cycle => Full_Circle);
     end ATN2;
 
     -----------------------------------------------------------------------

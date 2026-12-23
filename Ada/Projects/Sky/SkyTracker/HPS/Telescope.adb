@@ -25,6 +25,7 @@ with Focuser.HPS;
 with Focuser_Client;
 with Input;
 with Picture;
+with Sky.Data;
 with Stellarium;
 with Sun;
 with Targets;
@@ -284,6 +285,8 @@ package body Telescope is
 
     The_Information : Ten_Micron.Information;
 
+    Centering_Started : Boolean := False;
+
     The_Picture_Direction : Space.Direction;
     The_Picture_Lmst      : Time.Value;
 
@@ -475,6 +478,61 @@ package body Telescope is
     end Set_Sideral_Rates;
 
 
+    procedure Handle_Centering is
+
+      use type Acquisition.Operation_State;
+      use type Name.Id;
+      use type Angle.Value;
+      use type Angle.Signed;
+
+      function Apparent_Of (Item : Space.Direction) return Space.Direction is
+        Ra  : Angle.Degrees := +Space.Ra_Of (Item);
+        Dec : Angle.Degrees := +(Angle.Signed'(+Space.Dec_Of (Item)));
+      begin
+        Sky.Data.Apparent (Ra, Dec);
+        return Space.Direction_Of (Ra => Ra, Dec => Dec);
+      end Apparent_Of;
+
+
+      procedure Start_Centering is
+        Item : Acquisition.Centering_Request;
+      begin
+        Acquisition.Take_Centering (Item);
+        if not Space.Direction_Is_Known (Item.Desired) then
+          return;
+        end if;
+        if Item.Target /= Next_Id then
+          Log.Warning ("Centering target no longer selected");
+          Acquisition.Centered;
+          return;
+        end if;
+        declare
+          Measured : constant Space.Direction := Apparent_Of (Item.Measured);
+          Desired  : constant Space.Direction := Apparent_Of (Item.Desired);
+        begin
+          Log.Write ("Centering synch to " & Space.Image_Of (Measured));
+          Ten_Micron.Synch_To (Measured);
+          Log.Write ("Centering slew to " & Space.Image_Of (Desired));
+          Ten_Micron.Slew_To (Desired);
+          Centering_Started := True;
+        end;
+      end Start_Centering;
+
+    begin -- Handle_Centering
+      if Acquisition.Actual.State /= Acquisition.Centering then
+        Centering_Started := False;
+      elsif The_Information.Status = Tracking then
+        if Centering_Started then
+          Centering_Started := False;
+          Log.Write ("Centering complete");
+          Acquisition.Centered;
+        else
+          Start_Centering;
+        end if;
+      end if;
+    end Handle_Centering;
+
+
     procedure Update_Handling is
 
       procedure Update_Camera_At_Selection is
@@ -516,6 +574,7 @@ package body Telescope is
          when Tracking => Acquisition.Tracking,
          when Stopped | Disconnected | Parked | Parking | Outside | Inhibited | Error_State => Acquisition.Unavailable,
          when others => Acquisition.Busy);
+      Handle_Centering;
       Update_Time_Delta;
       case The_Information.Status is
       when Positioned =>

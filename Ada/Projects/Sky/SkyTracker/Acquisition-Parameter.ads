@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Angle;
 with Configuration;
 with Network;
 
@@ -37,6 +38,7 @@ package Acquisition.Parameter is
   function Flats_Exposure return Exposure.Item;
 
   function Flats_Sensitivity return Sensitivity.Item;
+  function Centering_Limit return Angle.Degrees;
 
   type Camera_Options is record
     Exposure_Times : access Exposure.List;

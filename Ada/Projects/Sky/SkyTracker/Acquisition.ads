@@ -47,7 +47,7 @@ package Acquisition is
   type Operation_Mode is (None, Lights, Darks, Flats);
   subtype Taking_Mode is Operation_Mode range Lights .. Flats;
 
-  type Operation_State is (Idle, Preparing, Ready, Capturing, Sending, Ending);
+  type Operation_State is (Idle, Preparing, Ready, Capturing, Sending, Centering, Ending);
 
   type Information is record
     Mode  : Operation_Mode := None;
@@ -64,6 +64,17 @@ package Acquisition is
 
   procedure Update_Mount (Item : Mount_State);
   -- Called by the telescope control task on each existing information update.
+
+  Maximum_Centering_Offset : constant := 5.0 / 60.0; -- degrees
+
+  type Centering_Request is record
+    Target   : Name.Id := Name.No_Id;
+    Desired  : Space.Direction := Space.Unknown_Direction;
+    Measured : Space.Direction := Space.Unknown_Direction;
+  end record;
+
+  procedure Take_Centering (Item : out Centering_Request);
+  procedure Centered;
 
   procedure Received (Sequence : Units.Sequence_Number;
                       Index    : Units.Picture_Number;

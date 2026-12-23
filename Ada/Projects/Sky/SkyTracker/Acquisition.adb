@@ -15,6 +15,8 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition.Parameter;
+with Angle;
 with Camera;
 with File;
 with Feeder;
@@ -140,6 +142,7 @@ package body Acquisition is
 
   type Plate_Data is record
     Sequence : Units.Sequence_Number := 0;
+    Index    : Natural := 0;
     Item     : Fits.Plate_Information;
   end record;
 
@@ -148,6 +151,9 @@ package body Acquisition is
     procedure Request_Start (Item : Sequence_Parameters);
     procedure Report_Mount (Item : Mount_State);
     procedure Report_Plate (Item : Plate_Data);
+    procedure Queue_Centering (Item : Centering_Request; Accepted : out Boolean);
+    procedure Get_Centering (Item : out Centering_Request);
+    procedure Complete_Centering;
     procedure Signal_End;
     procedure Request_Shutdown;
 
@@ -169,6 +175,7 @@ package body Acquisition is
     The_Parameters  : Sequence_Parameters;
     The_Plate       : Plate_Data;
     The_Mount       : Mount_State := Unavailable;
+    The_Centering   : Centering_Request;
 
     Start_Pending    : Boolean := False;
     Update_Pending   : Boolean := False;
@@ -206,12 +213,48 @@ package body Acquisition is
 
 
     procedure Report_Plate (Item : Plate_Data) is
+      use type Units.Sequence_Number;
     begin
       if The_Information.Mode = Lights and then The_Information.State in Ready | Capturing | Sending then
+        if Item.Sequence < The_Plate.Sequence or else
+          (Item.Sequence = The_Plate.Sequence and then Item.Index <= The_Plate.Index)
+        then
+          return;
+        end if;
         The_Plate := Item;
         Plate_Pending := True;
       end if;
     end Report_Plate;
+
+
+    procedure Queue_Centering (Item : Centering_Request; Accepted : out Boolean) is
+    begin
+      Accepted := Can_Capture;
+      if Accepted then
+        The_Centering := Item;
+        The_Information.State := Centering;
+      end if;
+    end Queue_Centering;
+
+
+    procedure Get_Centering (Item : out Centering_Request) is
+    begin
+      Item := (others => <>);
+      if The_Information.State = Centering and then The_Mount = Tracking and then
+        not End_Pending and then not Shutdown_Pending
+      then
+        Item := The_Centering;
+        The_Centering := (others => <>);
+      end if;
+    end Get_Centering;
+
+
+    procedure Complete_Centering is
+    begin
+      if The_Information.State = Centering then
+        Change_State (Ready);
+      end if;
+    end Complete_Centering;
 
 
     procedure Signal_End is
@@ -239,12 +282,12 @@ package body Acquisition is
       elsif Start_Pending then
         Item := Start_Sequence;
         Start_Pending := False;
-      elsif Update_Pending then
-        Item := Update_Sequence;
-        Update_Pending := False;
-      else
+      elsif Plate_Pending then
         Item := Evaluate_Plate;
         Plate_Pending := False;
+      else
+        Item := Update_Sequence;
+        Update_Pending := False;
       end if;
     end Next;
 
@@ -279,7 +322,7 @@ package body Acquisition is
     function Can_Capture return Boolean is
     begin
       return The_Mount = Tracking and then The_Information.State = Ready and then
-             not End_Pending and then not Shutdown_Pending;
+             not End_Pending and then not Shutdown_Pending and then not Plate_Pending;
     end Can_Capture;
 
 
@@ -296,6 +339,8 @@ package body Acquisition is
     procedure Complete is
     begin
       The_Information := (others => <>);
+      The_Plate := (others => <>);
+      The_Centering := (others => <>);
       Start_Pending := False;
       Update_Pending := False;
       Plate_Pending := False;
@@ -340,6 +385,18 @@ package body Acquisition is
   end Update_Mount;
 
 
+  procedure Take_Centering (Item : out Centering_Request) is
+  begin
+    Requests.Get_Centering (Item);
+  end Take_Centering;
+
+
+  procedure Centered is
+  begin
+    Requests.Complete_Centering;
+  end Centered;
+
+
   procedure Received (Sequence : Units.Sequence_Number;
                       Index    : Units.Picture_Number;
                       Item     : Fits.Plate_Information) is
@@ -348,7 +405,7 @@ package body Acquisition is
       Log.Write ("Received plate solution for light" & Index'image & ": "
                  & Space.Image_Of (Space.Direction_Of (Ra => Item.Ra, Dec => Item.Dec)));
       Log.Write ("Received plate rotation:" & Item.Rotation'image);
-      Requests.Report_Plate ((Sequence, Item));
+      Requests.Report_Plate ((Sequence, Natural(Index), Item));
     end if;
   end Received;
 
@@ -386,6 +443,11 @@ package body Acquisition is
 
     Is_Capturing : Boolean := False;
 
+    Pending_Centering : Centering_Request;
+    Sent_Lights       : Natural := 0;
+    Last_Evaluated    : Natural := 0;
+    Centered_Through  : Natural := 0;
+
     procedure Cleanup (Abort_Rendering : Boolean := False) is
     begin
       Log.Write ("End sequence: " & Actual.Mode'image);
@@ -417,6 +479,10 @@ package body Acquisition is
       Sequence : constant Sequence_Parameters := Requests.Parameters;
     begin
       Log.Write ("Start sequence: " & Sequence.Mode'image);
+      Pending_Centering := (others => <>);
+      Sent_Lights := 0;
+      Last_Evaluated := 0;
+      Centered_Through := 0;
       if not Targets.Defined_Camera then
         Failed ("Camera not available.");
         return;
@@ -444,8 +510,18 @@ package body Acquisition is
 
 
     procedure Capture is
+      Accepted : Boolean;
     begin
       if Requests.Can_Capture then
+        if Space.Direction_Is_Known (Pending_Centering.Desired) then
+          Requests.Queue_Centering (Pending_Centering, Accepted);
+          if Accepted then
+            Centered_Through := Sent_Lights;
+            Pending_Centering := (others => <>);
+            Log.Write ("Centering requested");
+          end if;
+          return;
+        end if;
         if Actual.Mode /= Darks and then Feeder.Is_Simulated and then
           not File.Exists (Feeder.Simulated_Filename)
         then
@@ -472,6 +548,7 @@ package body Acquisition is
       case Actual.Mode is
       when Lights =>
         Feeder.Take_Next_Light;
+        Sent_Lights := @ + 1;
       when Darks =>
         Is_Last := Feeder.Taking_Next_Dark_Was_Last;
       when Flats =>
@@ -511,16 +588,57 @@ package body Acquisition is
 
 
     procedure Evaluate is
-      Plate : constant Plate_Data := Requests.Latest_Plate;
-    begin
-      if Actual.Mode = Lights and then Renderer.Is_Current (Plate.Sequence) and then
-        Stellarium.Has_Remote_Control
+
+      Plate    : constant Plate_Data := Requests.Latest_Plate;
+      Sequence : constant Sequence_Parameters := Requests.Parameters;
+
+      use type Name.Object_Kind;
+      use type Angle.Degrees;
+
+      procedure Update_Rotation is
+      begin
+        if Stellarium.Has_Remote_Control then
+          Stellarium.Set_Camera_Rotation (Plate.Item.Rotation);
+        end if;
+      exception
+      when Stellarium.Operation_Failed =>
+        Log.Warning ("Cannot set Stellarium camera rotation");
+      end Update_Rotation;
+
+    begin -- Evaluate
+      if Actual.Mode /= Lights or else not Renderer.Is_Current (Plate.Sequence) or else
+        Plate.Index <= Last_Evaluated
       then
-        Stellarium.Set_Camera_Rotation (Plate.Item.Rotation);
+        return;
       end if;
-    exception
-    when Stellarium.Operation_Failed =>
-      Log.Warning ("Cannot set Stellarium camera rotation");
+      Last_Evaluated := Plate.Index;
+      Update_Rotation;
+      if Plate.Index <= Centered_Through or else not Name.Exists (Sequence.Target) or else
+        Name.Kind_Of (Sequence.Target) /= Name.Sky_Object
+      then
+        return;
+      end if;
+      declare
+        Desired  : constant Space.Direction := Targets.J2000_Direction_Of (Sequence.Target);
+        Measured : constant Space.Direction := Space.Direction_Of (Ra => Plate.Item.Ra, Dec => Plate.Item.Dec);
+      begin
+        if Space.Direction_Is_Known (Desired) then
+          declare
+            Offset : constant Angle.Degrees := Space.Angle_Between (Desired, Measured);
+            Limit  : constant Angle.Degrees := Parameter.Centering_Limit;
+          begin
+            Log.Write ("Center offset for light" & Plate.Index'image & ": " & Angle.Image_Of (Angle."+" (Offset)));
+            Pending_Centering := (others => <>);
+            if Limit > 0.0 and then Offset > Limit then
+              if Offset > Maximum_Centering_Offset then
+                Log.Warning ("Centering offset too large");
+              else
+                Pending_Centering := (Sequence.Target, Desired, Measured);
+              end if;
+            end if;
+          end;
+        end if;
+      end;
     end Evaluate;
 
     The_Action : Action;

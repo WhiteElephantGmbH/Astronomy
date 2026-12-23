@@ -27,6 +27,7 @@ package body Acquisition.Parameter is
   Flats_Count_Key       : constant String := "Flats Count";
   Flats_Exposure_Key    : constant String := "Flats Exposure";
   Flats_Sensitivity_Key : constant String := "Flats Sensitivity";
+  Centering_Limit_Key   : constant String := "Centering Limit";
 
   Exposure_Times_Key : constant String := "Exposure Times";
   Sensitivities_Key  : constant String := "Sensitivities";
@@ -39,6 +40,7 @@ package body Acquisition.Parameter is
   The_Number_Of_Flats   : Units.Picture_Count;
   The_Flats_Exposure    : Exposure.Item;
   The_Flats_Sensitivity : Sensitivity.Item;
+  The_Centering_Limit   : Angle.Degrees := 0.0;
 
   The_Options : array (Units.Camera_Model) of Camera_Options;
 
@@ -57,6 +59,8 @@ package body Acquisition.Parameter is
   function Flats_Exposure return Exposure.Item is (The_Flats_Exposure);
 
   function Flats_Sensitivity return Sensitivity.Item is (The_Flats_Sensitivity);
+
+  function Centering_Limit return Angle.Degrees is (The_Centering_Limit);
 
 
   procedure Define (Handle : Configuration.File_Handle) is
@@ -123,6 +127,10 @@ package body Acquisition.Parameter is
       Log.Write (Flats_Exposure_Key & ": " & The_Flats_Exposure'image);
       The_Flats_Sensitivity := Section.Sensitivity_Of (Flats_Sensitivity_Key, Id);
       Log.Write (Flats_Sensitivity_Key & ": " & The_Flats_Sensitivity'image);
+      if Section.Exists (Centering_Limit_Key) then
+        The_Centering_Limit := Section.Degrees_Of (Centering_Limit_Key, Maximum_Centering_Offset);
+      end if;
+      Log.Write (Centering_Limit_Key & ": " & Angle.Image_Of (Angle."+" (The_Centering_Limit)));
       Read_Camera_Options;
       Is_Enabled := True;
     end if;
@@ -139,6 +147,7 @@ package body Acquisition.Parameter is
     Put (Flats_Count_Key & "       = 30");
     Put (Flats_Exposure_Key & "    = 1/15");
     Put (Flats_Sensitivity_Key & " = 1600");
+    Put (Centering_Limit_Key & "   = 0""");
     Put ("");
     Put ("[" & Units.Image_Of (Units.Canon_Eos_6D) & "]");
     Put (Exposure_Times_Key & " = 10, 30, 60.0");
