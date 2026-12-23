@@ -28,6 +28,9 @@ package body Image is
   Work_Directory      : constant String := Processor_Directory & "\Siril";
   LIGHT_Directory     : constant String := Work_Directory & "\LIGHT";
 
+  Cover_Directory    : constant String := Work_Directory & "\cover";
+  Incoming_Directory : constant String := Work_Directory & "\incoming";
+
   Source : constant String := "\Image";
 
 
@@ -58,6 +61,16 @@ package body Image is
   function LIGHT_Filename (Index : Number) return String is (Name_Of (LIGHT_Directory & Source, Index));
 
   function First_LIGHT_Filename return String is (Collector_Filename (Number'first));
+
+
+  function Cover_Work_Directory return String is
+  begin
+    Directory.Create (Cover_Directory);
+    return Cover_Directory;
+  end Cover_Work_Directory;
+
+
+  function Cover_Filename return String is (Cover_Directory & "\dark_00001.fit");
 
 
   function Darks_Work_Directory return String is
@@ -115,6 +128,105 @@ package body Image is
 
   function Flats_Directory return String is (Processor_Directory & "\Flats");
 
+  Stacked_Suffix : constant String := "_stacked.fit";
+
+  function Darks_Filename (Id : String) return String is (Darks_Directory & '\' & Id & Stacked_Suffix);
+
+  function Flats_Filename (Id : String) return String is (Flats_Directory & '\' & Id & Stacked_Suffix);
+
+
+  function Raw_Directory return String is (Incoming_Directory & "\raw");
+
+  function Registration_Directory return String is (Incoming_Directory & "\pair");
+
+  function Stack_Directory return String is (Work_Directory & "\stack");
+
+  function Plate_Name return String is ("plate");
+
+  function Plate_Filename return String is (Registration_Directory & '\' & Plate_Name & ".fit");
+
+
+  function Cleared_Incoming return Boolean is
+    Max_Retries : constant := 100;
+    Retry_Delay : constant Duration := 0.1;
+    Retry_Count : Natural := 0;
+  begin
+    loop
+      begin
+        Directory.Delete (Incoming_Directory);
+        return True;
+      exception
+      when File.In_Use =>
+        if Retry_Count = Max_Retries then
+          return False;
+        end if;
+        Retry_Count := @ + 1;
+        Rt.Wait (Retry_Delay);
+      end;
+    end loop;
+  end Cleared_Incoming;
+
+
+  procedure Prepare_Light (Index : Number) is
+  begin
+    if not Cleared_Incoming then
+      raise File.In_Use with "Incoming work area not cleared";
+    end if;
+    Directory.Create (Raw_Directory);
+    Directory.Create (Registration_Directory);
+    Directory.Create (Stack_Directory);
+    File.Copy (Source_Name => LIGHT_Filename (Index),
+               Target_Name => Name_Of (Raw_Directory & Source, Index));
+  end Prepare_Light;
+
+
+  function Registered_Filename (Index : Number) return String is
+    Digits_Of_Index : constant String := "0000" & Text.Trimmed (Index'image);
+  begin
+    return Stack_Directory & "\r_pp_light_" & Digits_Of_Index(Digits_Of_Index'last - 4 .. Digits_Of_Index'last)
+                               & ".fit";
+  end Registered_Filename;
+
+
+  function Reference_Filename return String is (Registered_Filename (1));
+
+
+  First_Filename  : constant String := Registration_Directory & "\pp_light_00001.fit";
+  Second_Filename : constant String := Registration_Directory & "\pp_light_00002.fit";
+  Registered_Fit  : constant String := Registration_Directory & "\r_pp_light_00002.fit";
+
+
+  procedure Preserve_Reference is
+  begin
+    File.Copy (First_Filename, Reference_Filename);
+  end Preserve_Reference;
+
+
+  procedure Prepare_Registration is
+  begin
+    File.Rename (Old_Name => First_Filename,
+                 New_Name => Second_Filename);
+    File.Copy (Reference_Filename, First_Filename);
+  end Prepare_Registration;
+
+
+  function Moved_Registered_Light (Index : Number) return Boolean is
+  begin
+    if File.Exists (Registered_Fit) then
+      File.Rename (Old_Name => Registered_Fit,
+                   New_Name => Registered_Filename (Index));
+      return True;
+    end if;
+    return False;
+  end Moved_Registered_Light;
+
+
+  procedure Reset_Stack_Sequence is
+  begin
+    File.Delete (Stack_Directory & "\r_pp_light_.seq");
+  end Reset_Stack_Sequence;
+
+
   function Siril_Work_Directory return String is (Work_Directory);
 
   function Siril_LIGHT_Directory return String is (LIGHT_Directory);
@@ -125,6 +237,12 @@ package body Image is
   function Fits_Name return String is (Picture_Name & ".fit");
 
   function Fits_Filename return String is (Work_Directory & '\' & Fits_Name);
+
+  procedure Delete_Fits is
+  begin
+    File.Delete (Fits_Filename);
+  end Delete_Fits;
+
 
   function Jpeg_Name return String is (Picture_Name & ".jpg");
 

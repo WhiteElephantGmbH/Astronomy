@@ -61,10 +61,9 @@ package body Renderer is
     function Has_Failed return Boolean;
 
   private
-    The_Action     : Action := Idle;
-    The_Rendering  : Units.Rendering := (Seq => 0,
-                                         Ton => (0.00016, 0.00018, 1.0),
-                                         Sat => (0.9, 1.0));
+    The_Action    : Action := Idle;
+    The_Rendering : Units.Rendering;
+
     Pending_Information : Fits.Plate_Information;
 
     Is_Changed     : Boolean := False;
@@ -264,12 +263,12 @@ package body Renderer is
       end if;
     end Generate_Jpeg;
 
-    procedure Send_Jpeg is
+    procedure Send_Jpeg (Information : Fits.Plate_Information) is
     begin
       if Picture_Available then
         Distributor.Send_Jpeg (Image.Renderer_Jpeg_Filename,
                                Processed   => True,
-                               Information => The_Information);
+                               Information => Information);
       end if;
     end Send_Jpeg;
 
@@ -291,11 +290,11 @@ package body Renderer is
         end if;
         Action_Handler.Set_Complete;
         Generate_Jpeg;
-        Send_Jpeg;
+        Send_Jpeg (The_Information);
       when Render =>
         if Picture_Available then
           Generate_Jpeg;
-          Send_Jpeg;
+          Send_Jpeg ((others => <>));
         end if;
       when Shutdown =>
         Action_Handler.Set_Complete;

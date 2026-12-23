@@ -15,7 +15,6 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Directory;
 with Distributor;
 with File;
 with Fits;
@@ -210,24 +209,15 @@ package body Processor is
   end Shutdown;
 
 
-  Stacked_Fit : constant String := "stacked.fit";
-
-  Darks_Directory : constant String := Image.Darks_Directory;
-  Flats_Directory : constant String := Image.Flats_Directory;
-  Work_Directory  : constant String := Image.Siril_Work_Directory;
+  Work_Directory : constant String := Image.Siril_Work_Directory;
 
 
   function Darks_Filename (Parameters : Acquisition_Parameters) return String is
   begin
-    return Darks_Directory & "\" & Parameters.Camera_Model'image & '_' &
-      Parameters.Exposure_Time.Filename_Part & '_' & Parameters.Sensitivity_Value.Filename_Part & "_" & Stacked_Fit;
+    return Image.Darks_Filename (Parameters.Camera_Model'image & '_' &
+                                 Parameters.Exposure_Time.Filename_Part & '_' &
+                                 Parameters.Sensitivity_Value.Filename_Part);
   end Darks_Filename;
-
-
-  function Flats_Filename (Id : String) return String is
-  begin
-    return Flats_Directory & "\" & Id & "_" & Stacked_Fit;
-  end Flats_Filename;
 
 
   function Available (Id             : String;
@@ -253,7 +243,7 @@ package body Processor is
   function Flats_Available (Id             : String;
                             Report_Missing : Boolean := True) return Boolean is
   begin
-    return Available ("Flats", Flats_Filename (Id), Report_Missing);
+    return Available ("Flats", Image.Flats_Filename (Id), Report_Missing);
   end Flats_Available;
 
 
@@ -274,15 +264,14 @@ package body Processor is
 
 
   procedure Verify_First_Dark is
-    Work_Area : constant String := Image.Siril_Work_Directory & "\cover";
+    Work_Area : constant String := Image.Cover_Work_Directory;
     Result    : Dark_Result;
   begin
     Show ("Check camera cover");
-    Directory.Create (Work_Area);
     Session.Open;
     Session.Change_Directory (Image.Collector_Directory);
     Session.Convert_Dark (Destination => Work_Area);
-    Session.Load (Work_Area & "\dark_00001.fit");
+    Session.Load (Image.Cover_Filename);
     Result := Check_Dark_Level (Session.Mean_Brightness);
     Session.Close;
     if Result.Status = Dark_Accepted and then Action_Handler.Dark_Check_Active then
@@ -316,7 +305,7 @@ package body Processor is
 
   procedure Generate_Flats is
     Flats_Work_Directory : constant String := Image.Flats_Work_Directory;
-    Flats_Fit_Filename   : constant String := Flats_Filename (The_Flats_Filename.S);
+    Flats_Fit_Filename   : constant String := Image.Flats_Filename (The_Flats_Filename.S);
   begin
     Show ("Generate " & Flats_Fit_Filename);
     Session.Open (User.Show_Progress'unrestricted_access);
@@ -334,9 +323,9 @@ package body Processor is
   Fits_Filename : constant String := Image.Fits_Filename;
 
 
-  function Plate_Solution return Fits.Plate_Information is
+  function Plate_Solution (Filename : String) return Fits.Plate_Information is
   begin
-    if Fits.Read_Header (Fits_Filename) then
+    if Fits.Read_Header (Filename) then
       declare
         Solution : constant Fits.Plate_Information := Fits.Plate_Solution;
       begin
@@ -355,67 +344,156 @@ package body Processor is
   end Plate_Solution;
 
 
-  function Generated_Fits (Collected_Count : Image.Count) return Boolean is
+  procedure Process_Lights (First            : Image.Number;
+                            Last             : Image.Number;
+                            Registered_Count : in out Image.Count) is
+
     use type Image.Count;
 
-    Source_Directory : constant String := Image.Siril_LIGHT_Directory;
-    Lights_Directory : constant String := Work_Directory & "\lights";
-
-    Flats_Stacked_Fit : constant String := Flats_Filename (The_Light_Parameters.Flats_Id.S);
+    Flats_Stacked_Fit : constant String := Image.Flats_Filename (The_Light_Parameters.Flats_Id.S);
     Darks_Stacked_Fit : constant String := Darks_Filename (The_Light_Parameters.Acquisition);
 
-    Telescope_Focal_Length : constant Units.Focal_Length := The_Light_Parameters.Focal_Length;
+    Information  : Fits.Plate_Information;
+    Light_Solved : Boolean := False;
 
-    Camera_Pixel_Size : constant Units.Pixel_Size := The_Light_Parameters.Pixel_Size;
+    procedure Solve is
+    begin
+      Session.Plate_Solve (The_Light_Parameters.Target,
+                           The_Light_Parameters.Focal_Length,
+                           The_Light_Parameters.Pixel_Size,
+                           Preserve_Orientation => True);
+    end Solve;
 
-  begin -- Generated_Fits
+
+    procedure Process_Light (Index : Image.Number) is
+    begin
+      Image.Prepare_Light (Index);
+      Session.Change_Directory (Image.Raw_Directory);
+      Session.Convert_Light (Destination => Image.Registration_Directory);
+      Session.Change_Directory (Image.Registration_Directory);
+      Session.Calibrate_Light (Dark         => Darks_Stacked_Fit,
+                               Flat         => Flats_Stacked_Fit,
+                               Single_Image => True);
+
+      -- Solve the unregistered light, not the stack (which has the fixed reference position).
+      Information := (others => <>);
+      Light_Solved := False;
+      begin
+        Session.Load_First_Light;
+        Solve;
+        Light_Solved := True;
+        if First /= 1 or else Last /= 1 then
+          Session.Save_Fits (Image.Plate_Name);
+          Log.Write ("Plate solution for light" & Index'image);
+          Information := Plate_Solution (Image.Plate_Filename);
+        end if;
+      exception
+      when Session.Not_Enough_Stars | Session.Plate_Solving_Failed =>
+        Show ("Cannot plate solve light" & Index'image, Warning);
+      end;
+
+      if Registered_Count = 0 then
+        -- Keep the original calibrated pixels of the first light as our fixed reference.
+        Image.Preserve_Reference;
+      else
+        Session.Close_Image;
+        Image.Prepare_Registration;
+        begin
+          Session.Register_Light;
+        exception
+        when Session.Not_Enough_Stars =>
+          Show ("Cannot register light" & Index'image, Warning);
+          return;
+        end;
+        Session.Close_Image;
+        if not Image.Moved_Registered_Light (Registered_Count + 1) then
+          Show ("Cannot register light" & Index'image, Warning);
+          return;
+        end if;
+      end if;
+      Registered_Count := @ + 1;
+      Log.Write ("Registered light" & Index'image & " - count:" & Registered_Count'image);
+    end Process_Light;
+
+
+    procedure Clear_Incoming is
+    begin
+      if not Image.Cleared_Incoming then
+        Log.Warning ("Incoming work area not cleared");
+      end if;
+    end Clear_Incoming;
+
+  begin -- Process_Lights
     if not File.Exists (Darks_Stacked_Fit) then
       Show ("Darks " & Darks_Stacked_Fit & " not found", Warning);
-      return False;
+      return;
     elsif not File.Exists (Flats_Stacked_Fit) then
       Show ("Flats " & Flats_Stacked_Fit & " not found", Warning);
-      return False;
+      return;
+    end if;
+
+    Session.Open (User.Show_Progress'unrestricted_access);
+    Session.Change_Directory (Work_Directory);
+
+    for Index in First .. Last loop
+      Process_Light (Index);
+      if Index /= Last then
+        -- Release the current image and sequence before reusing the work area.
+        Session.Close_Image;
+        Session.Change_Directory (Work_Directory);
+      end if;
+    end loop;
+
+    if First = 1 and Last = 1 then
+      -- The solved first light is already loaded, so no second plate solve is needed.
+      if not Light_Solved then
+        Session.Close;
+        Clear_Incoming;
+        return;
+      end if;
     else
-      File.Delete (Fits_Filename);
-      Session.Open (User.Show_Progress'unrestricted_access);
-      Session.Change_Directory (Source_Directory);
-
-      Session.Convert_Light (Destination => Lights_Directory);
-      Session.Change_Directory (Lights_Directory);
-
-      Session.Calibrate_Light (Dark         => Darks_Stacked_Fit,
-                              Flat         => Flats_Stacked_Fit,
-                              Single_Image => Collected_Count = 1);
-      if Collected_Count = 1 then
-        Session.Load_First_Light;
+      Image.Reset_Stack_Sequence;
+      Session.Change_Directory (Image.Stack_Directory);
+      if Registered_Count = 1 then
+        Session.Load (Image.Reference_Filename);
       else
-        Session.Register_Light;
+        -- Let Siril discover the complete set of registered frames, including the new ones.
+        User.Show ("Stack" & Registered_Count'image & " lights");
         Session.Stack_Light;
         Session.Load_Stacked_Light;
       end if;
-
-      Session.Plate_Solve (The_Light_Parameters.Target, Telescope_Focal_Length, Camera_Pixel_Size);
-
-      Session.Remove_Background;
-      Session.Calibrate_Color;
-
-      Session.Change_Directory ("..");
-      Session.Save_Fits (Picture_Name);
-      Session.Close;
-      User.Show ("Generated new picture");
-      return True;
+      Solve;
     end if;
+
+    Session.Remove_Background;
+    Session.Calibrate_Color;
+
+    Image.Delete_Fits;
+    Session.Change_Directory (Work_Directory);
+    Session.Save_Fits (Picture_Name);
+    Session.Close;
+
+    if First = 1 and Last = 1 then
+      Log.Write ("Plate solution for light 1");
+      Information := Plate_Solution (Fits_Filename);
+    end if;
+    User.Show ("Generated new picture");
+    Renderer.New_Picture (Information);
+
+    Clear_Incoming;
   exception
   when Session.Not_Enough_Stars | Session.Plate_Solving_Failed =>
     Session.Close;
+    Clear_Incoming;
     raise;
-  end Generated_Fits;
+  end Process_Lights;
 
 
   task body Control is
-    The_Action      : Action;
-    Collected_Count : Image.Count := 0;
-    Processed_Count : Image.Count;
+    The_Action       : Action;
+    Collected_Count  : Image.Count := 0;
+    Processed_Count  : Image.Count;
+    Registered_Count : Image.Count := 0;
     use type Image.Number;
   begin
     accept Start;
@@ -432,17 +510,17 @@ package body Processor is
           Generate_Flats;
         when Start_Light_Sequence =>
           Collected_Count := 0;
+          Registered_Count := 0;
         when Processing =>
           Processed_Count := Collected_Count + 1;
           Action_Handler.Get_Collected (Collected_Count);
           Image.Move (Processed_Count, Collected_Count);
-          User.Show ("Process 1 .." & Collected_Count'image);
-          if Generated_Fits (Collected_Count) then
-            Renderer.New_Picture (Plate_Solution);
-          end if;
+          User.Show ("Process" & Processed_Count'image & " .." & Collected_Count'image);
+          Process_Lights (Processed_Count, Collected_Count, Registered_Count);
         when Stop =>
           Processed_Count := 0;
           Collected_Count := 0;
+          Registered_Count := 0;
           User.Show_Progress ("", SI.Percent'last);
           Show ("stopped");
           Action_Handler.Set_Stopped;

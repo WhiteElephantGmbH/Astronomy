@@ -33,6 +33,10 @@ package Image is
 
   function First_LIGHT_Filename return String;
 
+  function Cover_Work_Directory return String;
+
+  function Cover_Filename return String;
+
   function Darks_Work_Directory return String;
 
   function Flats_Work_Directory return String;
@@ -46,6 +50,34 @@ package Image is
 
   function Flats_Directory return String;
 
+  function Darks_Filename (Id : String) return String;
+
+  function Flats_Filename (Id : String) return String;
+
+  procedure Prepare_Light (Index : Number);
+
+  function Raw_Directory return String;
+
+  function Registration_Directory return String;
+
+  function Stack_Directory return String;
+
+  function Plate_Name return String;
+
+  function Plate_Filename return String;
+
+  procedure Preserve_Reference;
+
+  procedure Prepare_Registration;
+
+  function Moved_Registered_Light (Index : Number) return Boolean;
+
+  function Reference_Filename return String;
+
+  procedure Reset_Stack_Sequence;
+
+  function Cleared_Incoming return Boolean;
+
   function Siril_Work_Directory return String;
 
   function Siril_LIGHT_Directory return String;
@@ -55,6 +87,8 @@ package Image is
   function Fits_Name return String;
 
   function Fits_Filename return String;
+
+  procedure Delete_Fits;
 
   function Jpeg_Filename return String;
 

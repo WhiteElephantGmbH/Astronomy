@@ -224,6 +224,7 @@ package body Siril is
 
   procedure Register_Light is
   begin
+    SI.Execute ("setref pp_light_ 1");
     SI.Execute ("register pp_light_");
   end Register_Light;
 
@@ -263,15 +264,17 @@ package body Siril is
   end Dec_Image_Of;
 
 
-  procedure Plate_Solve (Direction    : Space.Direction;
-                         Focal_Length : Units.Focal_Length;
-                         Pixel_Size   : Units.Pixel_Size) is
+  procedure Plate_Solve (Direction            : Space.Direction;
+                         Focal_Length         : Units.Focal_Length;
+                         Pixel_Size           : Units.Pixel_Size;
+                         Preserve_Orientation : Boolean := False) is
     RA  : constant String := Ra_Image_Of (Direction);
     Dec : constant String := Dec_Image_Of (Direction);
     use type Units.Focal_Length;
     use type Units.Pixel_Size;
   begin
-    SI.Execute ("platesolve " & RA & " " & Dec & " -focal=" & Focal_Length & " -pixelsize=" & Pixel_Size);
+    SI.Execute ("platesolve " & RA & " " & Dec & " -focal=" & Focal_Length & " -pixelsize=" & Pixel_Size
+                & (if Preserve_Orientation then " -force -noflip" else ""));
   end Plate_Solve;
 
 
@@ -312,6 +315,12 @@ package body Siril is
   begin
     SI.Execute ("save " & Filename);
   end Save_Fits;
+
+
+  procedure Close_Image is
+  begin
+    SI.Execute ("close");
+  end Close_Image;
 
 
   procedure Close renames SI.Close;

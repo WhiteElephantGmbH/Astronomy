@@ -80,7 +80,7 @@ package Siril is
   -- Loads the calibrated first light image.
 
   procedure Register_Light;
-  -- Registers the calibrated light images.
+  -- Registers the calibrated light images against the first image of the sequence.
 
   procedure Stack_Light;
   -- Stacks the registered light images.
@@ -88,10 +88,12 @@ package Siril is
   procedure Load_Stacked_Light;
   -- Loads the stacked light image for further processing.
 
-  procedure Plate_Solve (Direction    : Space.Direction;
-                         Focal_Length : Units.Focal_Length;
-                         Pixel_Size   : Units.Pixel_Size);
+  procedure Plate_Solve (Direction            : Space.Direction;
+                         Focal_Length         : Units.Focal_Length;
+                         Pixel_Size           : Units.Pixel_Size;
+                         Preserve_Orientation : Boolean := False);
   -- Determines the image position and scale by plate solving the loaded image.
+  -- Preserve_Orientation forces a fresh solution without flipping the camera image.
 
   procedure Remove_Background;
   -- Removes the background gradient from the image.
@@ -110,6 +112,9 @@ package Siril is
 
   procedure Save_Fits (Filename : String);
   -- Saves the processed image as a FITS file - no extension!
+
+  procedure Close_Image;
+  -- Closes the current image and sequence without terminating Siril.
 
   procedure Close;
   -- Closes Siril and terminates the Siril session.
