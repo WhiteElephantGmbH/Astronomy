@@ -65,12 +65,9 @@ package body Distributor is
 
 
   procedure Send_Plate (Index       : Units.Picture_Number;
-                        Information : Fits.Plate_Information) is
+                        Information : Units.Plate_Information) is
     P : AWS.Parameters.List;
   begin
-    if not Information.Available then
-      return;
-    end if;
     if The_Receiver_URL.S = "" then
       raise Program_Error;
     end if;

@@ -48,4 +48,6 @@ package Acquisition.Parameter is
 
   function Options_For (Model : Units.Camera_Model) return Camera_Options;
 
+  function Is_Configured (Model : Units.Camera_Model) return Boolean;
+
 end Acquisition.Parameter;

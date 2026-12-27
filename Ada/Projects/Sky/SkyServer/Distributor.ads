@@ -15,7 +15,6 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Fits;
 with Network;
 with Units;
 
@@ -26,7 +25,7 @@ package Distributor is
                              Sequence : Units.Sequence_Number);
 
   procedure Send_Plate (Index       : Units.Picture_Number;
-                        Information : Fits.Plate_Information);
+                        Information : Units.Plate_Information);
 
   procedure Send_Jpeg (Filename  : String;
                        Processed : Boolean);

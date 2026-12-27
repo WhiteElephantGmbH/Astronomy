@@ -29,7 +29,9 @@ package Feeder is
   function Calibration_Status (Telescope_Model : Units.Telescope_Model;
                                Lens_Multiplier : Units.Lens_Multiplier;
                                Camera_Model    : Units.Camera_Model;
-                               Parameters      : Acquisition.Acquisition_Parameters) return Calibration_State;
+                               Parameters      : Acquisition.Camera_Settings) return Calibration_State;
+
+  function Picture_Count return Natural;
 
   type Picture_Count_Handler is access procedure (Count : Natural);
 

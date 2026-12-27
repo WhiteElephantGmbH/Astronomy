@@ -22,6 +22,7 @@ with File;
 with Feeder;
 with Picture;
 with Renderer;
+with Set_Of;
 with Stellarium;
 with Targets;
 with Url_Names;
@@ -31,108 +32,67 @@ package body Acquisition is
 
   function Enabled return Boolean is (Is_Enabled);
 
-  type Acquisition_Selection is record
-    Is_Configured : Boolean := False;
-    Parameters    : Acquisition_Parameters;
-  end record;
-
-  type Acquisition_Table is array (Units.Camera_Model) of Acquisition_Selection;
-
   protected Selection is
-
-    procedure Initialize (Model : Units.Camera_Model;
-                          Item  : Acquisition_Parameters);
-
-    procedure Change_Exposure (Model : Units.Camera_Model;
-                               Item  : Exposure.Item);
-
-    procedure Change_Sensitivity (Model : Units.Camera_Model;
-                                  Item  : Sensitivity.Item);
-
-    function Configured (Model : Units.Camera_Model) return Boolean;
-
-    function Snapshot (Model : Units.Camera_Model) return Acquisition_Parameters;
-
+    procedure Initialize (Item : Camera_Settings);
+    procedure Change_Exposure (Item : Exposure.Item);
+    procedure Change_Sensitivity (Item : Sensitivity.Item);
+    function Snapshot return Camera_Settings;
   private
-    The_Selections : Acquisition_Table;
+    The_Settings : Camera_Settings;
   end Selection;
 
 
   protected body Selection is
 
-    procedure Initialize (Model : Units.Camera_Model;
-                          Item  : Acquisition_Parameters) is
+    procedure Initialize (Item : Camera_Settings) is
     begin
-      The_Selections(Model) := (Is_Configured => True,
-                                Parameters    => Item);
+      The_Settings := Item;
     end Initialize;
 
 
-    procedure Change_Exposure (Model : Units.Camera_Model;
-                               Item  : Exposure.Item) is
+    procedure Change_Exposure (Item : Exposure.Item) is
     begin
-      if not The_Selections(Model).Is_Configured then
-        raise Program_Error;
-      end if;
-      The_Selections(Model).Parameters.Exposure_Time := Item;
+      The_Settings.Exposure_Time := Item;
     end Change_Exposure;
 
 
-    procedure Change_Sensitivity (Model : Units.Camera_Model;
-                                  Item  : Sensitivity.Item) is
+    procedure Change_Sensitivity (Item : Sensitivity.Item) is
     begin
-      if not The_Selections(Model).Is_Configured then
-        raise Program_Error;
-      end if;
-      The_Selections(Model).Parameters.Sensitivity_Value := Item;
+      The_Settings.Sensitivity_Value := Item;
     end Change_Sensitivity;
 
 
-    function Configured (Model : Units.Camera_Model) return Boolean is
-      (The_Selections(Model).Is_Configured);
-
-
-    function Snapshot (Model : Units.Camera_Model) return Acquisition_Parameters is
-    begin
-      if not The_Selections(Model).Is_Configured then
-        raise Acquisition_Not_Configured;
-      end if;
-      return The_Selections(Model).Parameters;
-    end Snapshot;
+    function Snapshot return Camera_Settings is (The_Settings);
 
   end Selection;
 
 
-  procedure Define_Acquisition (Model : Units.Camera_Model;
-                                Item  : Acquisition_Parameters) is
+  procedure Define (Item : Camera_Settings) is
   begin
-    Selection.Initialize (Model, Item);
-  end Define_Acquisition;
+    Selection.Initialize (Item);
+  end Define;
 
 
-  procedure Set (Model : Units.Camera_Model;
-                 Item  : Exposure.Item) is
+  procedure Set (Item : Exposure.Item) is
   begin
-    Selection.Change_Exposure (Model, Item);
+    Selection.Change_Exposure (Item);
   end Set;
 
 
-  procedure Set (Model : Units.Camera_Model;
-                 Item  : Sensitivity.Item) is
+  procedure Set (Item : Sensitivity.Item) is
   begin
-    Selection.Change_Sensitivity (Model, Item);
+    Selection.Change_Sensitivity (Item);
   end Set;
 
 
-  function Acquisition_Available (Model : Units.Camera_Model) return Boolean is
-    (Selection.Configured (Model));
+  function Selected_Settings return Camera_Settings is (Selection.Snapshot);
 
 
-  function Selected_Parameters (Model : Units.Camera_Model) return Acquisition_Parameters is
-    (Selection.Snapshot (Model));
+  type Action is (Shutdown, End_Sequence, Start_Sequence, Evaluate_Plate, Update_Sequence);
 
+  package Actions is new Set_Of (Action);
 
-  type Action is (Start_Sequence, Update_Sequence, Evaluate_Plate, End_Sequence, Shutdown);
+  use type Actions.Set;
 
   type Sequence_Parameters is record
     Mode      : Taking_Mode := Lights;
@@ -143,7 +103,7 @@ package body Acquisition is
   type Plate_Data is record
     Sequence : Units.Sequence_Number := 0;
     Index    : Natural := 0;
-    Item     : Fits.Plate_Information;
+    Item     : Units.Plate_Information;
   end record;
 
   protected Requests is
@@ -163,7 +123,7 @@ package body Acquisition is
 
     function Current return Information;
     function Parameters return Sequence_Parameters;
-    function Latest_Plate return Plate_Data;
+    procedure Take_Plate (Item : out Plate_Data);
     function Can_Capture return Boolean;
 
     procedure Change_State (Item : Operation_State);
@@ -177,12 +137,8 @@ package body Acquisition is
     The_Mount       : Mount_State := Unavailable;
     The_Centering   : Centering_Request;
 
-    Start_Pending    : Boolean := False;
-    Update_Pending   : Boolean := False;
-    Plate_Pending    : Boolean := False;
-    End_Pending      : Boolean := False;
-    Shutdown_Pending : Boolean := False;
-    Is_Shutdown      : Boolean := False;
+    Pending     : Actions.Set := Actions.Empty;
+    Is_Shutdown : Boolean := False;
 
   end Requests;
 
@@ -191,10 +147,10 @@ package body Acquisition is
 
     procedure Request_Start (Item : Sequence_Parameters) is
     begin
-      if The_Information.Mode = None and then not Shutdown_Pending then
+      if The_Information.Mode = None and then not (Shutdown < Pending) then
         The_Parameters := Item;
         The_Information := (Item.Mode, Preparing);
-        Start_Pending := True;
+        Pending := @ + Start_Sequence;
       end if;
     end Request_Start;
 
@@ -204,9 +160,9 @@ package body Acquisition is
       The_Mount := Item;
       if The_Information.Mode /= None then
         if Item = Unavailable then
-          End_Pending := True;
+          Pending := @ + End_Sequence;
         else
-          Update_Pending := True;
+          Pending := @ + Update_Sequence;
         end if;
       end if;
     end Report_Mount;
@@ -222,7 +178,7 @@ package body Acquisition is
           return;
         end if;
         The_Plate := Item;
-        Plate_Pending := True;
+        Pending := @ + Evaluate_Plate;
       end if;
     end Report_Plate;
 
@@ -241,7 +197,7 @@ package body Acquisition is
     begin
       Item := (others => <>);
       if The_Information.State = Centering and then The_Mount = Tracking and then
-        not End_Pending and then not Shutdown_Pending
+        not (End_Sequence < Pending) and then not (Shutdown < Pending)
       then
         Item := The_Centering;
         The_Centering := (others => <>);
@@ -260,34 +216,26 @@ package body Acquisition is
     procedure Signal_End is
     begin
       if The_Information.Mode /= None then
-        End_Pending := True;
+        Pending := @ + End_Sequence;
       end if;
     end Signal_End;
 
 
     procedure Request_Shutdown is
     begin
-      Shutdown_Pending := True;
+      Pending := @ + Shutdown;
     end Request_Shutdown;
 
 
     entry Next (Item : out Action)
-      when Start_Pending or Update_Pending or Plate_Pending or End_Pending or Shutdown_Pending is
+      when not Actions.Is_Empty (Pending) is
     begin
-      if Shutdown_Pending then
-        Item := Shutdown;
-      elsif End_Pending then
-        Item := End_Sequence;
-        End_Pending := False;
-      elsif Start_Pending then
-        Item := Start_Sequence;
-        Start_Pending := False;
-      elsif Plate_Pending then
-        Item := Evaluate_Plate;
-        Plate_Pending := False;
-      else
-        Item := Update_Sequence;
-        Update_Pending := False;
+      Item := Action'first;
+      while not (Item < Pending) loop
+        Item := Action'succ(Item);
+      end loop;
+      if Item not in Shutdown | Evaluate_Plate then
+        Pending := @ - Item;
       end if;
     end Next;
 
@@ -314,15 +262,17 @@ package body Acquisition is
       return The_Parameters;
     end Parameters;
 
-    function Latest_Plate return Plate_Data is
+    procedure Take_Plate (Item : out Plate_Data) is
     begin
-      return The_Plate;
-    end Latest_Plate;
+      Item := The_Plate;
+      Pending := @ - Evaluate_Plate;
+    end Take_Plate;
 
     function Can_Capture return Boolean is
     begin
       return The_Mount = Tracking and then The_Information.State = Ready and then
-             not End_Pending and then not Shutdown_Pending and then not Plate_Pending;
+             not (End_Sequence < Pending) and then not (Shutdown < Pending) and then
+             not (Evaluate_Plate < Pending);
     end Can_Capture;
 
 
@@ -331,7 +281,7 @@ package body Acquisition is
       The_Information.State := Item;
       if Item = Ready then
         -- The next capture requires a fresh mount information update.
-        Update_Pending := False;
+        Pending := @ - Update_Sequence;
       end if;
     end Change_State;
 
@@ -341,10 +291,7 @@ package body Acquisition is
       The_Information := (others => <>);
       The_Plate := (others => <>);
       The_Centering := (others => <>);
-      Start_Pending := False;
-      Update_Pending := False;
-      Plate_Pending := False;
-      End_Pending := False;
+      Pending := (if Shutdown < Pending then +Shutdown else Actions.Empty);
     end Complete;
 
 
@@ -399,9 +346,9 @@ package body Acquisition is
 
   procedure Received (Sequence : Units.Sequence_Number;
                       Index    : Units.Picture_Number;
-                      Item     : Fits.Plate_Information) is
+                      Item     : Units.Plate_Information) is
   begin
-    if Item.Available and then Renderer.Is_Current (Sequence) then
+    if Renderer.Is_Current (Sequence) then
       Log.Write ("Received plate solution for light" & Index'image & ": "
                  & Space.Image_Of (Space.Direction_Of (Ra => Item.Ra, Dec => Item.Dec)));
       Log.Write ("Received plate rotation:" & Item.Rotation'image);
@@ -441,20 +388,16 @@ package body Acquisition is
 
   task body Control is
 
-    Is_Capturing : Boolean := False;
-
     Pending_Centering : Centering_Request;
-    Sent_Lights       : Natural := 0;
-    Last_Evaluated    : Natural := 0;
     Centered_Through  : Natural := 0;
 
     procedure Cleanup (Abort_Rendering : Boolean := False) is
+      State : constant Operation_State := Actual.State;
     begin
       Log.Write ("End sequence: " & Actual.Mode'image);
       Requests.Change_State (Ending);
-      if Is_Capturing then
+      if State = Capturing then
         Camera.Stop;
-        Is_Capturing := False;
       end if;
       if Abort_Rendering then
         Renderer.Abort_Sequence;
@@ -480,15 +423,9 @@ package body Acquisition is
     begin
       Log.Write ("Start sequence: " & Sequence.Mode'image);
       Pending_Centering := (others => <>);
-      Sent_Lights := 0;
-      Last_Evaluated := 0;
       Centered_Through := 0;
       if not Targets.Defined_Camera then
         Failed ("Camera not available.");
-        return;
-      end if;
-      if Sequence.Mode /= Flats and then not Acquisition_Available (Camera.Actual_Model) then
-        Failed ("Acquisition parameters not configured for " & Camera.Model_Image & ".");
         return;
       end if;
       case Sequence.Mode is
@@ -516,7 +453,7 @@ package body Acquisition is
         if Space.Direction_Is_Known (Pending_Centering.Desired) then
           Requests.Queue_Centering (Pending_Centering, Accepted);
           if Accepted then
-            Centered_Through := Sent_Lights;
+            Centered_Through := Feeder.Picture_Count;
             Pending_Centering := (others => <>);
             Log.Write ("Centering requested");
           end if;
@@ -534,7 +471,6 @@ package body Acquisition is
           return;
         end if;
         Requests.Change_State (Capturing);
-        Is_Capturing := True;
         Camera.Capture (Picture.Filename, Feeder.Taking_Exposure, Feeder.Taking_Sensitivity);
       end if;
     end Capture;
@@ -543,12 +479,10 @@ package body Acquisition is
     procedure Send_Picture is
       Is_Last : Boolean := False;
     begin
-      Is_Capturing := False;
       Requests.Change_State (Sending);
       case Actual.Mode is
       when Lights =>
         Feeder.Take_Next_Light;
-        Sent_Lights := @ + 1;
       when Darks =>
         Is_Last := Feeder.Taking_Next_Dark_Was_Last;
       when Flats =>
@@ -589,7 +523,7 @@ package body Acquisition is
 
     procedure Evaluate is
 
-      Plate    : constant Plate_Data := Requests.Latest_Plate;
+      Plate    : Plate_Data;
       Sequence : constant Sequence_Parameters := Requests.Parameters;
 
       use type Name.Object_Kind;
@@ -606,12 +540,10 @@ package body Acquisition is
       end Update_Rotation;
 
     begin -- Evaluate
-      if Actual.Mode /= Lights or else not Renderer.Is_Current (Plate.Sequence) or else
-        Plate.Index <= Last_Evaluated
-      then
+      Requests.Take_Plate (Plate);
+      if Actual.Mode /= Lights or else not Renderer.Is_Current (Plate.Sequence) then
         return;
       end if;
-      Last_Evaluated := Plate.Index;
       Update_Rotation;
       if Plate.Index <= Centered_Through or else not Name.Exists (Sequence.Target) or else
         Name.Kind_Of (Sequence.Target) /= Name.Sky_Object
@@ -674,8 +606,6 @@ package body Acquisition is
         Failed (Url_Names.Response_Dark_Not_Available, Abort_Rendering => True);
       when Feeder.Camera_Not_Covered =>
         Failed (Url_Names.Response_Camera_Not_Covered);
-      when Acquisition_Not_Configured =>
-        Failed ("Acquisition parameters not configured.", Abort_Rendering => True);
       end;
     end loop;
     Log.Write ("end");

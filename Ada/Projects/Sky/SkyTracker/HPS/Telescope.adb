@@ -15,7 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Acquisition;
+with Acquisition.Parameter;
 with Ada.Real_Time;
 with Astro;
 with Camera;
@@ -31,6 +31,7 @@ with Sun;
 with Targets;
 with Traces;
 with User.HPS;
+with User.Viewer;
 with Weather;
 
 package body Telescope is
@@ -285,6 +286,15 @@ package body Telescope is
 
     The_Information : Ten_Micron.Information;
 
+    type Acquisition_Context is record
+      Target : Name.Id := Name.No_Id;
+      Model  : Units.Camera_Model := Units.Unknown_Camera;
+      Optics : Units.Telescope_Model := Units.Unknown;
+      Lens   : Units.Lens_Multiplier := 1.0;
+    end record;
+
+    The_Acquisition_Context : Acquisition_Context;
+
     Centering_Started : Boolean := False;
 
     The_Picture_Direction : Space.Direction;
@@ -537,19 +547,32 @@ package body Telescope is
 
       procedure Update_Camera_At_Selection is
         use type Angle.Value;
+        use type Units.Telescope_Model;
       begin
-        if Camera.Available then
+        Processing_Is_Enabled := False;
+        if The_Mode = Normal and then Acquisition.Enabled and then Camera.Available and then
+          Name.Is_Known (Next_Id) and then Stellarium.Has_Remote_Control and then
+          Space.Angle_Between (Targets.Stellarium_Direction, The_Information.Direction,
+                               Smaller_Than => +Angle.One_Minute)
+        then
           declare
-            Selected_Direction : constant Space.Direction := Targets.Stellarium_Direction;
-            Mount_Direction    : constant Space.Direction := The_Information.Direction;
+            Context : constant Acquisition_Context := (Target => Next_Id,
+                                                       Model  => Camera.Actual_Model,
+                                                       Optics => Stellarium.Telescope_Model,
+                                                       Lens   => Stellarium.Lens_Multiplier);
           begin
-            Processing_Is_Enabled := Acquisition.Enabled and then
-                                     Space.Angle_Between (Selected_Direction, Mount_Direction,
-                                                          Smaller_Than => +Angle.One_Minute);
+            if Context.Optics /= Units.Unknown and then Acquisition.Parameter.Is_Configured (Context.Model) then
+              if Context /= The_Acquisition_Context then
+                User.Viewer.Define_Target (Context.Target);
+                The_Acquisition_Context := Context;
+              end if;
+              Processing_Is_Enabled := True;
+            end if;
           end;
-        else
-          Processing_Is_Enabled := False;
         end if;
+      exception
+      when Stellarium.Operation_Failed =>
+        Processing_Is_Enabled := False;
       end Update_Camera_At_Selection;
 
 
@@ -569,6 +592,9 @@ package body Telescope is
         Targets.Detect_Camera_First_Time;
       end if;
       Get_Information;
+      if not Is_Taking and then The_Information.Status /= Tracking then
+        Processing_Is_Enabled := False;
+      end if;
       Acquisition.Update_Mount
         (case The_Information.Status is
          when Tracking => Acquisition.Tracking,
@@ -675,9 +701,12 @@ package body Telescope is
     end Set_Tracking_Rates;
 
     procedure Begin_Taking (Item : Acquisition.Taking_Mode) is
+      use type Name.Id;
+      use type Units.Camera_Model;
     begin
       if The_Mode = Normal and then not Is_Taking and then The_Information.Status = Tracking and then
-        Acquisition.Enabled
+        Processing_Is_Enabled and then Next_Id = The_Acquisition_Context.Target and then
+        Camera.Actual_Model = The_Acquisition_Context.Model
       then
         Acquisition.Start_Taking (Item, Next_Id, Actual_Target_Direction);
       end if;
@@ -714,7 +743,10 @@ package body Telescope is
           end Align;
         or
           accept Go_To do
-            Acquisition.End_Taking;
+            if Is_Taking then
+              Acquisition.End_Taking;
+            end if;
+            Processing_Is_Enabled := False;
             case The_Mode is
             when Normal =>
               Set_Tracking_Rates;

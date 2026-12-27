@@ -16,7 +16,6 @@
 pragma Style_Astronomy;
 
 with Ada.Streams;
-with Fits;
 with Units;
 
 package Receiver is
@@ -27,7 +26,7 @@ package Receiver is
 
   type Plate_Handler is access procedure (Sequence : Units.Sequence_Number;
                                           Index    : Units.Picture_Number;
-                                          Item     : Fits.Plate_Information);
+                                          Item     : Units.Plate_Information);
 
   procedure Define_Plate_Handler (Handler : not null Plate_Handler);
 

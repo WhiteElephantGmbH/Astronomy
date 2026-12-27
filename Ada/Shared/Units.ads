@@ -105,6 +105,12 @@ package Units is
   Rotation_Delta : constant := 0.000_001;
   type Rotation is delta Rotation_Delta range -360.0 .. 360.0 with Small => Rotation_Delta;
 
+  type Plate_Information is record
+    Ra       : Angle.Degrees := 0.0;
+    Dec      : Angle.Degrees := 0.0;
+    Rotation : Units.Rotation := 0.0; -- ASTAP convention, without Stellarium's adjustment
+  end record;
+
   L_M_Delta : constant := 0.01;
   type Lens_Multiplier is delta L_M_Delta range L_M_Delta .. 10.0 - L_M_Delta with Small => L_M_Delta;
 

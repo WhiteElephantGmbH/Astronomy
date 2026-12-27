@@ -42,15 +42,14 @@ package body Receiver is
   Is_Started    : Boolean := False;
 
 
-  function Plate_Information_Of (P : AWS.Parameters.List) return Fits.Plate_Information is
+  function Plate_Information_Of (P : AWS.Parameters.List) return Units.Plate_Information is
     Ra_Image       : constant String := P.Get (Url_Names.Ra);
     Dec_Image      : constant String := P.Get (Url_Names.Dec);
     Rotation_Image : constant String := P.Get (Url_Names.Rotation);
   begin
-    return (Available => True,
-            Ra        => Angle.Degrees'value(Ra_Image),
-            Dec       => Angle.Degrees'value(Dec_Image),
-            Rotation  => Units.Rotation'value(Rotation_Image));
+    return (Ra       => Angle.Degrees'value(Ra_Image),
+            Dec      => Angle.Degrees'value(Dec_Image),
+            Rotation => Units.Rotation'value(Rotation_Image));
   end Plate_Information_Of;
 
 
@@ -60,7 +59,7 @@ package body Receiver is
     P        : constant AWS.Parameters.List := AWS.Status.Parameters (Request);
     Sequence : Sequence_Number;
     Index    : Units.Picture_Number;
-    Item     : Fits.Plate_Information;
+    Item     : Units.Plate_Information;
   begin
     if AWS.Status.Method (Request) /= AWS.Status.GET then
       return AWS.Response.Acknowledge (AWS.Messages.S405, "Method not allowed");

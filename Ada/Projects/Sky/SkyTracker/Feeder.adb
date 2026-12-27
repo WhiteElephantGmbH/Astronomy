@@ -76,6 +76,9 @@ package body Feeder is
   Simulation_Index : Positive := 1;
 
 
+  function Picture_Count return Natural is (The_Picture_Count);
+
+
   procedure Define_Picture_Count_Handler (Handler : not null Picture_Count_Handler) is
   begin
     The_Count_Handler := Handler;
@@ -108,7 +111,7 @@ package body Feeder is
                                    Target_Direction : Space.Direction) is
     Target_Name : constant String := Name.Image_Of (Target);
     Model       : constant Units.Camera_Model := Camera.Actual_Model;
-    Parameters  : constant Acquisition.Acquisition_Parameters := Acquisition.Selected_Parameters (Model);
+    Parameters  : constant Acquisition.Camera_Settings := Acquisition.Selected_Settings;
   begin
     Log.Write ("Define parameters for " & Target_Name);
     Log.Write ("Target Type: " & Text.Legible_Of (Name.Type_Of (Target)'image));
@@ -123,7 +126,7 @@ package body Feeder is
 
   procedure Add_Acquisition_Parameters (P          : in out AWS.Parameters.List;
                                         Model      : Units.Camera_Model;
-                                        Parameters : Acquisition.Acquisition_Parameters) is
+                                        Parameters : Acquisition.Camera_Settings) is
   begin
     P.Add (Url_Names.Camera_Model, Model'image);
     P.Add (Url_Names.Exposure, Parameters.Exposure_Time'image);
@@ -178,7 +181,7 @@ package body Feeder is
   function Calibration_Status (Telescope_Model : Units.Telescope_Model;
                                Lens_Multiplier : Units.Lens_Multiplier;
                                Camera_Model    : Units.Camera_Model;
-                               Parameters      : Acquisition.Acquisition_Parameters) return Calibration_State is
+                               Parameters      : Acquisition.Camera_Settings) return Calibration_State is
     P : AWS.Parameters.List;
   begin
     P.Add (Url_Names.Flats, Flats_Filename (Telescope_Model, Lens_Multiplier, Camera_Model));

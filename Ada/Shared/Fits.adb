@@ -18,6 +18,7 @@ pragma Style_Astronomy;
 with Ada.Direct_IO;
 with Ada.IO_Exceptions;
 with Ada.Numerics.Generic_Real_Arrays;
+with Angle;
 with Astro;
 with Exceptions;
 with Text;
@@ -204,16 +205,16 @@ package body Fits is
   end Read_Header;
 
 
-  function Plate_Solution return Plate_Information is
+  function Plate_Solution return Units.Plate_Information is
     use type Angle.Degrees;
   begin
     if not The_Plate_Solved or else
       (for some Value of The_Plate_Values => Value = Undefined_Field)
     then
-      return (others => <>);
+      raise Undefined_Value;
     end if;
     if The_Plate_Values(Equinox) /= 2000.0 then
-      return (others => <>);
+      raise Undefined_Value;
     end if;
     declare
       use type Matrix;
@@ -227,12 +228,11 @@ package body Fits is
       CD : constant Matrix := CDELT * PC;
     begin
       if Numeric.Determinant (CD) = 0.0 then
-        return (others => <>);
+        raise Undefined_Value;
       end if;
-      return (Available => True,
-              Ra        => The_Plate_Values(Ra),
-              Dec       => The_Plate_Values(Dec),
-              Rotation  => Units.Rotation(Astro.MATLIB.ATN2 (-CD(1,2), CD(2,2))));
+      return (Ra       => The_Plate_Values(Ra),
+              Dec      => The_Plate_Values(Dec),
+              Rotation => Units.Rotation(Astro.MATLIB.ATN2 (-CD(1,2), CD(2,2))));
     end;
   end Plate_Solution;
 

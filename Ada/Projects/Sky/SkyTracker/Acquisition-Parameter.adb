@@ -46,6 +46,15 @@ package body Acquisition.Parameter is
 
   function Options_For (Model : Units.Camera_Model) return Camera_Options is (The_Options(Model));
 
+
+  function Is_Configured (Model : Units.Camera_Model) return Boolean is
+    Options : Camera_Options renames The_Options(Model);
+  begin
+    return Options.Exposure_Times /= null and then Options.Exposure_Times'length > 0 and then
+           Options.Sensitivities /= null and then Options.Sensitivities'length > 0;
+  end Is_Configured;
+
+
   function Processor_Address return Network.Ip_Address is (The_Processor_Address);
 
   function Processor_Port return Network.Port_Number is (The_Processor_Port);
@@ -93,15 +102,6 @@ package body Acquisition.Parameter is
             The_Options(Model) := (new Exposure.List'(Section.Exposures_Of (Exposure_Times_Key, Camera_Name)),
                                    new Sensitivity.List'(Section.Sensitivities_Of (Sensitivities_Key, Camera_Name)),
                                    Dark_Limit_Of (Camera_Name));
-            declare
-              Exposures     : Exposure.List renames The_Options(Model).Exposure_Times.all;
-              Sensitivities : Sensitivity.List renames The_Options(Model).Sensitivities.all;
-            begin
-              if Exposures'length > 0 and then Sensitivities'length > 0 then
-                Define_Acquisition (Model, (Exposure_Time     => Exposures(Exposures'first),
-                                            Sensitivity_Value => Sensitivities(Sensitivities'first)));
-              end if;
-            end;
           else
             The_Options(Model) := (others => <>);
           end if;

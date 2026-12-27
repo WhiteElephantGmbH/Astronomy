@@ -322,25 +322,24 @@ package body Processor is
   Picture_Name : constant String := Image.Picture_Name;
 
 
-  function Plate_Solution (Filename : String) return Fits.Plate_Information is
+  procedure Send_Plate (Index : Image.Number) is
   begin
-    if Fits.Read_Header (Filename) then
-      declare
-        Solution : constant Fits.Plate_Information := Fits.Plate_Solution;
-      begin
-        if Solution.Available then
-          Log.Write ("FITS plate solution: " & Space.Image_Of (Space.Direction_Of (Ra  => Solution.Ra,
-                                                                                   Dec => Solution.Dec)));
-          Log.Write ("FITS rotation:" & Solution.Rotation'image);
-        else
-          Log.Warning ("FITS plate solution not available");
-        end if;
-        return Solution;
-      end;
+    if not Fits.Read_Header (Image.Plate_Filename) then
+      Log.Warning ("Cannot read FITS header");
+      return;
     end if;
-    Log.Warning ("Cannot read FITS header");
-    return (others => <>);
-  end Plate_Solution;
+    declare
+      Solution : constant Units.Plate_Information := Fits.Plate_Solution;
+    begin
+      Log.Write ("FITS plate solution: " & Space.Image_Of (Space.Direction_Of (Ra  => Solution.Ra,
+                                                                               Dec => Solution.Dec)));
+      Log.Write ("FITS rotation:" & Solution.Rotation'image);
+      Distributor.Send_Plate (Units.Picture_Number(Index), Solution);
+    end;
+  exception
+  when Fits.Undefined_Value =>
+    Log.Warning ("FITS plate solution not available");
+  end Send_Plate;
 
 
   procedure Process_Lights (First            : Image.Number;
@@ -381,7 +380,7 @@ package body Processor is
         Light_Solved := True;
         Session.Save_Fits (Image.Plate_Name);
         Log.Write ("Plate solution for light" & Index'image);
-        Distributor.Send_Plate (Units.Picture_Number(Index), Plate_Solution (Image.Plate_Filename));
+        Send_Plate (Index);
       exception
       when Session.Not_Enough_Stars | Session.Plate_Solving_Failed =>
         Show ("Cannot plate solve light" & Index'image, Warning);

@@ -31,6 +31,8 @@ package User.Viewer is
 
   procedure Refresh_Calibration;
 
+  procedure Define_Target (Target : Name.Id);
+
   procedure Update (Acquisition_Enabled : Boolean;
                     Taking_Enabled      : Boolean := False;
                     Active_Operation    : Operation := Disabled);

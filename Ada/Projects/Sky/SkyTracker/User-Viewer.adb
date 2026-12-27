@@ -22,6 +22,7 @@ with Feeder;
 with Receiver;
 with Renderer;
 with Stellarium;
+with Storage;
 with Text;
 
 package body User.Viewer is
@@ -40,7 +41,7 @@ package body User.Viewer is
     Telescope_Model : Units.Telescope_Model;
     Lens_Multiplier : Units.Lens_Multiplier;
     Camera_Model    : Units.Camera_Model;
-    Camera_Settings : Acquisition.Acquisition_Parameters;
+    Camera_Settings : Acquisition.Camera_Settings;
   end record;
 
   The_Calibration_Parameters : Calibration_Parameters;
@@ -220,7 +221,7 @@ package body User.Viewer is
     if Options.Exposure_Times /= null then
       for Item of Options.Exposure_Times.all loop
         if Item'image = Selected then
-          Acquisition.Set (Model, Item);
+          Acquisition.Set (Item);
           return;
         end if;
       end loop;
@@ -237,7 +238,7 @@ package body User.Viewer is
     if Options.Sensitivities /= null then
       for Item of Options.Sensitivities.all loop
         if Item'image = Selected then
-          Acquisition.Set (Model, Item);
+          Acquisition.Set (Item);
           return;
         end if;
       end loop;
@@ -488,6 +489,14 @@ package body User.Viewer is
   end Show;
 
 
+  procedure Show_Parameters is
+    Parameters : constant Acquisition.Camera_Settings := Acquisition.Selected_Settings;
+  begin
+    Gui.Select_Text (Exposure_Box, Parameters.Exposure_Time'image);
+    Gui.Select_Text (Sensitivity_Box, Parameters.Sensitivity_Value'image);
+  end Show_Parameters;
+
+
   procedure Show (Camera_Model : Units.Camera_Model) is
     Options : constant Acquisition.Parameter.Camera_Options := Acquisition.Parameter.Options_For (Camera_Model);
     use type Units.Camera_Model;
@@ -510,14 +519,6 @@ package body User.Viewer is
         end loop;
         Gui.Select_First (Sensitivity_Box);
       end if;
-      if Acquisition.Acquisition_Available (Camera_Model) then
-        declare
-          Parameters : constant Acquisition.Acquisition_Parameters := Acquisition.Selected_Parameters (Camera_Model);
-        begin
-          Gui.Select_Text (Exposure_Box, Parameters.Exposure_Time'image);
-          Gui.Select_Text (Sensitivity_Box, Parameters.Sensitivity_Value'image);
-        end;
-      end if;
     end if;
   end Show;
 
@@ -532,6 +533,19 @@ package body User.Viewer is
   begin
     Calibration_Checked := False;
   end Refresh_Calibration;
+
+
+  procedure Define_Target (Target : Name.Id) is
+  begin
+    Storage.Define (Target);
+    Acquisition.Define ((Exposure_Time     => Storage.Camera_Exposure,
+                         Sensitivity_Value => Storage.Camera_Sensitivity));
+    Show (Camera.Actual_Model);
+    Show_Parameters;
+    Set (Storage.Picture_Tones);
+    Set (Storage.Picture_Saturation);
+    Refresh_Calibration;
+  end Define_Target;
 
 
   procedure Update (Acquisition_Enabled : Boolean;
@@ -551,12 +565,10 @@ package body User.Viewer is
       if Active_Operation in Taking_Flats | Taking_Darks | Viewing then
         return;
       end if;
-      if Taking_Enabled and then Telescope_Model not in Units.Unknown
-        and then Acquisition.Acquisition_Available (The_Camera_Model)
-      then
+      if Taking_Enabled and then Telescope_Model not in Units.Unknown then
         declare
           Parameters : constant Calibration_Parameters := (Telescope_Model, Lens_Multiplier, The_Camera_Model,
-                                                           Acquisition.Selected_Parameters (The_Camera_Model));
+                                                           Acquisition.Selected_Settings);
         begin
           if not Calibration_Checked or else Parameters /= The_Calibration_Parameters then
             The_Calibration_Parameters := Parameters;
@@ -598,10 +610,11 @@ package body User.Viewer is
       Show (Camera.Actual_Model);
     end if;
     declare
-      Enabled : constant Boolean := Acquisition_Enabled and then Acquisition.Acquisition_Available (The_Camera_Model);
+      Enabled : constant Boolean := Acquisition_Enabled and then Taking_Enabled;
     begin
       if Enabled /= Gui.Is_Enabled (Acquisition_Controls) then
         if Enabled then
+          Show_Parameters;
           Gui.Enable (Acquisition_Controls);
         else
           Gui.Disable (Acquisition_Controls);
