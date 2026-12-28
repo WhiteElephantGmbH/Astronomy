@@ -115,8 +115,8 @@ package body Renderer is
 
     Update_Delay : constant Duration := 0.3; -- seconds
 
-    The_Rendering : Units.Rendering := (Sat => (0.9, 1.0),
-                                        Ton => (0.00016, 0.00018, 1.0),
+    The_Rendering : Units.Rendering := (Sat => Units.Default_Saturation,
+                                        Ton => Units.Default_Tones,
                                         Seq => 0);
     Is_Receiving   : Boolean := False;
     Is_Available   : Boolean := False;
@@ -190,7 +190,7 @@ package body Renderer is
         accept Is_Actual (Sequence  :     Sequence_Number;
                           Is_Active : out Boolean)
         do
-          Is_Active := The_Rendering.Seq = Sequence;
+          Is_Active := Is_Receiving and then The_Rendering.Seq = Sequence;
         end Is_Actual;
       or
         accept Stop_Sequence do

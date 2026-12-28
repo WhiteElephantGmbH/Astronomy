@@ -35,9 +35,14 @@ package Acquisition.Parameter is
 
   function Number_Of_Flats return Units.Picture_Count;
 
+  function Default_Exposure (Camera : Units.Camera_Model) return Exposure.Item;
+
+  function Default_Sensitivity (Camera : Units.Camera_Model) return Sensitivity.Item;
+
   function Flats_Exposure return Exposure.Item;
 
   function Flats_Sensitivity return Sensitivity.Item;
+
   function Centering_Limit return Angle.Degrees;
 
   type Camera_Options is record

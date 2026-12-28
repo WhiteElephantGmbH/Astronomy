@@ -57,6 +57,7 @@ package Telescope is
     Status             : State := Disconnected;
     Mode               : Operation_Mode := Normal;
     Processing_Enabled : Boolean := False;
+    Parameters_Enabled : Boolean := False;
     Has_Time_Control   : Boolean := False;
     Target_Is_Sun      : Boolean := False;
     To_Display         : Display_Data;

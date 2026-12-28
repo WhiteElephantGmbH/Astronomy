@@ -127,6 +127,9 @@ package Units is
     Multiplier : Saturation_Multiplier;
   end record;
 
+  Default_Saturation : constant Saturation := (Amount     => 0.9,
+                                               Multiplier => 1.0);
+
   Tone_Delta : constant := 0.00001;
   type Tone is delta Tone_Delta range 0.0 .. 1.0 with Small => Tone_Delta;
 
@@ -140,6 +143,11 @@ package Units is
     Tones.Shadows < Tones.Highlights
     and Tones.Midtones > 0.0
     and Tones.Midtones < 1.0;
+
+  Default_Tones : constant Tones := (Shadows    => 0.00016,
+                                     Midtones   => 0.00018,
+                                     Highlights => 1.0);
+
 
   type Rendering is record
     Seq : Sequence_Number;

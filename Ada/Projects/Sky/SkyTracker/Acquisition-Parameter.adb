@@ -65,6 +65,12 @@ package body Acquisition.Parameter is
 
   function Number_Of_Flats return Units.Picture_Count is (The_Number_Of_Flats);
 
+  function Default_Exposure (Camera : Units.Camera_Model) return Exposure.Item is
+    (The_Options(Camera).Exposure_Times(1));
+
+  function Default_Sensitivity (Camera : Units.Camera_Model) return Sensitivity.Item is
+    (The_Options(Camera).Sensitivities(1));
+
   function Flats_Exposure return Exposure.Item is (The_Flats_Exposure);
 
   function Flats_Sensitivity return Sensitivity.Item is (The_Flats_Sensitivity);

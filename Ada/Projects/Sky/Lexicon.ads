@@ -1801,6 +1801,7 @@ package Lexicon is
     Fans,
     Favorites,
     Finish,
+    Focal_Factor,
     Galaxies,
     Highlights,
     Image,
