@@ -294,6 +294,8 @@ package body Telescope is
     end record;
 
     The_Acquisition_Context : Acquisition_Context;
+    The_Goto_Target         : Name.Id := Name.No_Id;
+    The_Goto_Get_Direction  : Get_Space_Access := null;
 
     Centering_Started : Boolean := False;
 
@@ -308,6 +310,15 @@ package body Telescope is
     The_Delta_Time : Units.Time_Offset := 0.0;
 
     The_Next_Update_Time : RT.Time := RT.Clock;
+
+
+    function Tracked_Target_Direction return Space.Direction is
+    begin
+      if The_Goto_Get_Direction = null then
+        return Space.Unknown_Direction;
+      end if;
+      return The_Goto_Get_Direction (The_Goto_Target, Time.Universal);
+    end Tracked_Target_Direction;
 
 
     function Target_Is_Sun return Boolean is (Name.Is_Sun (Next_Id));
@@ -511,8 +522,8 @@ package body Telescope is
         if not Space.Direction_Is_Known (Item.Desired) then
           return;
         end if;
-        if Item.Target /= Next_Id then
-          Log.Warning ("Centering target no longer selected");
+        if Item.Target /= The_Goto_Target then
+          Log.Warning ("Centering target no longer tracked");
           Acquisition.Centered;
           return;
         end if;
@@ -545,35 +556,42 @@ package body Telescope is
 
     procedure Update_Handling is
 
-      procedure Update_Camera_At_Selection is
+      procedure Update_View_Availability is
         use type Angle.Value;
         use type Units.Telescope_Model;
       begin
         Processing_Is_Enabled := False;
         if The_Mode = Normal and then Acquisition.Enabled and then Camera.Available and then
-          Name.Is_Known (Next_Id) and then Stellarium.Has_Remote_Control and then
-          Space.Angle_Between (Targets.Stellarium_Direction, The_Information.Direction,
-                               Smaller_Than => +Angle.One_Minute)
+          Name.Is_Known (The_Goto_Target) and then Stellarium.Has_Remote_Control
         then
           declare
-            Context : constant Acquisition_Context := (Target => Next_Id,
-                                                       Model  => Camera.Actual_Model,
-                                                       Optics => Stellarium.Telescope_Model,
-                                                       Lens   => Stellarium.Lens_Multiplier);
+            Direction : constant Space.Direction := Tracked_Target_Direction;
           begin
-            if Context.Optics /= Units.Unknown and then Acquisition.Parameter.Is_Configured (Context.Model) then
-              if Context /= The_Acquisition_Context then
-                User.Viewer.Define_Target (Context.Target);
-                The_Acquisition_Context := Context;
-              end if;
-              Processing_Is_Enabled := True;
+            if Space.Direction_Is_Known (Direction) and then
+               Space.Direction_Is_Known (The_Information.Direction) and then
+               Space.Angle_Between (Direction, The_Information.Direction, Smaller_Than => +Angle.One_Minute)
+            then
+              declare
+                Context : constant Acquisition_Context := (Target => The_Goto_Target,
+                                                           Model  => Camera.Actual_Model,
+                                                           Optics => Stellarium.Telescope_Model,
+                                                           Lens   => Stellarium.Lens_Multiplier);
+              begin
+                if Context.Optics /= Units.Unknown and then Acquisition.Parameter.Is_Configured (Context.Model) then
+                  if Context /= The_Acquisition_Context then
+                    User.Viewer.Define_Target (Context.Target);
+                    The_Acquisition_Context := Context;
+                  end if;
+                  Processing_Is_Enabled := True;
+                end if;
+              end;
             end if;
           end;
         end if;
       exception
       when Stellarium.Operation_Failed =>
         Processing_Is_Enabled := False;
-      end Update_Camera_At_Selection;
+      end Update_View_Availability;
 
 
       procedure Check_Camera_Error is
@@ -607,7 +625,7 @@ package body Telescope is
         Update_Time_And_Weather_Data;
       when Tracking =>
         if not Is_Taking then
-          Update_Camera_At_Selection;
+          Update_View_Availability;
           case The_Mode is
           when Building_Pointing_Model =>
             if The_Phase = Capture then
@@ -705,10 +723,10 @@ package body Telescope is
       use type Units.Camera_Model;
     begin
       if The_Mode = Normal and then not Is_Taking and then The_Information.Status = Tracking and then
-        Processing_Is_Enabled and then Next_Id = The_Acquisition_Context.Target and then
+        Processing_Is_Enabled and then The_Goto_Target = The_Acquisition_Context.Target and then
         Camera.Actual_Model = The_Acquisition_Context.Model
       then
-        Acquisition.Start_Taking (Item, Next_Id, Actual_Target_Direction);
+        Acquisition.Start_Taking (Item, The_Goto_Target, Tracked_Target_Direction);
       end if;
     end Begin_Taking;
 
@@ -749,6 +767,8 @@ package body Telescope is
             Processing_Is_Enabled := False;
             case The_Mode is
             when Normal =>
+              The_Goto_Target := Next_Id;
+              The_Goto_Get_Direction := Next_Get_Direction;
               Set_Tracking_Rates;
               Ten_Micron.Slew_To (Actual_Target_Direction, Target_Kind);
             when Building_Pointing_Model =>
@@ -758,6 +778,9 @@ package body Telescope is
         or
           accept Start_New_Model do
             if not Is_Taking and then Defined_Camera then
+              The_Goto_Target := Name.No_Id;
+              The_Goto_Get_Direction := null;
+              Processing_Is_Enabled := False;
               The_Mode := Building_Pointing_Model;
               Alignment.Clear;
               Goto_Next_Model_Star;
@@ -785,6 +808,9 @@ package body Telescope is
           end Prepare_Tle;
         or
           accept Park do
+            The_Goto_Target := Name.No_Id;
+            The_Goto_Get_Direction := null;
+            Processing_Is_Enabled := False;
             Acquisition.End_Taking;
             Set_Sideral_Rates;
             Ten_Micron.Park;
@@ -799,6 +825,9 @@ package body Telescope is
           end Start_Auto_Focus;
         or
           accept Stop do
+            The_Goto_Target := Name.No_Id;
+            The_Goto_Get_Direction := null;
+            Processing_Is_Enabled := False;
             if Is_Taking then
               Acquisition.Request_End;
             else
@@ -857,6 +886,7 @@ package body Telescope is
             declare
               Acquisition_Info : constant Acquisition.Information := Acquisition.Actual;
               use type Acquisition.Operation_Mode;
+              use type Name.Id;
             begin
               -- Compatibility mapping for the existing HPS user interface.
               The_Data := (Status             => (if Acquisition_Info.Mode /= Acquisition.None
@@ -868,7 +898,8 @@ package body Telescope is
                                                   when Acquisition.Darks  => Taking_Darks,
                                                   when Acquisition.Flats  => Taking_Flats),
                            Target_Is_Sun      => Target_Is_Sun,
-                           Processing_Enabled => Processing_Is_Enabled,
+                           Processing_Enabled => Processing_Is_Enabled and then Next_Id = The_Goto_Target,
+                           Parameters_Enabled => Processing_Is_Enabled,
                            Has_Time_Control   => Is_Satellite and not Ten_Micron.Is_Legacy,
                            To_Display => (Target_Direction => Actual_Target_Direction,
                                           Actual_Direction => The_Information.Direction,

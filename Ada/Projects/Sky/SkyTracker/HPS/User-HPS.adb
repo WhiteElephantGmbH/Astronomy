@@ -265,11 +265,10 @@ package body User.HPS is
       User.HPS.Setup.Show (Information.To_Setup);
     when Is_Image =>
       declare
-        Is_Ready : constant Boolean := The_Status = Tracking and then The_Mode = Normal and then
-                                       Processing_Is_Enabled;
+        Is_Ready : constant Boolean := The_Status = Tracking and then The_Mode = Normal;
       begin
-        Viewer.Update (Acquisition_Enabled => Is_Ready,
-                       Taking_Enabled      => Is_Ready,
+        Viewer.Update (Acquisition_Enabled => Is_Ready and then Information.Parameters_Enabled,
+                       Taking_Enabled      => Is_Ready and then Information.Parameters_Enabled,
                        Active_Operation    => (case The_Mode is
                                                when Taking_Flats => Viewer.Taking_Flats,
                                                when Taking_Darks => Viewer.Taking_Darks,

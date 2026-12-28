@@ -47,9 +47,12 @@ package body User.Viewer is
   The_Calibration_Parameters : Calibration_Parameters;
   Calibration_Checked : Boolean := False with Atomic;
 
-  Telescope_Name : Gui.Value_Box;
-  Camera_Name    : Gui.Value_Box;
-  Lens_Name      : Gui.Value_Box;
+  Tracked_Target_Box : Gui.Value_Box;
+  Telescope_Name     : Gui.Value_Box;
+  Camera_Name        : Gui.Value_Box;
+  Focal_Factor_Box   : Gui.Value_Box;
+
+  The_Parameter_Target : Name.Id := Name.No_Id;
 
   Exposure_Box    : Gui.Plain_Combo_Box;
   Sensitivity_Box : Gui.Plain_Combo_Box;
@@ -170,36 +173,55 @@ package body User.Viewer is
   end Update_Tone_Limits;
 
 
+  function Actual_Tones return Units.Tones is
+  begin
+    return (Shadows    => Tone_At (Gui.Get_Position (Shadows_Slider)),
+            Midtones   => Midtone_At (Gui.Get_Position (Midtones_Slider)),
+            Highlights => Highlights_At (Gui.Get_Position (Highlights_Slider)));
+  end Actual_Tones;
+
+
+  function Actual_Saturation return Units.Saturation is
+  begin
+    return (Amount     => Amount_At (Gui.Get_Position (Amount_Slider)),
+            Multiplier => Multiplier_At (Gui.Get_Position (Multiplier_Slider)));
+  end Actual_Saturation;
+
+
+  procedure Apply (Tones : Units.Tones) is
+  begin
+    Gui.Set_Text (Shadows_Display, Text.Trimmed (Tones.Shadows'image));
+    Gui.Set_Text (Midtones_Display, Text.Trimmed (Tones.Midtones'image));
+    Gui.Set_Text (Highlights_Display, Text.Trimmed (Tones.Highlights'image));
+    Renderer.Set (Tones);
+  end Apply;
+
+
+  procedure Apply (Saturation : Units.Saturation) is
+  begin
+    Gui.Set_Text (Amount_Display, Text.Trimmed (Saturation.Amount'image));
+    Gui.Set_Text (Multiplier_Display, Text.Trimmed (Saturation.Multiplier'image));
+    Renderer.Set (Saturation);
+  end Apply;
+
+
   procedure Tones_Changed is
-
-    function Actual_Tones return Units.Tones is
-    begin
-      return (Shadows    => Tone_At (Gui.Get_Position (Shadows_Slider)),
-              Midtones   => Midtone_At (Gui.Get_Position (Midtones_Slider)),
-              Highlights => Highlights_At (Gui.Get_Position (Highlights_Slider)));
-    end Actual_Tones;
-
-  begin -- Tones_Changed;
+  begin
     Update_Tone_Limits;
     declare
       Tones : constant Units.Tones := Actual_Tones;
     begin
-      Gui.Set_Text (Shadows_Display, Text.Trimmed (Tones.Shadows'image));
-      Gui.Set_Text (Midtones_Display, Text.Trimmed (Tones.Midtones'image));
-      Gui.Set_Text (Highlights_Display, Text.Trimmed (Tones.Highlights'image));
-      Renderer.Set (Tones);
+      Apply (Tones);
+      Storage.Set (Tones);
     end;
   end Tones_Changed;
 
 
   procedure Saturation_Changed is
-
-    Saturation : constant Units.Saturation := (Amount     => Amount_At (Gui.Get_Position (Amount_Slider)),
-                                               Multiplier => Multiplier_At (Gui.Get_Position (Multiplier_Slider)));
-  begin -- Saturation_Changed
-    Gui.Set_Text (Amount_Display, Text.Trimmed (Saturation.Amount'image));
-    Gui.Set_Text (Multiplier_Display, Text.Trimmed (Saturation.Multiplier'image));
-    Renderer.Set (Saturation);
+    Saturation : constant Units.Saturation := Actual_Saturation;
+  begin
+    Apply (Saturation);
+    Storage.Set (Saturation);
   end Saturation_Changed;
 
 
@@ -222,6 +244,7 @@ package body User.Viewer is
       for Item of Options.Exposure_Times.all loop
         if Item'image = Selected then
           Acquisition.Set (Item);
+          Storage.Set (Item);
           return;
         end if;
       end loop;
@@ -239,6 +262,7 @@ package body User.Viewer is
       for Item of Options.Sensitivities.all loop
         if Item'image = Selected then
           Acquisition.Set (Item);
+          Storage.Set (Item);
           return;
         end if;
       end loop;
@@ -336,22 +360,25 @@ package body User.Viewer is
 
   procedure Define (Group : Gui.Group) is
 
-    Name_Amount      : constant String := Lexicon.Image_Of (Lexicon.Amount);
-    Name_Camera      : constant String := Lexicon.Image_Of (Lexicon.Camera);
-    Name_Exposure    : constant String := Lexicon.Image_Of (Lexicon.Exposure);
-    Name_Highlights  : constant String := Lexicon.Image_Of (Lexicon.Highlights);
-    Name_Lens        : constant String := Lexicon.Image_Of (Lexicon.Lens);
-    Name_Midtones    : constant String := Lexicon.Image_Of (Lexicon.Midtones);
-    Name_Multiplier  : constant String := Lexicon.Image_Of (Lexicon.Multiplier);
-    Name_Saturation  : constant String := Lexicon.Image_Of (Lexicon.Saturation);
-    Name_Sensitivity : constant String := Lexicon.Image_Of (Lexicon.Sensitivity);
-    Name_Shadows     : constant String := Lexicon.Image_Of (Lexicon.Shadows);
-    Name_Telescope   : constant String := Lexicon.Image_Of (Lexicon.Telescope);
-    Name_Tones       : constant String := Lexicon.Image_Of (Lexicon.Tones);
+    Name_Amount       : constant String := Lexicon.Image_Of (Lexicon.Amount);
+    Name_Camera       : constant String := Lexicon.Image_Of (Lexicon.Camera);
+    Name_Exposure     : constant String := Lexicon.Image_Of (Lexicon.Exposure);
+    Name_Focal_Factor : constant String := Lexicon.Image_Of (Lexicon.Focal_Factor);
+    Name_Highlights   : constant String := Lexicon.Image_Of (Lexicon.Highlights);
+    Name_Midtones     : constant String := Lexicon.Image_Of (Lexicon.Midtones);
+    Name_Multiplier   : constant String := Lexicon.Image_Of (Lexicon.Multiplier);
+    Name_Saturation   : constant String := Lexicon.Image_Of (Lexicon.Saturation);
+    Name_Sensitivity  : constant String := Lexicon.Image_Of (Lexicon.Sensitivity);
+    Name_Shadows      : constant String := Lexicon.Image_Of (Lexicon.Shadows);
+    Name_Target       : constant String := Lexicon.Image_Of (Lexicon.Target);
+    Name_Telescope    : constant String := Lexicon.Image_Of (Lexicon.Telescope);
+    Name_Tones        : constant String := Lexicon.Image_Of (Lexicon.Tones);
 
     Operation_Group : constant Gui.Group := Gui.Create (Group, Gui.Horizontal, Equal_Cells => False);
     Button          : constant Gui.Button := Gui.Create (Operation_Group, "Take Darks", No_Operation'access);
     Indicator_Group : constant Gui.Group := Gui.Create (Operation_Group, Gui.Vertical, Expand => Gui.Single);
+
+    Target_Row : constant Gui.Group := Gui.Create (Group, Gui.Horizontal, Equal_Cells => False);
 
     Sliders_Group : constant Gui.Group := Gui.Create (Group, Gui.Vertical,
                                                       Expand      => Gui.Single,
@@ -388,6 +415,8 @@ package body User.Viewer is
 
   begin -- Define
     Operation_Button := Button;
+    Gui.Create_Label (Target_Row, Name_Target);
+    Tracked_Target_Box := Gui.Create (Target_Row);
     Progress_Group := Gui.Create (Indicator_Group, Gui.Horizontal);
     Progress_Bar := Gui.Create (Progress_Group);
     Count_Group := Gui.Create (Indicator_Group, Gui.Horizontal);
@@ -424,12 +453,8 @@ package body User.Viewer is
             Page_Step => Multiplier_Page_Step,
             Changed   => Saturation_Changed'access);
 
-    Set (Tones => (Shadows    => 0.00016,
-                   Midtones   => 0.00018,
-                   Highlights => 1.0));
-
-    Set (Saturation => (Amount     => 0.9,
-                        Multiplier => 1.0));
+    Set (Units.Default_Tones);
+    Set (Units.Default_Saturation);
 
     Exposure_Box := Gui.Create (Acquisition_Group, Name_Exposure, Exposure_Changed'access, Style => [others => False]);
     Sensitivity_Box := Gui.Create (Acquisition_Group, Name_Sensitivity, Sensitivity_Changed'access,
@@ -437,7 +462,7 @@ package body User.Viewer is
 
     Telescope_Name := Gui.Create (Group, Name_Telescope);
     Camera_Name := Gui.Create (Group, Name_Camera);
-    Lens_Name := Gui.Create (Group, Name_Lens);
+    Focal_Factor_Box := Gui.Create (Group, Name_Focal_Factor);
 
     Gui.Disable (Acquisition_Controls);
     Set_Enabled (False);
@@ -457,7 +482,8 @@ package body User.Viewer is
     Gui.Set_Position (Shadows_Slider, Tone_Position (Tones.Shadows));
     Gui.Set_Position (Midtones_Slider, Midtones_Position (Tones.Midtones));
     Gui.Set_Position (Highlights_Slider, Highlights_Position (Tones.Highlights));
-    Tones_Changed;
+    Update_Tone_Limits;
+    Apply (Actual_Tones);
   end Set;
 
 
@@ -465,21 +491,21 @@ package body User.Viewer is
   begin
     Gui.Set_Position (Amount_Slider, Amount_Position (Saturation.Amount));
     Gui.Set_Position (Multiplier_Slider, Multiplier_Position (Saturation.Multiplier));
-    Saturation_Changed;
+    Apply (Actual_Saturation);
   end Set;
 
 
   procedure Set (Item : Exposure.Item) is
   begin
     Gui.Select_Text (Exposure_Box, Item'image);
-    Exposure_Changed;
+    Acquisition.Set (Item);
   end Set;
 
 
   procedure Set (Item : Sensitivity.Item) is
   begin
     Gui.Select_Text (Sensitivity_Box, Item'image);
-    Sensitivity_Changed;
+    Acquisition.Set (Item);
   end Set;
 
 
@@ -525,7 +551,7 @@ package body User.Viewer is
 
   procedure Show (Lens_Multiplier : Units.Lens_Multiplier) is
   begin
-    Gui.Set_Text (Lens_Name, Units.Image_Of (Lens_Multiplier));
+    Gui.Set_Text (Focal_Factor_Box, Units.Image_Of (Lens_Multiplier));
   end Show;
 
 
@@ -537,6 +563,7 @@ package body User.Viewer is
 
   procedure Define_Target (Target : Name.Id) is
   begin
+    Renderer.Abort_Sequence;
     Storage.Define (Target);
     Acquisition.Define ((Exposure_Time     => Storage.Camera_Exposure,
                          Sensitivity_Value => Storage.Camera_Sensitivity));
@@ -544,6 +571,7 @@ package body User.Viewer is
     Show_Parameters;
     Set (Storage.Picture_Tones);
     Set (Storage.Picture_Saturation);
+    The_Parameter_Target := Target;
     Refresh_Calibration;
   end Define_Target;
 
@@ -555,7 +583,7 @@ package body User.Viewer is
     procedure Clear_Optics is
     begin
       Gui.Set_Text (Telescope_Name, "");
-      Gui.Set_Text (Lens_Name, "");
+      Gui.Set_Text (Focal_Factor_Box, "");
     end Clear_Optics;
 
 
@@ -602,6 +630,8 @@ package body User.Viewer is
     end Optics_Not_Available;
 
   begin -- Update
+    Gui.Set_Text (Tracked_Target_Box, (if Name.Is_Known (The_Parameter_Target)
+                                      then Name.Image_Of (The_Parameter_Target) else ""));
     if Active_Operation in Taking_Flats | Taking_Darks | Viewing then
       Refresh_Calibration;
       Define_Operation (Active_Operation);
@@ -610,7 +640,7 @@ package body User.Viewer is
       Show (Camera.Actual_Model);
     end if;
     declare
-      Enabled : constant Boolean := Acquisition_Enabled and then Taking_Enabled;
+      Enabled : constant Boolean := Acquisition_Enabled and then Name.Is_Known (The_Parameter_Target);
     begin
       if Enabled /= Gui.Is_Enabled (Acquisition_Controls) then
         if Enabled then

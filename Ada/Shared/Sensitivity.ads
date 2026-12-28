@@ -31,7 +31,7 @@ package Sensitivity is
                            102400 |                 204800 |                 409600 |                 819200;
 
   type Item is tagged private;
-  
+
   type List is array (Positive range <>) of Item;
 
   function Default return Item;
@@ -57,7 +57,7 @@ package Sensitivity is
   function Value (The_Item : Item) return Gain;
 
   function Value (The_Item : Item) return Offset;
-  
+
   function Filename_Part (The_Item : Item) return String;
 
 private

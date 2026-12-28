@@ -348,12 +348,8 @@ package body User is
                 Positions => Multiplier_Maximum,
                 Frequency => Multiplier_Frequency);
 
-        Set (Tones => (Shadows    => 0.00016,
-                       Midtones   => 0.00018,
-                       Highlights => 1.0));
-
-        Set (Saturation => (Amount     => 0.9,
-                            Multiplier => 1.0));
+        Set (Units.Default_Tones);
+        Set (Units.Default_Saturation);
 
       end Define_Control_Page;
 
