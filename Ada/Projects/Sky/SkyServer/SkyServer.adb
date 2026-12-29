@@ -16,7 +16,7 @@
 pragma Style_Astronomy;
 
 pragma Build (Description => "Sky Server",
-              Version     => (0, 0, 0, 0),
+              Version     => (1, 0, 0, 0),
               Kind        => Windows,
               Libraries   => ("AWS", "GNATCOLL"),
               Compiler    => "GNAT\14.2");

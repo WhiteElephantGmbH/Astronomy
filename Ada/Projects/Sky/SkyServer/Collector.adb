@@ -413,7 +413,11 @@ package body Collector is
 
   task body Controller is
   begin
-    accept Start;
+    select
+      accept Start;
+    or
+      terminate;
+    end select;
     Log.Write ("started");
     Processor.Start;
     AWS.Server.Start (WS,

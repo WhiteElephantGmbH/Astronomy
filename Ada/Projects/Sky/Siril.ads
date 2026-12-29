@@ -23,6 +23,8 @@ generic
   with package SI is new Siril_Interface (<>);
 package Siril is
 
+  Minimum_Version : constant String := "1.4.6";
+
   subtype Percent is SI.Percent;
 
   Start    : constant Percent := Percent'first;

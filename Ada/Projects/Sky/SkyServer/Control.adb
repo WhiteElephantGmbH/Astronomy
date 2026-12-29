@@ -22,12 +22,40 @@ with Gui;
 with Os.Application;
 with Os.Process;
 with Renderer;
+with Siril;
+with Siril_Interface;
 with Traces;
 with User;
 
 package body Control is
 
   package Log is new Traces ("Control");
+
+  function Siril_Is_Ready return Boolean is
+
+    package SI is new Siril_Interface ("Startup");
+    package Session is new Siril (SI);
+
+  begin -- Siril_Is_Ready
+    begin
+      Session.Open;
+    exception
+    when SI.Status_Error =>
+      Session.Close_Immediate;
+      User.Show_Error ("Siril " & Session.Minimum_Version & " or newer is required. Please update Siril.");
+      return False;
+    end;
+    Session.Close;
+    Log.Write ("Siril version check passed (requires " & Session.Minimum_Version & ")");
+    return True;
+  exception
+  when Occurrence: SI.Resource_Error | SI.Fatal_Error | SI.Protocol_Error =>
+    Session.Close_Immediate;
+    Log.Termination (Occurrence);
+    User.Show_Error ("Cannot start Siril. Please check your Siril installation.");
+    return False;
+  end Siril_Is_Ready;
+
 
   task type Manager is
     entry Close;
@@ -83,6 +111,9 @@ package body Control is
       --       is terminated by force quit the mutex is not released but remains until the host is rebooted.
       --
       Error.Raise_With (Application.Name & " already running");
+    end if;
+    if not Siril_Is_Ready then
+      return;
     end if;
     Os.Process.Set_Priority_Class (Os.Process.Realtime);
     User.Execute (Startup'access,

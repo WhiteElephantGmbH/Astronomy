@@ -486,7 +486,11 @@ package body Processor is
     Registered_Count : Image.Count := 0;
     use type Image.Number;
   begin
-    accept Start;
+    select
+      accept Start;
+    or
+      terminate;
+    end select;
     Log.Write ("started");
     loop
       begin
