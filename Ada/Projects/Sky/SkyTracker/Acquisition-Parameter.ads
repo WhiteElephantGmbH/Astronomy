@@ -39,16 +39,13 @@ package Acquisition.Parameter is
 
   function Default_Sensitivity (Camera : Units.Camera_Model) return Sensitivity.Item;
 
-  function Flats_Exposure return Exposure.Item;
-
-  function Flats_Sensitivity return Sensitivity.Item;
-
   function Centering_Limit return Angle.Degrees;
 
   type Camera_Options is record
     Exposure_Times : access Exposure.List;
     Sensitivities  : access Sensitivity.List;
     Dark_Limit     : Units.Dark_Level := Units.Dark_Level'last;
+    Flats          : Camera_Settings := (Exposure.Value ("1/15"), Sensitivity.Value ("1600"));
   end record;
 
   function Options_For (Model : Units.Camera_Model) return Camera_Options;

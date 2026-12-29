@@ -20,26 +20,24 @@ with Section;
 
 package body Acquisition.Parameter is
 
-  Ip_Address_Key        : constant String := Section.Ip_Address_Key;
-  Port_Key              : constant String := Section.Port_Key;
-  Receiver_Port_Key     : constant String := "Receiver Port";
-  Darks_Count_Key       : constant String := "Darks Count";
-  Flats_Count_Key       : constant String := "Flats Count";
+  Ip_Address_Key      : constant String := Section.Ip_Address_Key;
+  Port_Key            : constant String := Section.Port_Key;
+  Receiver_Port_Key   : constant String := "Receiver Port";
+  Darks_Count_Key     : constant String := "Darks Count";
+  Flats_Count_Key     : constant String := "Flats Count";
+  Centering_Limit_Key : constant String := "Centering Limit";
+
+  Exposure_Times_Key    : constant String := "Exposure Times";
+  Sensitivities_Key     : constant String := "Sensitivities";
+  Dark_Limit_Key        : constant String := "Dark Limit";
   Flats_Exposure_Key    : constant String := "Flats Exposure";
   Flats_Sensitivity_Key : constant String := "Flats Sensitivity";
-  Centering_Limit_Key   : constant String := "Centering Limit";
-
-  Exposure_Times_Key : constant String := "Exposure Times";
-  Sensitivities_Key  : constant String := "Sensitivities";
-  Dark_Limit_Key     : constant String := "Dark Limit";
 
   The_Processor_Address : Network.Ip_Address;
   The_Processor_Port    : Network.Port_Number;
   The_Receiver_Port     : Network.Port_Number;
   The_Number_Of_Darks   : Units.Picture_Count;
   The_Number_Of_Flats   : Units.Picture_Count;
-  The_Flats_Exposure    : Exposure.Item;
-  The_Flats_Sensitivity : Sensitivity.Item;
   The_Centering_Limit   : Angle.Degrees := 0.0;
 
   The_Options : array (Units.Camera_Model) of Camera_Options;
@@ -71,10 +69,6 @@ package body Acquisition.Parameter is
   function Default_Sensitivity (Camera : Units.Camera_Model) return Sensitivity.Item is
     (The_Options(Camera).Sensitivities(1));
 
-  function Flats_Exposure return Exposure.Item is (The_Flats_Exposure);
-
-  function Flats_Sensitivity return Sensitivity.Item is (The_Flats_Sensitivity);
-
   function Centering_Limit return Angle.Degrees is (The_Centering_Limit);
 
 
@@ -102,14 +96,20 @@ package body Acquisition.Parameter is
       for Model in Units.Known_Camera_Model loop
         declare
           Camera_Name : constant String := Units.Image_Of (Model);
+          Options     : Camera_Options renames The_Options(Model);
         begin
           Section.Set (Configuration.Handle_For (Handle, Camera_Name));
           if Section.Exists then
-            The_Options(Model) := (new Exposure.List'(Section.Exposures_Of (Exposure_Times_Key, Camera_Name)),
-                                   new Sensitivity.List'(Section.Sensitivities_Of (Sensitivities_Key, Camera_Name)),
-                                   Dark_Limit_Of (Camera_Name));
+            Options :=
+              (Exposure_Times => new Exposure.List'(Section.Exposures_Of (Exposure_Times_Key, Camera_Name)),
+               Sensitivities  => new Sensitivity.List'(Section.Sensitivities_Of (Sensitivities_Key, Camera_Name)),
+               Dark_Limit     => Dark_Limit_Of (Camera_Name),
+               Flats          => (Exposure_Time     => Section.Exposure_Of (Flats_Exposure_Key, Camera_Name),
+                                  Sensitivity_Value => Section.Sensitivity_Of (Flats_Sensitivity_Key, Camera_Name)));
+            Log.Write (Camera_Name & ' ' & Flats_Exposure_Key & ": " & Options.Flats.Exposure_Time'image);
+            Log.Write (Camera_Name & ' ' & Flats_Sensitivity_Key & ": " & Options.Flats.Sensitivity_Value'image);
           else
-            The_Options(Model) := (others => <>);
+            Options := (others => <>);
           end if;
         end;
       end loop;
@@ -129,10 +129,6 @@ package body Acquisition.Parameter is
       The_Number_Of_Flats := Number_Of_Pictures (Flats_Count_Key);
       Log.Write (Darks_Count_Key & ":" & The_Number_Of_Darks'image);
       Log.Write (Flats_Count_Key & ":" & The_Number_Of_Flats'image);
-      The_Flats_Exposure := Section.Exposure_Of (Flats_Exposure_Key, Id);
-      Log.Write (Flats_Exposure_Key & ": " & The_Flats_Exposure'image);
-      The_Flats_Sensitivity := Section.Sensitivity_Of (Flats_Sensitivity_Key, Id);
-      Log.Write (Flats_Sensitivity_Key & ": " & The_Flats_Sensitivity'image);
       if Section.Exists (Centering_Limit_Key) then
         The_Centering_Limit := Section.Degrees_Of (Centering_Limit_Key, Maximum_Centering_Offset);
       end if;
@@ -146,19 +142,19 @@ package body Acquisition.Parameter is
   procedure Defaults (Put : access procedure (Item : String)) is
   begin
     Put ("[" & Id & "]");
-    Put (Ip_Address_Key & "        = Localhost");
-    Put (Port_Key & "              = 11000");
-    Put (Receiver_Port_Key & "     = 11002");
-    Put (Darks_Count_Key & "       = 20");
-    Put (Flats_Count_Key & "       = 30");
-    Put (Flats_Exposure_Key & "    = 1/15");
-    Put (Flats_Sensitivity_Key & " = 1600");
-    Put (Centering_Limit_Key & "   = 0""");
+    Put (Ip_Address_Key & "      = Localhost");
+    Put (Port_Key & "            = 11000");
+    Put (Receiver_Port_Key & "   = 11002");
+    Put (Darks_Count_Key & "     = 20");
+    Put (Flats_Count_Key & "     = 30");
+    Put (Centering_Limit_Key & " = 0""");
     Put ("");
     Put ("[" & Units.Image_Of (Units.Canon_Eos_6D) & "]");
-    Put (Exposure_Times_Key & " = 10, 30, 60.0");
-    Put (Sensitivities_Key & "  = 800, 1600, 6400");
-    Put (Dark_Limit_Key & "     = 0.05");
+    Put (Exposure_Times_Key & "    = 10, 30, 60.0");
+    Put (Sensitivities_Key & "     = 800, 1600, 6400");
+    Put (Dark_Limit_Key & "        = 0.05");
+    Put (Flats_Exposure_Key & "    = 1/15");
+    Put (Flats_Sensitivity_Key & " = 1600");
   end Defaults;
 
 end Acquisition.Parameter;

@@ -301,14 +301,16 @@ package body Feeder is
 
 
   procedure Start_Taking_Flats is
-    P : AWS.Parameters.List;
+    Model   : constant Units.Camera_Model := Camera.Actual_Model;
+    Options : constant Acquisition.Parameter.Camera_Options := Acquisition.Parameter.Options_For (Model);
+    P       : AWS.Parameters.List;
   begin
     Log.Write ("start taking flats");
     Check (Start);
     The_Pictures_To_Send := Acquisition.Parameter.Number_Of_Flats;
-    The_Exposure := Acquisition.Parameter.Flats_Exposure;
-    The_Sensitivity := Acquisition.Parameter.Flats_Sensitivity;
-    The_Camera_Model := Camera.Actual_Model;
+    The_Camera_Model := Model;
+    The_Exposure := Options.Flats.Exposure_Time;
+    The_Sensitivity := Options.Flats.Sensitivity_Value;
     The_Flats_Id := [Flats_Filename (The_Camera_Model)];
     P.Add (Url_Names.Camera_Model, The_Camera_Model'image);
     declare
