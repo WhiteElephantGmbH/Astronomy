@@ -247,6 +247,8 @@ package body Ada_95.Token.Parser is
     --      record_aggregate
     --    | extension_aggregate
     --    | array_aggregate
+    --    | delta_aggregate
+    --    | container_aggregate
     --
     function Aggregate (Within : Data.Context) return Data_Handle;
 
@@ -267,6 +269,7 @@ package body Ada_95.Token.Parser is
 
     -- array_aggregate ::=
     --      positional_array_aggregate
+    --    | null_array_aggregate
     --    | named_array_aggregate
     --
     -- coded in Aggregate
@@ -274,8 +277,23 @@ package body Ada_95.Token.Parser is
 
     -- array_component_association ::=
     --      discrete_choice_list => expression
+    --    | discrete_choice_list => <>
+    --    | iterated_component_association
     --
     -- coded in Aggregate
+
+
+    -- array_component_association_list ::=
+    --      array_component_association {, array_component_association}
+    --
+    -- coded in Aggregate
+
+
+    -- array_delta_aggregate ::=
+    --      ( base_expression with delta array_component_association_list )
+    --    | '[' base_expression with delta array_component_association_list ']'
+    --
+    -- not implemented for known array types
 
 
     -- array_type_definition ::=
@@ -354,6 +372,13 @@ package body Ada_95.Token.Parser is
     --      prefix ' attribute_designator
     --    | reduction_attribute_reference
     --
+
+
+    -- base_expression ::=
+    --      expression
+    --
+    -- coded in Expression
+
 
     -- basic_declaration ::=
     --      type_declaration
@@ -502,6 +527,12 @@ package body Ada_95.Token.Parser is
     -- coded in Declarative_Part
 
 
+    -- component_selector_name ::=
+    --      selector_name
+    --
+    -- coded in Aggregate
+
+
     -- composite_constraint ::=
     --      index_constraint
     --    | discriminant_constraint
@@ -552,6 +583,28 @@ package body Ada_95.Token.Parser is
     --      array (discrete_subtype_definition {, discrete_subtype_definition}) of component_definition
     --
     -- coded in Array_Type_Definition
+
+
+    -- container_aggregate ::=
+    --      null_container_aggregate
+    --    | positional_container_aggregate
+    --    | named_container_aggregate
+    --
+    -- coded in Aggregate
+
+
+    -- container_element_association ::=
+    --      key_choice_list => expression
+    --    | key_choice_list => <>
+    --    | iterated_element_association
+    --
+    -- coded in Aggregate
+
+
+    -- container_element_association_list ::=
+    --      container_element_association {, container_element_association}
+    --
+    -- coded in Aggregate
 
 
     -- context_clause ::=
@@ -661,6 +714,13 @@ package body Ada_95.Token.Parser is
     --      delay until delay_expression ;
     --
     -- coded in Delay_Statement;
+
+
+    -- delta_aggregate ::=
+    --      record_delta_aggregate
+    --    | array_delta_aggregate
+    --
+    -- coded in Aggregate
 
 
     -- delta_constraint ::=
@@ -1275,11 +1335,39 @@ package body Ada_95.Token.Parser is
     --
     -- coded in Loop_Statement
 
+
+    -- iterated_component_association ::=
+    --      for defining_identifier in discrete_choice_list => expression
+    --    | for iterator_specification => expression
+    --
+    -- coded in Aggregate
+
+
     -- iterated_element_association ::=
     --      for loop_parameter_specification [use key_expression] => expression
     --    | for iterator_specification [use key_expression] => expression
     --
     function Iterated_Element_Association (Within : Data.Context) return Data_Handle;
+
+
+    -- key_choice ::=
+    --      key_expression
+    --    | discrete_range
+    --
+    -- coded in Aggregate
+
+
+    -- key_choice_list ::=
+    --      key_choice { '|' key_choice}
+    --
+    -- coded in Aggregate
+
+
+    -- key_expression ::=
+    --      expression
+    --
+    -- coded in Expression
+
 
     -- known_discriminant_part ::=
     --      ( discriminant_specification { ; discriminant_specification} )
@@ -1414,7 +1502,26 @@ package body Ada_95.Token.Parser is
                       Is_Subtype_Indication : Boolean := False) return Data_Handle;
 
     -- named_array_aggregate ::=
-    --      ( array_component_association { , array_component_association} )
+    --      ( array_component_association_list )
+    --    | '[' array_component_association_list ']'
+    --
+    -- coded in Aggregate
+
+
+    -- named_container_aggregate ::=
+    --      '[' container_element_association_list ']'
+    --
+    -- coded in Aggregate
+
+
+    -- null_array_aggregate ::=
+    --      '[' ']'
+    --
+    -- coded in Aggregate
+
+
+    -- null_container_aggregate ::=
+    --      '[' ']'
     --
     -- coded in Aggregate
 
@@ -1541,6 +1648,15 @@ package body Ada_95.Token.Parser is
     -- positional_array_aggregate ::=
     --      ( expression , expression { , expression} )
     --    | ( expression { , expression} , others => expression )
+    --    | ( expression { , expression} , others => <> )
+    --    | '[' expression { , expression} [ , others => expression ] ']'
+    --    | '[' expression { , expression} , others => <> ']'
+    --
+    -- coded in Aggregate
+
+
+    -- positional_container_aggregate ::=
+    --      '[' expression { , expression} ']'
     --
     -- coded in Aggregate
 
@@ -1740,6 +1856,12 @@ package body Ada_95.Token.Parser is
     -- record_component_association_list ::=
     --       record_component_association { , record_component_association}
     --     | null record
+    --
+    -- coded in Aggregate
+
+
+    -- record_delta_aggregate ::=
+    --      ( base_expression with delta record_component_association_list )
     --
     -- coded in Aggregate
 
@@ -2038,6 +2160,12 @@ package body Ada_95.Token.Parser is
     --       | protected_body
     --
     -- coded in compilation_unit
+
+
+    -- target_name ::=
+    --      @
+    --
+    -- coded in Name_Of
 
 
     -- task_body ::=
@@ -3430,9 +3558,18 @@ package body Ada_95.Token.Parser is
     --      record_aggregate
     --    | extension_aggregate
     --    | array_aggregate
+    --    | delta_aggregate
+    --    | container_aggregate
     --
     --    record_aggregate ::=
     --         ( record_component_association_list )
+    --
+    --    delta_aggregate ::=
+    --         record_delta_aggregate
+    --       | array_delta_aggregate
+    --
+    --    base_expression ::=
+    --         expression
     --
     function Aggregate (Within : Data.Context) return Data_Handle is
 
@@ -3442,18 +3579,41 @@ package body Ada_95.Token.Parser is
 
 
       -- array_aggregate ::=
-      --       positional_array_aggregate
-      --     | named_array_aggregate
+      --      positional_array_aggregate
+      --    | null_array_aggregate
+      --    | named_array_aggregate
       --
       --    positional_array_aggregate ::=
       --         ( expression , expression { , expression} )
       --       | ( expression { , expression} , others => expression )
+      --       | ( expression { , expression} , others => <> )
+      --       | '[' expression { , expression} [ , others => expression ] ']'
+      --       | '[' expression { , expression} , others => <> ']'
+      --
+      --    null_array_aggregate ::=
+      --         '[' ']'
       --
       --    named_array_aggregate ::=
-      --         ( array_component_association { , array_component_association} )
+      --         ( array_component_association_list )
+      --       | '[' array_component_association_list ']'
+      --
+      --       array_component_association_list ::=
+      --            array_component_association {, array_component_association}
       --
       --       array_component_association ::=
       --            discrete_choice_list => expression
+      --          | discrete_choice_list => <>
+      --          | iterated_component_association
+      --
+      --          iterated_component_association ::=
+      --               for defining_identifier in discrete_choice_list => expression
+      --             | for iterator_specification => expression
+      --
+      -- array_delta_aggregate ::=
+      --      ( base_expression with delta array_component_association_list )
+      --    | '[' base_expression with delta array_component_association_list ']'
+      --
+      -- array_delta_aggregate not implemented for known array types
       --
       procedure Array_Aggregate (The_Definition : Data.Array_Definition_Handle) is
 
@@ -3682,14 +3842,20 @@ package body Ada_95.Token.Parser is
       --         expression
       --       | subtype_mark
       --
+      -- record_delta_aggregate ::=
+      --       ( base_expression with delta record_component_association_list )
+      --
       function Is_Extension_Aggregate (Record_Handle : Data.Record_Handle) return Boolean is
         Saved_Token : constant Lexical_Handle := The_Token;
       begin
-        if Token_Element /= Lexical.Identifier then
+        if Token_Element not in Lexical.Identifier | Lexical.Target_Name then
           return False;
         end if;
         Dummy := Expression (Within);
         if Element_Is (Lexical.Is_With) then
+          if Token_Element = Lexical.Is_Delta then
+            Get_Next_Token;
+          end if;
           Record_Component_Association_List (Record_Handle);
           return True;
         else
@@ -3699,6 +3865,44 @@ package body Ada_95.Token.Parser is
       end Is_Extension_Aggregate;
 
 
+      -- container_aggregate ::=
+      --      null_container_aggregate
+      --    | positional_container_aggregate
+      --    | named_container_aggregate
+      --
+      --    null_container_aggregate ::=
+      --         '[' ']'
+      --
+      --    positional_container_aggregate ::=
+      --         '[' expression { , expression} ']'
+      --
+      --    named_container_aggregate ::=
+      --         '[' container_element_association_list ']'
+      --
+      --       container_element_association_list ::=
+      --            container_element_association {, container_element_association}
+      --
+      --       container_element_association ::=
+      --            key_choice_list => expression
+      --          | key_choice_list => <>
+      --          | iterated_element_association
+      --
+      --          key_choice_list ::=
+      --               key_choice { '|' key_choice}
+      --
+      --             key_choice ::=
+      --                  key_expression
+      --                | discrete_range
+      --
+      --                key_expression ::=
+      --                     expression
+      --
+      --          iterated_element_association ::=
+      --               for loop_parameter_specification [use key_expression] => expression
+      --             | for iterator_specification [use key_expression] => expression
+      --
+      -- container aggregates are handled by the general aggregate parser
+      --
       procedure Unknown_Aggregate (The_Expected_Type : Data_Handle := Within.Sub_Type) is
         The_Within : Data.Context := Within;
       begin
@@ -3747,10 +3951,14 @@ package body Ada_95.Token.Parser is
           when Lexical.Comma
              | Lexical.Equal
              | Lexical.Is_New
-             | Lexical.Is_With
              | Lexical.Vertical_Line
           =>
             Get_Next_Token;
+          when Lexical.Is_With =>
+            Get_Next_Token;
+            if Token_Element = Lexical.Is_Delta then
+              Get_Next_Token;
+            end if;
           when Lexical.Is_If =>
             --TEST----------------------------------------
             --Write_Log ("-> if Expression from unknown");
@@ -5315,6 +5523,9 @@ package body Ada_95.Token.Parser is
     --    | function_call
     --    | character_literal
     --    | target_name
+    --
+    --    target_name ::=
+    --         @
     --
     --    explicit_dereference ::=
     --         name . all

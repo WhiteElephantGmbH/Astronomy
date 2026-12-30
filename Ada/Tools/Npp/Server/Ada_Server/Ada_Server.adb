@@ -5,7 +5,7 @@
 pragma Style_Astronomy;
 
 pragma Build (Description => "Ada Server for NP++ Elephant Plugin",
-              Version     => (2, 0, 0, 1),
+              Version     => (2, 0, 0, 3),
               Kind        => Windows,
               Compiler    => "GNAT\14.2");
 
