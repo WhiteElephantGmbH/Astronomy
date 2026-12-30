@@ -796,9 +796,10 @@ package Ada_95.Token.Data is
   for Iterable_Aspect_Handle'storage_pool use Memory.Pool.all;
 
   type Record_Type is new Type_Declaration with record
-    Discriminants : List.Item;
-    Components    : List.Item;
-    Aspects       : Iterable_Aspect_Handle;
+    Discriminants        : List.Item;
+    Components           : List.Item;
+    Aspects              : Iterable_Aspect_Handle;
+    Implicit_Dereference : Identifier_Handle;
   end record;
 
   overriding
@@ -884,9 +885,10 @@ package Ada_95.Token.Data is
   end record;
 
   type Private_Aspects is record
-    Iterable  : Iterable_Aspect_Handle;
-    Iterator  : Iterator_Aspects;
-    Aggregate : Aggregate_Aspect_Handle;
+    Iterable             : Iterable_Aspect_Handle;
+    Iterator             : Iterator_Aspects;
+    Aggregate            : Aggregate_Aspect_Handle;
+    Implicit_Dereference : Identifier_Handle;
   end record;
 
   type Private_Aspect_Handle is access all Private_Aspects;
@@ -1593,6 +1595,8 @@ package Ada_95.Token.Data is
   function Range_Type_Of (Item : Data_Handle) return Data_Handle with Inline;
 
   function Iterable_Type_Of (Item : Data_Handle) return Data_Handle;
+
+  function Referenced_Type_Of (Item : Data_Handle) return Data_Handle;
 
   function Parent_Type_Of (Item              :     Data_Handle;
                            The_Instantiation : out Instantiation_Handle) return Type_Handle with Inline;
