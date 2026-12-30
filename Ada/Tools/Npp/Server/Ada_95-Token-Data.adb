@@ -3804,52 +3804,56 @@ package body Ada_95.Token.Data is
         --TEST-------------------------------------------------------------------
         --Write_Log ("*** new Abstract_Tagged_Record_Type " & Image_Of (Id.all));
         -------------------------------------------------------------------------
-        The_Item := new Abstract_Tagged_Record_Type'(Location      => Id,
-                                                     Is_Used       => False,
-                                                     Parent        => Parent,
-                                                     Parent_Type   => Ancestor,
-                                                     Discriminants => Discriminants,
-                                                     Components    => List.Empty,
-                                                     Methods       => List.Empty,
-                                                     Interfaces    => Interfaces,
-                                                     Aspects       => null);
+        The_Item := new Abstract_Tagged_Record_Type'(Location             => Id,
+                                                     Is_Used              => False,
+                                                     Parent               => Parent,
+                                                     Parent_Type          => Ancestor,
+                                                     Discriminants        => Discriminants,
+                                                     Components           => List.Empty,
+                                                     Methods              => List.Empty,
+                                                     Interfaces           => Interfaces,
+                                                     Aspects              => null,
+                                                     Implicit_Dereference => null);
       else
         --TEST------------------------------------------------------------
         --Write_Log ("*** new Abstract_Record_Type " & Image_Of (Id.all));
         ------------------------------------------------------------------
-        The_Item := new Abstract_Record_Type'(Location      => Id,
-                                              Is_Used       => False,
-                                              Parent        => Parent,
-                                              Parent_Type   => Ancestor,
-                                              Discriminants => Discriminants,
-                                              Components    => List.Empty,
-                                              Aspects       => null);
+        The_Item := new Abstract_Record_Type'(Location             => Id,
+                                              Is_Used              => False,
+                                              Parent               => Parent,
+                                              Parent_Type          => Ancestor,
+                                              Discriminants        => Discriminants,
+                                              Components           => List.Empty,
+                                              Aspects              => null,
+                                              Implicit_Dereference => null);
       end if;
     else
       if Is_Tagged or else Is_Tagged_Type (Ancestor)  then
         --TEST----------------------------------------------------------
         --Write_Log ("*** new Tagged_Record_Type " & Image_Of (Id.all));
         ----------------------------------------------------------------
-        The_Item := new Tagged_Record_Type'(Location      => Id,
-                                            Is_Used       => False,
-                                            Parent        => Parent,
-                                            Parent_Type   => Ancestor,
-                                            Discriminants => Discriminants,
-                                            Components    => List.Empty,
-                                            Methods       => List.Empty,
-                                            Interfaces    => Interfaces,
-                                            Aspects       => null);
+        The_Item := new Tagged_Record_Type'(Location             => Id,
+                                            Is_Used              => False,
+                                            Parent               => Parent,
+                                            Parent_Type          => Ancestor,
+                                            Discriminants        => Discriminants,
+                                            Components           => List.Empty,
+                                            Methods              => List.Empty,
+                                            Interfaces           => Interfaces,
+                                            Aspects              => null,
+                                            Implicit_Dereference => null);
       else
         --TEST---------------------------------------------------
         --Write_Log ("*** new Record_Type " & Image_Of (Id.all));
         ---------------------------------------------------------
-        The_Item := new Record_Type'(Location      => Id,
-                                     Is_Used       => False,
-                                     Parent        => Parent,
-                                     Parent_Type   => Ancestor,
-                                     Discriminants => Discriminants,
-                                     Components    => List.Empty,
-                                     Aspects       => null);
+        The_Item := new Record_Type'(Location             => Id,
+                                     Is_Used              => False,
+                                     Parent               => Parent,
+                                     Parent_Type          => Ancestor,
+                                     Discriminants        => Discriminants,
+                                     Components           => List.Empty,
+                                     Aspects              => null,
+                                     Implicit_Dereference => null);
       end if;
     end if;
     return Declared_Type (Id   => Id,
@@ -4157,12 +4161,13 @@ package body Ada_95.Token.Data is
             Item_Handle : constant Private_Type_Handle := Private_Type_Handle(To);
           begin
             Item_Handle.Aspects := new Private_Aspects'
-              (Aggregate => New_Aggregate_Aspects,
-               Iterator => (Element           => Aspect_For (Lexical.Is_Iterator_Element, Aspects),
-                            Constant_Indexing => Aspect_For (Lexical.Is_Constant_Indexing, Aspects),
-                            Variable_Indexing => Aspect_For (Lexical.Is_Variable_Indexing, Aspects),
-                            Default_Iterator  => Aspect_For (Lexical.Is_Default_Iterator, Aspects)),
-               Iterable => New_Iterable_Aspects);
+              (Aggregate            => New_Aggregate_Aspects,
+               Iterator             => (Element           => Aspect_For (Lexical.Is_Iterator_Element, Aspects),
+                                        Constant_Indexing => Aspect_For (Lexical.Is_Constant_Indexing, Aspects),
+                                        Variable_Indexing => Aspect_For (Lexical.Is_Variable_Indexing, Aspects),
+                                        Default_Iterator  => Aspect_For (Lexical.Is_Default_Iterator, Aspects)),
+               Iterable             => New_Iterable_Aspects,
+               Implicit_Dereference => Aspect_For (Lexical.Is_Implicit_Dereference, Aspects));
             Handle_Inherited_Aspect (Item_Handle.Aspects.Aggregate.Add_Unnamed, Parameters_Count => 2);
           end;
         end if;
@@ -4173,6 +4178,7 @@ package body Ada_95.Token.Data is
       elsif To.all in Record_Type'class then
         if Aspects /= No_Aspects then
           Record_Handle(To).Aspects := New_Iterable_Aspects;
+          Record_Handle(To).Implicit_Dereference := Aspect_For (Lexical.Is_Implicit_Dereference, Aspects);
         end if;
       end if;
     end if;
@@ -5729,6 +5735,45 @@ package body Ada_95.Token.Data is
       return null;
     end if;
   end Object_Type_Of;
+
+
+  function Referenced_Type_Of (Item : Data_Handle) return Data_Handle is
+    The_Type         : constant Data_Handle := Type_Of (Item);
+    The_Discriminant : Identifier_Handle;
+  begin
+    if The_Type = null then
+      return null;
+    elsif The_Type.all in Private_Type'class then
+      declare
+        Aspects : constant Private_Aspect_Handle := Private_Type_Handle(The_Type).Aspects;
+      begin
+        if Aspects /= null then
+          The_Discriminant := Aspects.Implicit_Dereference;
+        end if;
+      end;
+    elsif The_Type.all in Record_Type'class then
+      The_Discriminant := Record_Handle(The_Type).Implicit_Dereference;
+    elsif The_Type.all in Instantiated_Type'class then
+      declare
+        Instance   : constant Item_Instantiation := Item_Instantiation(The_Type);
+        Referenced : constant Data_Handle := Referenced_Type_Of (Instance.Item);
+      begin
+        if Referenced /= null then
+          return New_Instantiation (Referenced, Instance.Instantiation);
+        end if;
+      end;
+    end if;
+    if not Is_Null (The_Discriminant) then
+      declare
+        Discriminant_Type : constant Data_Handle := Object_Type_Of (The_Discriminant.Data);
+      begin
+        if Discriminant_Type /= null and then Discriminant_Type.all in Access_Type'class then
+          return Type_Handle(Discriminant_Type).Parent_Type;
+        end if;
+      end;
+    end if;
+    return null;
+  end Referenced_Type_Of;
 
 
   function Range_Type_Of (Item : Data_Handle) return Data_Handle is

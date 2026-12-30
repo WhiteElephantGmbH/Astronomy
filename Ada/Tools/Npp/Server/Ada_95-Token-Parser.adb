@@ -2633,6 +2633,13 @@ package body Ada_95.Token.Parser is
                 Id.Data := Data.Predefined_Name;
               end if;
             end;
+          when Lexical.Is_Implicit_Dereference =>
+            declare
+              Id : constant Identifier_Handle := Actual_Identifier;
+            begin
+              The_Aspects(The_Last).Definition := Id;
+              Data.Set_Used (Data.Discriminant_Of (Id, Within.Sub_Type));
+            end;
           when Lexical.Is_Iterable | Lexical.Is_Aggregate =>
             Get_Element (Lexical.Left_Parenthesis);
             loop
@@ -5782,24 +5789,48 @@ package body Ada_95.Token.Parser is
 
 
         function Handled_Aspect_Indexing return Boolean is
-          Saved_Token : Token.Lexical_Handle;
-        begin
-          if The_Declaration.all in Data.Tagged_Private_Type'class then
+
+          function Handled_Indexing (Indexing : Identifier_Handle) return Boolean is
+            Saved_Token : constant Token.Lexical_Handle := The_Token;
+            The_Method  : Data.Declaration_Handle;
+            use type Data.Declaration_Handle;
+          begin
+            if not Is_Null (Indexing) and then Indexing.Data /= null and then
+              Indexing.Data.all in Data.Subprogram_Declaration'class
+            then
+              The_Method := Data.Declaration_Handle(Indexing.Data);
+              while The_Method /= null loop
+                declare
+                  Profile : constant Data.Subprogram_Profile := Data.Profile_Of (The_Method);
+                  use type Data.List.Elements_Access;
+                begin
+                  if Profile.Result_Type /= null and then Profile.Parameters /= null and then
+                    Found_Method_Parameters (Within.Scope, Profile, The_Instantiation)
+                  then
+                    Data.Set_Used (Data_Handle(The_Method));
+                    The_Declaration := Data.Referenced_Type_Of (Profile.Result_Type);
+                    if The_Declaration = null then
+                      The_Declaration := Profile.Result_Type;
+                    end if;
+                    return True;
+                  end if;
+                end;
+                The_Token := Saved_Token;
+                The_Method := Data.Overload_Of (The_Method);
+              end loop;
+            end if;
+            return False;
+          end Handled_Indexing;
+
+        begin -- Handled_Aspect_Indexing
+          if Is_Component and then The_Declaration.all in Data.Tagged_Private_Type'class then
             declare
               Aspects : constant Data.Private_Aspect_Handle := Data.Tagged_Private_Handle(The_Declaration).Aspects;
               use type Data.Private_Aspect_Handle;
             begin
-              if Aspects /= null and then
-                not Is_Null (Aspects.Iterator.Constant_Indexing) and then
-                Aspects.Iterator.Constant_Indexing.Data /= null
-                and then Aspects.Iterator.Constant_Indexing.Data.all in Data.Subprogram_Declaration'class
-              then
-                Saved_Token := The_Token;
-                if Found_Method (Aspects.Iterator.Constant_Indexing, Aspects.Iterator.Constant_Indexing.Data) then
-                  return True;
-                else
-                  The_Token := Saved_Token;
-                end if;
+              if Aspects /= null then
+                return Handled_Indexing (Aspects.Iterator.Constant_Indexing) or else
+                       Handled_Indexing (Aspects.Iterator.Variable_Indexing);
               end if;
             end;
           end if;
@@ -9207,7 +9238,7 @@ package body Ada_95.Token.Parser is
                                             Discriminants => The_Discriminants,
                                             Interfaces    => Interfaces);
           Get_Next_Element (Lexical.Is_Record);
-          Conditional_Aspect_Specification ((Scope, The_Type));
+          Data.Add_Iterator_Aspects (The_Type, Aspect_Specification ((Scope, The_Type)));
         end Null_Record_Definition;
 
 
