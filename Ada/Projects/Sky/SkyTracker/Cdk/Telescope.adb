@@ -28,7 +28,6 @@ with Neo;
 with Objects;
 with Parameter;
 with Picture;
-with Remote;
 with Site;
 with Stellarium;
 with Sun;
@@ -158,7 +157,7 @@ package body Telescope is
   procedure Start (Update_Handler : Information_Update_Handler) is
   begin
     Camera.Start;
-    Focus.Start (Focuser.IRF90.New_Device, Cdk_700.Is_Simulated);
+    Focus.Start (Focuser.IRF90.New_Device, Units.Is_Simulation);
     Signal_Information_Update := Update_Handler;
     Input.Open (Execute'access);
     Control := new Control_Task;
@@ -743,7 +742,7 @@ package body Telescope is
 
 
     procedure Enabling is
-      Enabling_Duration : constant Duration := (if Cdk_700.Is_Simulated then 10.0 else 120.0);
+      Enabling_Duration : constant Duration := (if Units.Is_Simulation then 10.0 else 120.0);
       use type Time.Ut;
     begin
       Mount.Enable;
@@ -970,7 +969,6 @@ package body Telescope is
     begin
       if not Is_Ending then
         Is_Ending := True;
-        Remote.Define (Is_On_Target => False);
         User.Show_Error;
         Gui.Close;
       end if;
@@ -1431,17 +1429,11 @@ package body Telescope is
           The_Event := Back;
         or
           accept Halt;
-          Remote.Define (Target => "");
           The_Event := Halt;
         or
           accept Follow (Tracking_Period : Time.Period) do
             The_Next_Tracking_Period := Tracking_Period;
           end Follow;
-          if Name.Is_Known (Next_Id) then
-            Remote.Define (Target => Name.Image_Of (Next_Id));
-          else
-            Remote.Define (Target => "");
-          end if;
           Reset_Adjustments;
           The_Event := Follow;
         or
@@ -1454,7 +1446,6 @@ package body Telescope is
           accept Position_To (Landmark : Name.Id) do
             The_Landmark := Landmark;
           end Position_To;
-          Remote.Define (Target => "");
           Reset_Adjustments;
           The_Event := Position;
         or
@@ -1614,7 +1605,6 @@ package body Telescope is
             null;
           end case;
         end select;
-        Remote.Define (The_State in Is_Tracking);
         if The_Event /= No_Event then
           Log.Write ("State => " & The_State'img & " - Event => " & The_Event'img);
           case The_State is

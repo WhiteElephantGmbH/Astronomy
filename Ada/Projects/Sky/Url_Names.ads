@@ -17,32 +17,81 @@ pragma Style_Astronomy;
 
 package Url_Names is
 
-  Id : constant String := "id";
-
-  New_Darks : constant String := "/new_darks";
-  New_Flats : constant String := "/new_flats";
-
-  Store_Darks : constant String := "/store_darks";
-  Store_Flats : constant String := "/store_flats";
-
-  Darks  : constant String := "darks";
-  Flats  : constant String := "flats";
+  ----------------
+  -- Stellarium --
+  ----------------
+  Id     : constant String := "id";
   Mode   : constant String := "mode";
   Target : constant String := "target";
   Value  : constant String := "value";
 
-  Light_Parameters : constant String := "/ligth_parameters";
-
-  Ra  : constant String := "ra";
-  Dec : constant String := "dec";
-
+  -----------------------------------
+  -- Shared SkyTracker / SkyServer --
+  -----------------------------------
   Camera_Model    : constant String := "camera";
   Telescope_Model : constant String := "telescope";
-  Pixel_Size      : constant String := "pixel";
-  Focal_Length    : constant String := "focal";
+  Exposure        : constant String := "exposure";
+  Sensitivity     : constant String := "sensitivity";
+  Flats           : constant String := "flats";
 
+  Sequence : constant String := "sequence";
+  Ra       : constant String := "ra";
+  Dec      : constant String := "dec";
+
+  -----------------------------
+  -- SkyTracker to SkyServer --
+  -----------------------------
+
+  -- Calibration_Status (Camera_Model, Exposure, Sensitivity, Flats)
+  Calibration_Status : constant String := "/calibration_status";
+
+  -- New_Darks
+  New_Darks  : constant String := "/new_darks";
+  Dark_Limit : constant String := "dark_limit";
+
+  -- New_Flats
+  New_Flats : constant String := "/new_flats";
+
+  -- Store
+  Store_Darks : constant String := "/store_darks";
+  Store_Flats : constant String := "/store_flats";
+
+  -- Rendering_Parameters (Sequence, Shadows, Midtones, Highlights, Amount, Multiplier)
+  Rendering_Parameters : constant String := "/rendering_parameters";
+  Shadows              : constant String := "shadows";
+  Midtones             : constant String := "midtones";
+  Highlights           : constant String := "highlights";
+  Amount               : constant String := "amount";
+  Multiplier           : constant String := "multiplier";
+
+  -- Light_Parameters
+  Light_Parameters : constant String := "/light_parameters";
+  Pixel_Size       : constant String := "pixel";
+  Focal_Length     : constant String := "focal";
+  Receiver_Port    : constant String := "receiver_port";
+
+  -- Picture
   Picture : constant String := "/picture";
+  Stop    : constant String := "/stop";
 
-  Stop : constant String := "/stop";
+  -----------------------------
+  -- SkyServer to SkyTracker --
+  -----------------------------
+
+  -- Plate_Solution
+  Plate_Solution : constant String := "/plate_solution";
+  Index          : constant String := "index";
+  Rotation       : constant String := "rotation";
+
+  -- Image
+  Image     : constant String := "/image";
+  Processed : constant String := "processed";
+
+  -- Response messages
+
+  Response_Calibration_Available : constant String := "OK";
+  Response_Flat_Not_Available    : constant String := "Master flat not available.";
+  Response_Dark_Not_Available    : constant String := "Master dark not available.";
+  Response_Camera_Not_Covered    : constant String := "Camera not covered.";
 
 end Url_Names;

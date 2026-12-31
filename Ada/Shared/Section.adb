@@ -16,6 +16,7 @@
 pragma Style_Astronomy;
 
 with Error;
+with Exceptions;
 with File;
 with Text;
 
@@ -159,6 +160,20 @@ package body Section is
   end Exposure_Of;
 
 
+  function Exposures_Of (Key   : String;
+                         Names : String) return Exposure.List is
+    Images : constant String := String_Of (Key, Names);
+  begin
+    return Exposure.Values (Images);
+  exception
+  when Item: Exposure.Unknown =>
+    Error.Raise_With ("Unknown value " & Exceptions.Message_Of (Item) & " in " & Key & " <" & Images & ">" );
+  when others =>
+    Error.Raise_With ("Incorrect " & Names & " " & Key & ": <" & Images & ">" );
+  end Exposures_Of;
+
+
+
   function Filename_Of (Key  : String;
                         Name : String := "") return String is
     Filename : constant String := String_Of (Key, Name);
@@ -200,10 +215,14 @@ package body Section is
   end Ip_Address_For;
 
 
-  function Port_For (Id  : String;
-                     Key : String := Port_Key) return Network.Port_Number is
+  function Port_For (Id         : String;
+                     Key        : String := Port_Key;
+                     Allow_Zero : Boolean := False) return Network.Port_Number is
     Value : constant Integer := Value_Of (Key, Id);
   begin
+    if not Allow_Zero and Value = 0 then
+      raise Constraint_Error;
+    end if;
     return Network.Port_Number (Value);
   exception
   when others =>
@@ -220,6 +239,19 @@ package body Section is
   when others =>
     Error.Raise_With ("Incorrect " & Name & " " & Key & ": <" & Image & ">" );
   end Sensitivity_Of;
+
+
+  function Sensitivities_Of (Key   : String;
+                             Names : String) return Sensitivity.List is
+    Images : constant String := String_Of (Key, Names);
+  begin
+    return Sensitivity.Values (Images);
+  exception
+  when Item: Sensitivity.Unknown =>
+    Error.Raise_With ("Unknown value " & Exceptions.Message_Of (Item) & " in " & Key & " <" & Images & ">" );
+  when others =>
+    Error.Raise_With ("Incorrect " & Names & " " & Key & ": <" & Images & ">" );
+  end Sensitivities_Of;
 
 
   function String_Of (Key  : String;

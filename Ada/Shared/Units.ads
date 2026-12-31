@@ -26,6 +26,14 @@ package Units is
 
   subtype Known_Camera_Model is Camera_Model range Camera_Model'succ(Camera_Model'first) .. Camera_Model'last;
 
+  function Image_Of (Model : Camera_Model) return String is (
+    case Model is
+    when Unknown_Camera => "",
+    when Canon_Eos_60D  => "Canon Eos 60D",
+    when Canon_Eos_6D   => "Canon Eos 6D",
+    when QHY268C        => "QHY268C",
+    when QHY600C        => "QHY600C");
+
   function Extension (Item : Camera_Model) return String is (
     case Item is
     when Unknown_Camera => "",
@@ -36,7 +44,15 @@ package Units is
 
   type Telescope_Model is (Unknown, Celestron_C11, CDK_700, RASA_11, T86SDQ);
 
-  type M3_Position is (Unknown, Between, Ocular, Camera);
+  function Image_Of (Model : Telescope_Model) return String is (
+    case Model is
+    when Unknown       => "",
+    when Celestron_C11 => "Celestron C11",
+    when CDK_700       => "CDK 700",
+    when RASA_11       => "RASA 11",
+    when T86SDQ        => "T86SDQ");
+
+   type M3_Position is (Unknown, Between, Ocular, Camera);
 
   subtype M3_Place is M3_Position range Ocular .. Camera;
 
@@ -48,6 +64,8 @@ package Units is
 
   Picture_Number_Count : constant := 4;
   type Picture_Number is range 1 .. 10**Picture_Number_Count - 1;
+
+  subtype Picture_Count is Picture_Number range 1 .. 99;
 
   F_L_Delta : constant := 0.1;
   type Focal_Length is delta F_L_Delta range F_L_Delta .. 10_000.0 - F_L_Delta with Small => F_L_Delta;
@@ -87,8 +105,18 @@ package Units is
   Rotation_Delta : constant := 0.000_001;
   type Rotation is delta Rotation_Delta range -360.0 .. 360.0 with Small => Rotation_Delta;
 
+  type Plate_Information is record
+    Ra       : Angle.Degrees := 0.0;
+    Dec      : Angle.Degrees := 0.0;
+    Rotation : Units.Rotation := 0.0; -- ASTAP convention, without Stellarium's adjustment
+  end record;
+
   L_M_Delta : constant := 0.01;
   type Lens_Multiplier is delta L_M_Delta range L_M_Delta .. 10.0 - L_M_Delta with Small => L_M_Delta;
+
+  function Image_Of (Value : Lens_Multiplier) return String;
+
+  type Sequence_Number is new Natural;
 
   S_M_Delta : constant := 0.01;
   type Saturation_Amount     is delta S_M_Delta range 0.0 .. 1.0 with Small => S_M_Delta;
@@ -99,8 +127,15 @@ package Units is
     Multiplier : Saturation_Multiplier;
   end record;
 
+  Default_Saturation : constant Saturation := (Amount     => 0.9,
+                                               Multiplier => 1.0);
+
+  function Image_Of (Item : Saturation) return String;
+
   Tone_Delta : constant := 0.00001;
   type Tone is delta Tone_Delta range 0.0 .. 1.0 with Small => Tone_Delta;
+
+  type Dark_Level is new Tone;
 
   type Tones is record
     Shadows    : Tone;
@@ -110,6 +145,18 @@ package Units is
     Tones.Shadows < Tones.Highlights
     and Tones.Midtones > 0.0
     and Tones.Midtones < 1.0;
+
+  Default_Tones : constant Tones := (Shadows    => 0.00016,
+                                     Midtones   => 0.00018,
+                                     Highlights => 1.0);
+
+  function Image_Of (Item : Tones) return String;
+
+  type Rendering is record
+    Seq : Sequence_Number := 0;
+    Sat : Saturation := Default_Saturation;
+    Ton : Tones := Default_Tones;
+  end record;
 
   function "&" (Left  : String;
                 Right : Focal_Length) return String is (Left & Text.Trimmed(Right'image));
@@ -141,5 +188,9 @@ package Units is
   type Time_Offset is delta Time_Delta range -Time_Offset_Limit .. Time_Offset_Limit with Small => Time_Delta;
 
   function Image_Of (Value : Time_Offset) return String; -- in milliseconds
+
+  procedure Define_Simulation (Flag : Boolean);
+
+  function Is_Simulation return Boolean;
 
 end Units;

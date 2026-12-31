@@ -21,19 +21,25 @@ package body Exposure is
 
   function Value (Image : String) return Item is
     Is_Exact     : constant Boolean := not Text.Found ('.', Image);
-    Parts        : constant Text.Strings := Text.Strings_Of (Image, Separator => '/');
+    Parts        : constant Text.Strings := Text.Strings_Of (Image, Separator => '/', Purge => False);
     The_Duration : Duration;
     Force_Timer  : Boolean := False;
   begin
     The_Duration := Duration'value(Parts(1));
-    if Parts.Count = 2 then
-      The_Duration := @ / Duration'value(Parts(2));
-    else
+    case Parts.Count is
+    when 1 =>
       Force_Timer := Text.Found ('.', Image);
-    end if;
+    when 2 =>
+      The_Duration := @ / Duration'value(Parts(2));
+    when others =>
+      raise Unknown;
+    end case;
     return The_Item : Item do
       The_Item := Value (The_Duration, Is_Exact, Force_Timer);
     end return;
+  exception
+  when others =>
+    raise Unknown with Image;
   end Value;
 
 
@@ -170,7 +176,7 @@ package body Exposure is
       The_Tv := TV_D_32000_S;
     when others =>
       if Is_Exact then
-        raise Constraint_Error;
+        raise Unknown;
       end if;
       The_Item.Mode := Timer_Mode;
       return The_Item;
@@ -182,7 +188,21 @@ package body Exposure is
       The_Item.Mode := Tv_Mode;
     end if;
     return The_Item;
+  exception
+  when others =>
+    raise Unknown;
   end Value;
+
+
+  function Values (Images : String) return List is
+    Image_List : constant Text.Strings := Text.Strings_Of (Images, Separator => ',');
+    The_List   : List(1 .. Image_List.Count);
+  begin
+    for Index in The_List'range loop
+      The_List(Index) := Item'(Value (Image_List(Index)));
+    end loop;
+    return The_List;
+  end Values;
 
 
   function Mode (The_Item : Item) return Kind is

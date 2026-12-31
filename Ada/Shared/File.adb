@@ -108,6 +108,15 @@ package body File is
   end Is_Legal;
 
 
+  function Is_Legal_Name (Name : String) return Boolean is
+  begin
+    return Name not in "" | "." | ".." and then FS.Compose (Name => Name) = Name;
+  exception
+  when Name_Error =>
+    return False;
+  end Is_Legal_Name;
+
+
   function Exists (Name : String) return Boolean is
     use type FS.File_Kind;
   begin

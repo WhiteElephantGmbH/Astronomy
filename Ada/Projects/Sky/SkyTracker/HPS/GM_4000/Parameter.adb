@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition.Parameter;
 with Ada.Text_IO;
 with Alignment.Parameter;
 with Application;
@@ -29,11 +30,11 @@ with Language.Parameter;
 with Moon.Parameter;
 with Picture.Parameter;
 with Sensitivity;
-with Remote.Parameter;
 with Satellite.Parameter;
 with Stellarium.Parameter;
 with Sun.Parameter;
 with Ten_Micron.Parameter;
+with Units;
 
 package body Parameter is
 
@@ -70,7 +71,7 @@ package body Parameter is
       Put ("");
       Picture.Parameter.Defaults (Put'access);
       Put ("");
-      Remote.Parameter.Defaults (Put'access, "apo");
+      Acquisition.Parameter.Defaults (Put'access, Units.QHY268C);
       Put ("");
       Alignment.Parameter.Defaults (Put'access);
       Put ("");
@@ -97,8 +98,8 @@ package body Parameter is
       Focuser_Client.Parameter.Define (Handle);
       Sun.Parameter.Define (Handle);
       Moon.Parameter.Define (Handle);
-      Remote.Parameter.Define (Handle);
       Picture.Parameter.Define (Handle);
+      Acquisition.Parameter.Define (Handle);
       Alignment.Parameter.Define (Handle);
       Satellite.Parameter.Define (Handle);
       Stellarium.Parameter.Define (Handle);

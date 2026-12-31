@@ -21,6 +21,7 @@ with AWS.Parameters;
 with AWS.Response;
 with GNATCOLL.JSON;
 with Os.Process;
+with Rt;
 with Time;
 with Url_Names;
 
@@ -32,6 +33,8 @@ package body Stellarium.Client is
   package AR renames AWS.Response;
 
   package JS renames GNATCOLL.JSON;
+
+  Http_Timeouts : constant AC.Timeouts_Values := AC.Timeouts (Each => 2.0);
 
   Is_Startup : Boolean := False;
 
@@ -73,14 +76,14 @@ package body Stellarium.Client is
   function Get_Response (Path : String) return AR.Data is
 
   begin
-    return Checked (AC.Get (Url (Path)));
+    return Checked (AC.Get (Url (Path), Timeouts => Http_Timeouts));
   end Get_Response;
 
 
   function Get_Target return Target_Data is
   begin
     declare
-      Response : constant AR.Data := AC.Get (Url ("/api/objects/info?format=json"));
+      Response : constant AR.Data := AC.Get (Url ("/api/objects/info?format=json"), Timeouts => Http_Timeouts);
       Result   : constant String := AR.Message_Body (Response);
       Status   : constant AM.Status_Code := AR.Status_Code (Response);
     begin
@@ -139,8 +142,9 @@ package body Stellarium.Client is
     Log.Write ("Focus set to " & Target_Name & " - Mode: " & Mode_Image);
     Parameters.Add (Url_Names.Target, Target_Name);
     Parameters.Add (Url_Names.Mode, Mode_Image);
-    Check (AC.Post (URL  => Url (Path => "/api/main/focus"),
-                    Data => Data_Of (Parameters.URI_Format)));
+    Check (AC.Post (URL      => Url (Path => "/api/main/focus"),
+                    Data     => Data_Of (Parameters.URI_Format),
+                    Timeouts => Http_Timeouts));
   end Set_Focus_To;
 
 
@@ -236,8 +240,9 @@ package body Stellarium.Client is
   begin
     Parameters.Add (Url_Names.Id, Id);
     Parameters.Add (Url_Names.Value, Value);
-    Check (AC.Post (URL  => Url (Path => Api_Property & "set"),
-                    Data => Data_Of (Parameters.URI_Format)));
+    Check (AC.Post (URL      => Url (Path => Api_Property & "set"),
+                    Data     => Data_Of (Parameters.URI_Format),
+                    Timeouts => Http_Timeouts));
   end Set_Property;
 
 
@@ -311,27 +316,31 @@ package body Stellarium.Client is
     Minimum_Image : constant String := Text.Trimmed (Moon_Terminator.Minimum'image);
     Maximum_Image : constant String := Text.Trimmed (Moon_Terminator.Maximum'image);
     Retry_Delay   : constant Duration := 1.0;
-    Startup_Time  : Duration := 0.0;
-  begin
+    Start_Time    : constant Rt.Time := Rt.Now;
+
+    use type Rt.Time;
+
+    function Startup_Time return Duration is (Rt.To_Duration (Rt.Now - Start_Time));
+
+  begin -- Define_At_Startup
+    Log.Write ("Remote control URL: " & Url (""));
+    Remote_Control_Is_Enabled := False;
     Is_Startup := True;
-    loop
+    while Startup_Time < Timeout loop
       begin
         Set_Property (Flag_Show_Nomenclature);
+        Remote_Control_Is_Enabled := True;
         exit;
       exception
       when others =>
-        Startup_Time := @ + Retry_Delay;
-        if Startup_Time > Timeout then
-          Log.Warning ("Remote control not enabled");
-          Remote_Control_Is_Enabled := False;
-          Is_Startup := False;
-          return;
-        end if;
-        Time.Wait (Retry_Delay);
+        Time.Wait (Duration'Max (0.0, Duration'Min (Retry_Delay, Timeout - Startup_Time)));
       end;
     end loop;
-    Remote_Control_Is_Enabled := True;
     Is_Startup := False;
+    if not Remote_Control_Is_Enabled then
+      Log.Warning ("Remote control not enabled");
+      return;
+    end if;
     Log.Write ("Startup duration:" & Natural(Startup_Time)'image & 's');
     Set_Property (Stel_Gui_Flag_Show_Quit_Button, "false");
     Set_Property (Flag_Hide_Local_Nomenclature);

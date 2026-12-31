@@ -21,11 +21,11 @@ package Renderer is
 
   procedure Start;
   
-  procedure Set (Tones : Units.Tones);
+  procedure Set (Rendering : Units.Rendering);
 
-  procedure Set (Saturation : Units.Saturation);
+  procedure New_Sequence (Rendering : Units.Rendering);
 
-  procedure New_Sequence;
+  function Failed return Boolean;
 
   procedure New_Picture;
 

@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                           (c) 2024 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                      *
+-- *                           (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                              *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -15,13 +15,33 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Configuration;
+with Name;
+with Space;
+with Units;
 
-package Remote.Parameter is
+package Renderer is
 
-  procedure Define (Handle : Configuration.File_Handle);
+  subtype Sequence_Number is Units.Sequence_Number;
 
-  procedure Defaults (Put       : access procedure (Item : String);
-                      Telescope : String);
+  type Availability_Handler is not null access procedure (Available : Boolean);
 
-end Remote.Parameter;
+  procedure Start;
+
+  procedure Define (Handler : Availability_Handler);
+
+  procedure Set (Saturation : Units.Saturation);
+
+  procedure Set (Tones : Units.Tones);
+
+  procedure Set_Received (Sequence : Sequence_Number);
+
+  procedure New_Sequence (Target           : Name.Id;
+                          Target_Direction : Space.Direction);
+
+  function Is_Current (Sequence : Sequence_Number) return Boolean;
+
+  procedure Abort_Sequence;
+
+  procedure Finish;
+
+end Renderer;

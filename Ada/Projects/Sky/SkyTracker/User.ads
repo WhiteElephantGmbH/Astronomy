@@ -37,6 +37,12 @@ package User is
 
   procedure Perform_Stop;
 
+  procedure Perform_Take_Flats;
+
+  procedure Perform_Take_Darks;
+
+  procedure Perform_End_Taking;
+
   function Target_Name return String;
 
   procedure Clear_Target;
@@ -81,5 +87,7 @@ private
   procedure Perform_Shutdown;
 
   procedure Perform_Auto_Focus;
+
+  Image_Page_Selected : Boolean := False;
 
 end User;

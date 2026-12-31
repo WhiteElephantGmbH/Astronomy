@@ -17,6 +17,7 @@ pragma Style_Astronomy;
 
 with ENC_2302_Client;
 with Traces;
+with Units;
 
 package body Cdk_700 is
 
@@ -28,9 +29,8 @@ package body Cdk_700 is
 
   Expected_Switches : constant ENC.Switches := [On, On, Off, On];
 
-  Startup_Called     : Boolean  := False;
-  Had_Restart        : Boolean  := False;
-  Is_Simulation_Mode : Boolean := False;
+  Startup_Called : Boolean := False;
+  Had_Restart    : Boolean := False;
 
 
   function Switches return ENC.Switches is
@@ -50,8 +50,8 @@ package body Cdk_700 is
   begin
     Log.Write ("Startup");
     Had_Restart := False;
-    Is_Simulation_Mode := The_Ip_Address = Network.Loopback_Address;
-    if Is_Simulation_Mode then
+    Units.Define_Simulation (The_Ip_Address = Network.Loopback_Address);
+    if Units.Is_Simulation then
       Log.Warning ("is in simulation mode");
     end if;
     declare
@@ -95,14 +95,5 @@ package body Cdk_700 is
     end if;
     return not Progress.Is_Active;
   end Is_Started;
-
-
-  function Is_Simulated return Boolean is
-  begin
-    if not Startup_Called then
-      raise Program_Error;
-    end if;
-    return Is_Simulation_Mode;
-  end Is_Simulated;
 
 end Cdk_700;

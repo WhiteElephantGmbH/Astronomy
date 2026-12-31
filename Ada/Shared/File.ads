@@ -63,6 +63,9 @@ package File is
 
   function Is_Legal (Name_Or_Directory : String) return Boolean;
 
+  function Is_Legal_Name (Name : String) return Boolean;
+  -- Check a simple filename, without a directory path.
+
   function Containing_Directory_Of (Name : String) return String renames Ada.Directories.Containing_Directory;
 
   function Exists (Name : String) return Boolean;

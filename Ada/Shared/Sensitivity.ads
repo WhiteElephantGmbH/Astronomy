@@ -32,6 +32,8 @@ package Sensitivity is
 
   type Item is tagged private;
 
+  type List is array (Positive range <>) of Item;
+
   function Default return Item;
 
   function Value (Iso_Value : Iso) return Item;
@@ -40,6 +42,9 @@ package Sensitivity is
                   Offset_Value : Offset := 0) return Item;
 
   function Value (Image : String) return Item;
+  Unknown : exception;
+
+  function Values (Images : String) return List; -- comma separated
 
   function Is_Default (The_Item : Item) return Boolean;
 
@@ -52,7 +57,7 @@ package Sensitivity is
   function Value (The_Item : Item) return Gain;
 
   function Value (The_Item : Item) return Offset;
-  
+
   function Filename_Part (The_Item : Item) return String;
 
 private

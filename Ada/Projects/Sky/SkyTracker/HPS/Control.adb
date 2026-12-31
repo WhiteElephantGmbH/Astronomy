@@ -51,6 +51,7 @@ package body Control is
                    View,
                    Take_Darks,
                    Take_Flats,
+                   End_Taking,
                    Park,
                    Start_Auto_Focus,
                    Stop,
@@ -187,6 +188,8 @@ package body Control is
           The_Command := Take_Darks;
         when User.HPS.Take_Flats =>
           The_Command := Take_Flats;
+        when User.HPS.End_Taking =>
+          The_Command := End_Taking;
         when User.HPS.Park =>
           The_Command := Park;
         when User.HPS.Auto_Focus_Start =>
@@ -272,11 +275,15 @@ package body Control is
          | Parking
          | Unparking
          | Disconnected
-         | Capturing
          | Focusing
-         | Solving
       =>
         Log.Warning ("goto not executed");
+      when Capturing | Solving =>
+        if The_Data.Mode in Telescope.Taking_Operation then
+          User.Perform_Goto;
+        else
+          Log.Warning ("goto not executed");
+        end if;
       when Slewing
          | Following
          | Positioned
@@ -392,6 +399,8 @@ package body Control is
         Telescope.Take_Darks;
       when Take_Flats =>
         Telescope.Take_Flats;
+      when End_Taking =>
+        Telescope.End_Taking;
       when Park =>
         Telescope.Park;
       when Start_Auto_Focus =>

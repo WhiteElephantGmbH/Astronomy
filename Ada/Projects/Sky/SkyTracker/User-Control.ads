@@ -24,7 +24,7 @@ package User.Control is
 
   type Left_Button is (Disable, Go_To, Auto_Focus, View, Startup);
 
-  type Right_Button is (Disable, Park, Stop, Unpark, Shutdown);
+  type Right_Button is (Disable, Park, Stop, End_Taking, Unpark, Shutdown);
 
   procedure Define_Buttons (Left  : Left_Button;
                             Right : Right_Button);

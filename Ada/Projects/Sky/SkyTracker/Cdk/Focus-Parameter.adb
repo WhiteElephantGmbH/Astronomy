@@ -132,7 +132,7 @@ package body Focus.Parameter is
     Put (Step_Key & "          = 100.0");
     Put (Tolerance_Key & "     = 1.0");
     Put (Exposure_Time_Key & " = 1.5");
-    Put (Sensitivity_Key & "   = [56, 30]");
+    Put (Sensitivity_Key & "   = [56; 30]");
     Put (Grid_Size_Key & "     = 1000");
     Put (HF_Threshold_Key & "  = 50");
     Put (Trigger_Level_Key & " = 80");

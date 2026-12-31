@@ -951,7 +951,9 @@ package body Gui is
 
   procedure Execute (The_Action : Action_Routine) is
   begin
-    Action.Put (The_Action);
+    if The_Action /= null then
+      Action.Put (The_Action);
+    end if;
   end Execute;
 
 
@@ -3767,6 +3769,9 @@ package body Gui is
   end Process_Message_From_Child;
 
 
+  procedure Set_Window_Colors (Hwnd : Win32.Windef.HWND);
+
+
   procedure Set_Detached_Fullscreen (Hwnd : Win32.Windef.HWND;
                                       Enable : Boolean) is
     State        : constant Detached_Image_State_Ptr := Image_State (Hwnd);
@@ -3810,6 +3815,7 @@ package body Gui is
       State.Fullscreen := True;
     else
       Unused_Style := Set_Window_Style (Hwnd, Gwl_Style, State.Saved_Style);
+      Set_Window_Colors (Hwnd);
       Unused := Set_Window_Placement (Hwnd, State.Saved_Placement'access);
       Unused := Win32.Winuser.SetWindowPos
         (Hwnd, System.Null_Address, 0, 0, 0, 0,
@@ -3919,6 +3925,7 @@ package body Gui is
                                              Min_Position    => (0, 0), Max_Position => (0, 0),
                                              Normal_Position => (0, 0, 0, 0)),
                                           Next => Images);
+      Set_Window_Colors (Request.Result);
       Unused := Win32.Winuser.ShowWindow (Request.Result, Win32.Winuser.SW_SHOW);
       if Request.On_Close /= null and then Persistent.Stored_Detached_Fullscreen then
         Set_Detached_Fullscreen (Request.Result, True);
@@ -4053,7 +4060,7 @@ package body Gui is
   end Find_Menu_Bar_Item;
 
 
-  procedure Set_Window_Colors is
+  procedure Set_Window_Colors (Hwnd : Win32.Windef.HWND) is
 
     function Dwm_Set_Window_Attribute (Hwnd      : Win32.Windef.HWND;
                                        Attribute : Win32.DWORD;
@@ -4066,20 +4073,51 @@ package body Gui is
     Text_Attribute    : constant Win32.DWORD := 36;
     Default_Color     : constant Gdi_Color := 16#FFFF_FFFF#;
 
-    procedure Set_Color (Attribute : Win32.DWORD;
-                         Value     : Gdi_Color) is
+    function Set_Color (Attribute : Win32.DWORD;
+                        Value     : Gdi_Color) return Win32.LONG is
       Actual_Color : aliased constant Gdi_Color := (if The_Color_Mode = Astronomy then Value else Default_Color);
-      Unused       : Win32.LONG with Unreferenced;
     begin
-      -- Older Windows versions do not support these optional attributes.
-      Unused := Dwm_Set_Window_Attribute (Private_Window, Attribute, Actual_Color'address,
-                                         Win32.DWORD(Actual_Color'size / System.Storage_Unit));
+      return Dwm_Set_Window_Attribute (Hwnd, Attribute, Actual_Color'address,
+                                       Win32.DWORD(Actual_Color'size / System.Storage_Unit));
     end Set_Color;
 
+    procedure Set_Dark_Title_Bar is
+      Dark_Mode_Attribute        : constant Win32.DWORD := 20;
+      Legacy_Dark_Mode_Attribute : constant Win32.DWORD := 19;
+      Dark_Mode : aliased constant Win32.BOOL := (if The_Color_Mode = Astronomy then Win32.TRUE else Win32.FALSE);
+      Size      : constant Win32.DWORD := Win32.DWORD(Dark_Mode'size / System.Storage_Unit);
+      Result    : Win32.LONG;
+      use type Win32.LONG;
+      use type Win32.BOOL;
+    begin
+      -- Windows 10 fallback.
+      Result := Dwm_Set_Window_Attribute (Hwnd, Dark_Mode_Attribute, Dark_Mode'address, Size);
+      if Result /= 0 then
+        Result := Dwm_Set_Window_Attribute (Hwnd, Legacy_Dark_Mode_Attribute, Dark_Mode'address, Size);
+      end if;
+      if Result = 0 and then Win32.Winuser.IsWindowVisible (Hwnd) /= Win32.FALSE
+        and then Win32.Winuser.IsIconic (Hwnd) = Win32.FALSE
+      then
+        declare
+          use type Win32.Windef.HWND;
+          Active : constant Boolean := Win32.Winuser.GetForegroundWindow = Hwnd;
+        begin
+          -- Refresh the caption without changing the actual activation.
+          Send_Message (Hwnd, Wm_Nc_Activate, (if Active then 0 else 1), 0);
+          Send_Message (Hwnd, Wm_Nc_Activate, (if Active then 1 else 0), 0);
+        end;
+      end if;
+    end Set_Dark_Title_Bar;
+
+    Unused : Win32.LONG with Unreferenced;
+    use type Win32.LONG;
   begin
-    Set_Color (Border_Attribute, Border_Color);
-    Set_Color (Caption_Attribute, Background_Color);
-    Set_Color (Text_Attribute, Text_Color);
+    Unused := Set_Color (Border_Attribute, Border_Color);
+    if Set_Color (Caption_Attribute, Background_Color) = 0 then
+      Unused := Set_Color (Text_Attribute, Text_Color);
+    else
+      Set_Dark_Title_Bar;
+    end if;
   end Set_Window_Colors;
 
 
@@ -4659,7 +4697,19 @@ package body Gui is
         return Paint_Non_Client;
       when Wm_Color_Mode =>
         The_Color_Mode := Color_Mode'val (Wparam);
-        Set_Window_Colors;
+        Set_Window_Colors (Hwnd);
+        declare
+          State : Detached_Image_State_Ptr := Images;
+        begin
+          while State /= null loop
+            if not State.Fullscreen then
+              Set_Window_Colors (State.Hwnd);
+              Unused := Win32.Winuser.RedrawWindow (State.Hwnd, null, System.Null_Address,
+                                                    Win32.Winuser.RDW_INVALIDATE + Win32.Winuser.RDW_FRAME);
+            end if;
+            State := State.Next;
+          end loop;
+        end;
         Set_Menu_Bar_Colors;
         Set_Popup_Colors;
         if Current_Page /= null then
@@ -5038,7 +5088,7 @@ package body Gui is
     if Private_Window = System.Null_Address then
       raise Main_Window_Creation_Failure;
     end if;
-    Set_Window_Colors;
+    Set_Window_Colors (Private_Window);
     The_Status_Line := Create_Status_Line (Private_Window);
     if The_Status_Line = System.Null_Address then
       raise Status_Line_Creation_Failure;
@@ -6132,13 +6182,15 @@ package body Gui is
   end Set_Symbol;
 
 
-  function Create_Value (Parent        : Group;
-                         Initial_Text  : String := "";
-                         Minimum_Width : Positive := 90;
-                         Expand        : Boolean := True;
-                         Compact       : Boolean := False) return Value_Box is
-    Text   : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
-    Result : constant Value_Box := (Ptr => new Child_Information);
+  function Create (Parent        : Group;
+                   Name          : String := "";
+                   Initial_Text  : String := "";
+                   Minimum_Width : Positive := 90;
+                   Expand        : Boolean := True;
+                   Compact       : Boolean := False) return Value_Box is
+    Text    : aliased constant Wide_String := To_Wide (Initial_Text) & Wide_Nul;
+    Result  : constant Value_Box := (Ptr => new Child_Information);
+    Content : constant Group := Titled_Parent (Parent, Name);
   begin
     if Layout_Complete then
       raise Sequence_Error;
@@ -6148,7 +6200,7 @@ package body Gui is
     Result.Ptr.The_Kind := Static_Child;
     Result.Ptr.The_Window_Id := Next_Child_Id;
     Result.Ptr.Initial_Title := Win32.Addr(Text);
-    Create (Result.Ptr, Parent.Owner);
+    Create (Result.Ptr, Content.Owner);
     if Compact then
       declare
         Width : constant Natural := Button_Width (Initial_Text, Minimum_Width, Padding => 2, Font => The_Title_Font);
@@ -6158,9 +6210,9 @@ package body Gui is
     else
       Result.Ptr.Layout_Node := Layout.Control ((Minimum_Width, 30), Weight => Boolean'pos (Expand));
     end if;
-    Layout.Append (Parent.Node, Result.Ptr.Layout_Node);
+    Layout.Append (Content.Node, Result.Ptr.Layout_Node);
     return Result;
-  end Create_Value;
+  end Create;
 
 
   procedure Set_Text (Box        : Value_Box;
@@ -6170,6 +6222,20 @@ package body Gui is
   begin
     Unused := Win32.Winuser.SetWindowTextW (Box.Ptr.The_Handle, Win32.Addr(Text));
   end Set_Text;
+
+
+  function Contents_Of (Handle : Win32.Windef.HWND) return String is
+    Size        : constant Natural := Natural(Win32.Winuser.GetWindowTextLengthW (Handle)) + 1;
+    The_Text    : aliased Wide_String (1 .. Size);
+    Text_Length : Win32.INT;
+    pragma Warnings (Off, The_Text);
+  begin
+    Text_Length := Win32.Winuser.GetWindowTextW (Handle, Win32.Addr(The_Text), Win32.INT(Size));
+    return To_Utf8 (The_Text (1..Integer(Text_Length)));
+  end Contents_Of;
+
+
+  function Contents_Of (Box : Value_Box) return String is (Contents_Of (Box.Ptr.The_Handle));
 
 
   function Create (Parent : Group) return Progress_Bar is
@@ -6923,17 +6989,7 @@ package body Gui is
   end Set_Text;
 
 
-  function Contents_Of (Box  : Edit_Box'class) return String is
-    Max_Text_Size : constant := 250;
-    Text_Length   : Win32.INT;
-    The_Text      : aliased Wide_String (1 .. Max_Text_Size);
-    pragma Warnings (Off, The_Text);
-  begin
-    Text_Length := Win32.Winuser.GetWindowTextW (Box.Ptr.The_Handle,
-                                                 Win32.Addr(The_Text),
-                                                 Max_Text_Size);
-    return To_Utf8 (The_Text (1..Integer(Text_Length)));
-  end Contents_Of;
+  function Contents_Of (Box : Edit_Box'class) return String is (Contents_Of (Box.Ptr.The_Handle));
 
 
   function Is_Checked (The_Child : Child_Information_Ptr) return Boolean is
@@ -7099,21 +7155,30 @@ package body Gui is
   end Insert_Text;
 
 
+  function Index_Of (Box        : Combo_Box'class;
+                     Input_Text : String) return Win32.LRESULT is
+    Text        : aliased constant String := Input_Text & Nul;
+    Entire_List : constant Win32.WPARAM := Win32.WPARAM'last;
+
+    function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
+
+  begin
+    return Send_Message (Box.Ptr.The_Handle,
+                         Win32.Winuser.CB_FINDSTRINGEXACT,
+                         Entire_List,
+                         Convert(Text(Text'first)'address));
+  end Index_Of;
+
+
   procedure Remove_Text (Box        : Combo_Box'class;
                          Input_Text : String) is
-                         Text          : aliased constant String := Input_Text & Nul;
-                         Entire_List   : constant Win32.WPARAM := 16#FFFFFFFF#;
-                         The_Index     : aliased Win32.LRESULT;
-    function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
+    The_Index : constant Win32.LRESULT := Index_Of (Box, Input_Text);
+    use type Win32.LRESULT;
   begin
-    The_Index := Send_Message (Box.Ptr.The_Handle,
-                               Win32.Winuser.CB_SELECTSTRING,
-                               Entire_List,
-                               Convert(Text(Text'first)'address));
-    Send_Message (Box.Ptr.The_Handle,
-                  Win32.Winuser.CB_DELETESTRING,
-                  Win32.WPARAM(The_Index),
-                  0);
+    if The_Index /= Win32.Winuser.CB_ERR then
+      Send_Message (Box.Ptr.The_Handle, Win32.Winuser.CB_SETCURSEL, Win32.WPARAM(The_Index), 0);
+      Send_Message (Box.Ptr.The_Handle, Win32.Winuser.CB_DELETESTRING, Win32.WPARAM(The_Index), 0);
+    end if;
   end Remove_Text;
 
 
@@ -7127,14 +7192,12 @@ package body Gui is
 
   procedure Select_Text (Box        : Combo_Box'class;
                          Input_Text : String) is
-                         Text          : aliased constant String := Input_Text & Nul;
-                         Entire_List   : constant Win32.WPARAM := 16#FFFFFFFF#;
-    function Convert is new Ada.Unchecked_Conversion (System.Address, Win32.LPARAM);
+    The_Index : constant Win32.LRESULT := Index_Of (Box, Input_Text);
+    use type Win32.LRESULT;
   begin
-    Send_Message (Box.Ptr.The_Handle,
-                  Win32.Winuser.CB_SELECTSTRING,
-                  Entire_List,
-                  Convert(Text(Text'first)'address));
+    if The_Index /= Win32.Winuser.CB_ERR then
+      Send_Message (Box.Ptr.The_Handle, Win32.Winuser.CB_SETCURSEL, Win32.WPARAM(The_Index), 0);
+    end if;
   end Select_Text;
 
 

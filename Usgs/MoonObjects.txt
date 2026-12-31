@@ -3821,8 +3821,6 @@ Moon	5679	_("St. John","crater")	AA	10.071616	149.982323	66.7417
 Moon	5837	_("Talbot","crater")	AA	-2.474456	85.297113	12.364
 # TRANSLATORS: Stade, Jan; Belgian astronomer, mathematician (1527-1579).
 Moon	5680	_("Stadius","crater")	AA	10.475798	346.226345	68.4813
-# TRANSLATORS: Johannes; German physicist; Nobel laureate (1874-1957).
-Moon	5683	_("Stark","crater")	AA	-25.426369	134.590008	47.7197
 # TRANSLATORS: Joel; American astronomer (1878-1966).
 Moon	5686	_("Stebbins","crater")	AA	64.362697	217.359359	129.742
 # TRANSLATORS: Josef; Austrian physicist (1835-1893).
@@ -15849,8 +15847,6 @@ Moon	14142	_("Ramon","crater")	AA	-41.228011	211.922099	17.2344
 Moon	14143	_("L. Clark","crater")	AA	-43.336896	212.302579	15.3017
 # TRANSLATORS: Eduard; Austrian geologist (1831-1914).
 Moon	13338	_("Suess K","satellite feature")	SF	6.548665	309.923404	2.75423
-# TRANSLATORS: Philipp Edward Anton; German physicist, 1905 Nobel Prize winner for physics (1862-1947).
-Moon	14503	_("Lenard","crater")	AA	85.190680	250.305996	47.6516
 # TRANSLATORS: Anatoly Alexeevich; Russian astronomer (1910-1976).
 Moon	14538	_("Nefed'ev","crater")	AA	-81.071890	135.772308	52.9355
 # TRANSLATORS: Theodor; Swedish chemist, Nobel Prize winner 1926 (1884-1971).
@@ -16119,14 +16115,8 @@ Moon	13209	_("Stadius U","satellite feature")	SF	13.968692	343.553988	4.91714
 Moon	13575	_("Ukert J","satellite feature")	SF	11.034917	359.385696	2.86125
 # TRANSLATORS: Stade, Jan; Belgian astronomer, mathematician (1527-1579).
 Moon	13210	_("Stadius W","satellite feature")	SF	14.118098	343.521144	4.30128
-# TRANSLATORS: Johannes; German physicist; Nobel laureate (1874-1957).
-Moon	13211	_("Stark R","satellite feature")	SF	-26.368881	133.213175	19.124
 # TRANSLATORS: Johann Willem Jakob Antoon; Dutch astronomer (1871-1951).
 Moon	13221	_("Stein N","satellite feature")	SF	2.125423	178.440528	15.0301
-# TRANSLATORS: Johannes; German physicist; Nobel laureate (1874-1957).
-Moon	13212	_("Stark V","satellite feature")	SF	-25.065161	133.284662	24.9462
-# TRANSLATORS: Johannes; German physicist; Nobel laureate (1874-1957).
-Moon	13213	_("Stark Y","satellite feature")	SF	-24.327116	133.999059	31.4418
 # TRANSLATORS: Joel; American astronomer (1878-1966).
 Moon	13214	_("Stebbins C","satellite feature")	SF	67.357493	225.987140	46.9193
 # TRANSLATORS: Friedrich August; German historian, humanitarian (1780-1851).

@@ -22,6 +22,7 @@ with Rt;
 with Siril;
 with Siril_Interface;
 with Traces;
+with User;
 
 package body Renderer is
 
@@ -32,50 +33,173 @@ package body Renderer is
   package SI is new Siril_Interface (Id);
   package Session is new Siril (SI);
 
-  task type Manager is
-    entry Set (Tones : Units.Tones);
-    entry Set (Saturation : Units.Saturation);
-    entry New_Sequence;
-    entry New_Picture;
-    entry Close;
-  end Manager;
+  type Action is (Idle, Start_Sequence, Copy_Picture, Render, Shutdown);
+
+
+  protected Action_Handler is
+
+    procedure Request_Sequence (Rendering : Units.Rendering);
+
+    procedure Store (Rendering : Units.Rendering);
+
+    procedure Request (Item : Action);
+
+    entry Get (Item       : out Action;
+               Tones      : out Units.Tones;
+               Saturation : out Units.Saturation);
+
+    procedure Set_Complete;
+
+    entry Await_Completion;
+
+    procedure Set_Failed;
+
+    function Has_Failed return Boolean;
+
+  private
+    The_Action    : Action := Idle;
+    The_Rendering : Units.Rendering;
+
+    Is_Changed     : Boolean := False;
+    Is_Pending     : Boolean := False;
+    Is_Complete    : Boolean := False;
+    Is_Failed      : Boolean := False;
+  end Action_Handler;
+
+
+  protected body Action_Handler is
+
+    procedure Request_Sequence (Rendering : Units.Rendering) is
+    begin
+      Request (Start_Sequence);
+      The_Rendering := Rendering;
+      Is_Changed := False;
+    end Request_Sequence;
+
+
+    procedure Store (Rendering : Units.Rendering) is
+      use type Units.Tones;
+      use type Units.Saturation;
+      use type Units.Sequence_Number;
+    begin
+      if not Is_Failed and then Rendering.Seq = The_Rendering.Seq
+        and then (Rendering.Ton /= The_Rendering.Ton or Rendering.Sat /= The_Rendering.Sat)
+      then
+        The_Rendering.Ton := Rendering.Ton;
+        The_Rendering.Sat := Rendering.Sat;
+        Is_Changed := True;
+      end if;
+    end Store;
+
+
+    procedure Request (Item : Action) is
+    begin
+      if Is_Failed then
+        if Item /= Shutdown then
+          raise Tasking_Error;
+        end if;
+        return;
+      end if;
+      if Is_Pending then
+        raise Program_Error;
+      end if;
+      The_Action := Item;
+      Is_Pending := True;
+      Is_Complete := False;
+    end Request;
+
+
+    entry Get (Item       : out Action;
+               Tones      : out Units.Tones;
+               Saturation : out Units.Saturation) when The_Action /= Idle or Is_Changed is
+    begin
+      Item := (if The_Action = Idle then Render else The_Action);
+      Tones := The_Rendering.Ton;
+      Saturation := The_Rendering.Sat;
+      The_Action := Idle;
+      Is_Changed := False;
+    end Get;
+
+
+    procedure Set_Complete is
+    begin
+      Is_Complete := True;
+    end Set_Complete;
+
+
+    entry Await_Completion when Is_Complete or Is_Failed is
+    begin
+      Is_Pending := False;
+      Is_Complete := False;
+    end Await_Completion;
+
+
+    procedure Set_Failed is
+    begin
+      Is_Failed := True;
+    end Set_Failed;
+
+
+    function Has_Failed return Boolean is (Is_Failed);
+
+  end Action_Handler;
+
+
+  task type Manager;
 
   The_Manager : access Manager;
 
 
   procedure Start is
   begin
+    if The_Manager /= null then
+      raise Program_Error;
+    end if;
     The_Manager := new Manager;
   end Start;
 
 
-  procedure Set (Tones : Units.Tones) is
+  procedure Set (Rendering : Units.Rendering) is
   begin
-    The_Manager.Set (Tones);
+    Action_Handler.Store (Rendering);
   end Set;
 
 
-  procedure Set (Saturation : Units.Saturation) is
+  procedure Await_Action is
   begin
-    The_Manager.Set (Saturation);
-  end Set;
+    Action_Handler.Await_Completion;
+    if Failed then
+      raise Tasking_Error;
+    end if;
+  end Await_Action;
 
 
-  procedure New_Sequence is
+  procedure New_Sequence (Rendering : Units.Rendering) is
   begin
-    The_Manager.New_Sequence;
+    Action_Handler.Request_Sequence (Rendering);
+    Await_Action;
   end New_Sequence;
+
+
+  function Failed return Boolean is
+  begin
+    return Action_Handler.Has_Failed;
+  end Failed;
 
 
   procedure New_Picture is
   begin
-    The_Manager.New_Picture;
+    Action_Handler.Request (Copy_Picture);
+    Await_Action;
   end New_Picture;
 
 
   procedure Close is
   begin
-    The_Manager.Close;
+    if The_Manager /= null and then not Failed then
+      Action_Handler.Request (Shutdown);
+      Action_Handler.Await_Completion;
+    end if;
   end Close;
 
 
@@ -99,12 +223,9 @@ package body Renderer is
       end loop;
     end Delete;
 
-    The_Tones : Units.Tones := (Shadows    => 0.00017,
-                                Midtones   => 0.00019,
-                                Highlights => 0.85650);
-
-    The_Saturation : Units.Saturation := (Amount     => 0.9,
-                                          Multiplier => 5.0);
+    The_Tones      : Units.Tones;
+    The_Saturation : Units.Saturation;
+    The_Action     : Action;
 
     Picture_Available : Boolean := False;
 
@@ -123,53 +244,49 @@ package body Renderer is
       else
         Log.Warning ("Picture not available");
       end if;
-    exception
-    when others =>
-      Session.Close;
-      raise;
     end Generate_Jpeg;
 
     procedure Send_Jpeg is
     begin
       if Picture_Available then
-        Distributor.Send_Jpeg (Image.Renderer_Jpeg_Filename);
+        Distributor.Send_Jpeg (Image.Renderer_Jpeg_Filename, Processed => True);
       end if;
     end Send_Jpeg;
 
   begin -- Manager
     Log.Write ("manager start");
     loop
-      select
-        accept Set (Tones : Units.Tones) do
-          The_Tones := Tones;
-          Generate_Jpeg;
-        end Set;
-        Send_Jpeg;
-      or
-        accept Set (Saturation : Units.Saturation) do
-          The_Saturation := Saturation;
-          Generate_Jpeg;
-        end Set;
-        Send_Jpeg;
-      or
-        accept New_Sequence do
-          Picture_Available := False;
-        end New_Sequence;
-      or
-        accept New_Picture do
-          Picture_Available := Image.Copied_Fits;
-        end New_Picture;
+      Action_Handler.Get (The_Action, The_Tones, The_Saturation);
+      case The_Action is
+      when Start_Sequence =>
+        Picture_Available := False;
+        Action_Handler.Set_Complete;
+      when Copy_Picture =>
+        Picture_Available := Image.Copied_Fits;
+        Action_Handler.Set_Complete;
         Generate_Jpeg;
         Send_Jpeg;
-      or
-        accept Close;
+      when Render =>
+        if Picture_Available then
+          Generate_Jpeg;
+          Send_Jpeg;
+        end if;
+      when Shutdown =>
+        Action_Handler.Set_Complete;
         exit;
-      end select;
+      when Idle =>
+        raise Program_Error;
+      end case;
     end loop;
     Log.Write ("manager end");
   exception
   when Occurrence: others =>
+    Action_Handler.Set_Failed;
     Log.Termination (Occurrence);
+    if SI.Has_Open_Session then
+      Session.Close_Immediate;
+    end if;
+    User.Show_Error ("Error: Picture rendering failed!");
   end Manager;
 
 end Renderer;

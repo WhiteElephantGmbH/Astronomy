@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Ada.Text_IO;
 with Directory;
 with File;
 with Text;
@@ -24,7 +25,7 @@ package body Siril is
   procedure Open (Progress : Progress_Handler := null) is
   begin
     SI.Open (Progress);
-    SI.Execute ("requires 1.4.4");
+    SI.Execute ("requires " & Minimum_Version);
   end Open;
 
 
@@ -84,6 +85,108 @@ package body Siril is
   end Load;
 
 
+  function Brightness_Of (Mean_Image : String) return Brightness is
+    Full_Scale : constant Long_Float := 65535.0;
+  begin
+    return Brightness(Long_Float'value(Mean_Image) / Full_Scale);
+  end Brightness_Of;
+
+
+  function Mean_Brightness return Brightness is
+    Has_Mean : Boolean := False;
+    Maximum  : Brightness := 0.0;
+
+    procedure Read_Mean (Message : String) is
+      Label    : constant String := "Mean:";
+      Location : constant Natural := Text.Location_Of (Label, Message);
+    begin
+      if Location /= Text.Not_Found then
+        declare
+          Field  : constant String := Message(Location + Label'length .. Message'last);
+          Values : constant Text.Strings := Text.Strings_Of (Field, Separator => ',');
+        begin
+          if Values.Count = 0 then
+            raise Program_Error with "Missing Siril mean value";
+          end if;
+          Maximum := Brightness'max(Maximum, Brightness_Of (Values.First));
+          Has_Mean := True;
+        end;
+      end if;
+    end Read_Mean;
+
+  begin -- Mean_Brightness
+    SI.Execute (Command => "stat", Log_Handler => Read_Mean'access);
+    if not Has_Mean then
+      raise Program_Error with "Missing Siril image statistics";
+    end if;
+    return Maximum;
+  end Mean_Brightness;
+
+
+  function Maximum_Mean_Brightness (Sequence_Name : String;
+                                    Work_Area     : String;
+                                    Count         : Positive) return Brightness is
+    package IO renames Ada.Text_IO;
+
+    Output_Name : constant String := "image_statistics";
+    Extension   : constant String := "csv";
+    Filename    : constant String := File.Composure (Work_Area, Output_Name, Extension);
+    The_File    : IO.File_Type;
+    Seen        : array (1 .. Count) of Boolean := [others => False];
+    Maximum     : Brightness := 0.0;
+
+    function Fields_Of (Line : String) return Text.Strings is
+      Fields : String := Line;
+    begin
+      for Symbol of Fields loop
+        if Symbol = Ascii.Ht then
+          Symbol := ' ';
+        end if;
+      end loop;
+      return Text.Strings_Of (Fields, Separator => ' ');
+    end Fields_Of;
+
+  begin -- Maximum_Mean_Brightness
+    File.Delete (Filename);
+    SI.Execute ("seqstat " & Sequence_Name & ' ' & Output_Name & '.' & Extension & " basic");
+    IO.Open (The_File, IO.In_File, Filename);
+    declare
+      Header : constant Text.Strings := Fields_Of (IO.Get_Line (The_File));
+    begin
+      if Header.Count /= 8 or else Header(1) /= "image" or else Header(2) /= "chan" or else Header(3) /= "mean" then
+        raise Program_Error with "Invalid Siril statistics header";
+      end if;
+    end;
+    while not IO.End_Of_File (The_File) loop
+      declare
+        Values : constant Text.Strings := Fields_Of (IO.Get_Line (The_File));
+      begin
+        if Values.Count /= 8 then
+          raise Program_Error with "Invalid Siril statistics row";
+        end if;
+        declare
+          Index : constant Positive := Positive'value(Values(1));
+          Mean  : constant Brightness := Brightness_Of (Values(3));
+        begin
+          Seen(Index) := True;
+          Maximum := Brightness'max(Maximum, Mean);
+        end;
+      end;
+    end loop;
+    IO.Close (The_File);
+    if (for some Item of Seen => not Item) then
+      raise Program_Error with "Incomplete Siril sequence statistics";
+    end if;
+    return Maximum;
+  exception
+  when others =>
+    if IO.Is_Open (The_File) then
+      IO.Close (The_File);
+    end if;
+    raise;
+  end Maximum_Mean_Brightness;
+
+
   procedure Auto_Stretch is
   begin
     SI.Execute ("autostretch");
@@ -97,18 +200,31 @@ package body Siril is
   end Convert_Light;
 
 
-  procedure Calibrate_Light (Dark : String;
-                             Flat : String) is
+  First_Light_Filename : constant String := "light_00001.fit";
+  Calibrated_Prefix    : constant String := "pp_";
+
+  procedure Calibrate_Light (Dark         : String;
+                             Flat         : String;
+                             Single_Image : Boolean := False) is
+    Command : constant String := (if Single_Image then "calibrate_single " & First_Light_Filename
+                                                   else "calibrate light");
   begin
     Check_File (Dark);
     Check_File (Flat);
-    SI.Execute ("calibrate light -dark=" & Dark & " -flat=" & Flat
-              & " -cc=dark 3 3 -equalize_cfa -debayer -prefix=pp_");
+    SI.Execute (Command & " -dark=" & Dark & " -flat=" & Flat
+              & " -cc=dark 3 3 -equalize_cfa -debayer -prefix=" & Calibrated_Prefix);
   end Calibrate_Light;
+
+
+  procedure Load_First_Light is
+  begin
+    SI.Execute ("load " & Calibrated_Prefix & First_Light_Filename);
+  end Load_First_Light;
 
 
   procedure Register_Light is
   begin
+    SI.Execute ("setref pp_light_ 1");
     SI.Execute ("register pp_light_");
   end Register_Light;
 
@@ -148,15 +264,17 @@ package body Siril is
   end Dec_Image_Of;
 
 
-  procedure Plate_Solve (Direction    : Space.Direction;
-                         Focal_Length : Units.Focal_Length;
-                         Pixel_Size   : Units.Pixel_Size) is
+  procedure Plate_Solve (Direction            : Space.Direction;
+                         Focal_Length         : Units.Focal_Length;
+                         Pixel_Size           : Units.Pixel_Size;
+                         Preserve_Orientation : Boolean := False) is
     RA  : constant String := Ra_Image_Of (Direction);
     Dec : constant String := Dec_Image_Of (Direction);
     use type Units.Focal_Length;
     use type Units.Pixel_Size;
   begin
-    SI.Execute ("platesolve " & RA & " " & Dec & " -focal=" & Focal_Length & " -pixelsize=" & Pixel_Size);
+    SI.Execute ("platesolve " & RA & " " & Dec & " -focal=" & Focal_Length & " -pixelsize=" & Pixel_Size
+                & (if Preserve_Orientation then " -force -noflip" else ""));
   end Plate_Solve;
 
 
@@ -197,6 +315,12 @@ package body Siril is
   begin
     SI.Execute ("save " & Filename);
   end Save_Fits;
+
+
+  procedure Close_Image is
+  begin
+    SI.Execute ("close");
+  end Close_Image;
 
 
   procedure Close renames SI.Close;

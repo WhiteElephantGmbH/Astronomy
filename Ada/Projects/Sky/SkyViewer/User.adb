@@ -326,7 +326,7 @@ package body User is
         begin
           Gui.Create_Label (Column, Name);
           Slider := Gui.Create (Column, Gui.Vertical, Changed);
-          Display := Gui.Create_Value (Column, "0.00000", Minimum_Width => 1, Expand => False, Compact => True);
+          Display := Gui.Create (Column, "", "0.00000", Minimum_Width => 1, Expand => False, Compact => True);
           Gui.Define_Range (Slider, Positions);
           Gui.Define_Tic_Frequency (Slider, Frequency);
         end Create;
@@ -348,12 +348,8 @@ package body User is
                 Positions => Multiplier_Maximum,
                 Frequency => Multiplier_Frequency);
 
-        Set (Tones => (Shadows    => 0.00016,
-                       Midtones   => 0.00018,
-                       Highlights => 1.0));
-
-        Set (Saturation => (Amount     => 0.9,
-                            Multiplier => 1.0));
+        Set (Units.Default_Tones);
+        Set (Units.Default_Saturation);
 
       end Define_Control_Page;
 

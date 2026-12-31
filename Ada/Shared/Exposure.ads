@@ -90,11 +90,16 @@ package Exposure is
 
   type Item is tagged private;
 
+  type List is array (Positive range <>) of Item;
+
   function Value (Image : String) return Item;
+
+  function Values (Images : String) return List; -- comma separated
 
   function Value (The_Time    : Duration;
                   Is_Exact    : Boolean;
                   Force_Timer : Boolean := False) return Item;
+  Unknown : exception;
 
   function Mode (The_Item : Item) return Kind;
 

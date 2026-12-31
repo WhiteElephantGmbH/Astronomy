@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition.Parameter;
 with Ada.Text_IO;
 with Application;
 with Camera.Parameter;
@@ -32,7 +33,6 @@ with Moon.Parameter;
 with Network.Tcp;
 with Os.System;
 with Picture.Parameter;
-with Remote.Parameter;
 with Section;
 with Sensitivity;
 with Satellite.Parameter;
@@ -43,6 +43,7 @@ with Telescope;
 with Text;
 with Time;
 with Traces;
+with Units;
 
 package body Parameter is
 
@@ -134,13 +135,13 @@ package body Parameter is
       Put ("");
       Moon.Parameter.Defaults (Put'access);
       Put ("");
-      Remote.Parameter.Defaults (Put'access, (if Site.Location = Cdk_West then "cdk_West" else "cdk_Ost"));
-      Put ("");
       Camera.Parameter.Defaults (Put'access, Exposure.Value ("4"), Sensitivity.Default);
       Put ("");
       Focus.Parameter.Defaults (Put'access);
       Put ("");
       Picture.Parameter.Defaults (Put'access);
+      Put ("");
+      Acquisition.Parameter.Defaults (Put'access, Units.Canon_Eos_6D);
       Put ("");
       Satellite.Parameter.Defaults (Put'access);
       Put ("");
@@ -274,10 +275,10 @@ package body Parameter is
                                       Max_Position => Value_Of (Focuser_Maximum_Key));
       Sun.Parameter.Define (Handle);
       Moon.Parameter.Define (Handle);
-      Remote.Parameter.Define (Handle);
       Camera.Parameter.Define (Handle);
       Focus.Parameter.Define (Handle);
       Picture.Parameter.Define (Handle);
+      Acquisition.Parameter.Define (Handle);
       Satellite.Parameter.Define (Handle);
       Stellarium.Parameter.Define (Handle);
     exception

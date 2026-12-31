@@ -87,7 +87,7 @@ package body Options is
     if Night_Vision_Is_Set then
       Gui.Set (Night_Vision_Menu);
     end if;
-    if Stellarium.Telescope_Model = CDK_700 then
+    if Stellarium.Has_Remote_Control and then Stellarium.Telescope_Model = CDK_700 then
       Cwe_Menu := Gui.Add_Menu_Item ("CWE", Options_Menu, Handler'access,
                                       Gui.Information_Of (Handler_Kind'pos(Cwe)));
     end if;

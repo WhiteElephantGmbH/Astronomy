@@ -23,6 +23,8 @@ generic
   with package SI is new Siril_Interface (<>);
 package Siril is
 
+  Minimum_Version : constant String := "1.4.6";
+
   subtype Percent is SI.Percent;
 
   Start    : constant Percent := Percent'first;
@@ -52,6 +54,17 @@ package Siril is
   procedure Load (File_Name : String);
   -- Loads an individual image - full path including extension required!
 
+  subtype Brightness is Long_Float range 0.0 .. 1.0;
+
+  function Mean_Brightness return Brightness;
+  -- Maximum of the channel means of the loaded image, normalized to 0.0 .. 1.0.
+
+  function Maximum_Mean_Brightness (Sequence_Name : String;
+                                    Work_Area     : String;
+                                    Count         : Positive) return Brightness;
+  -- Maximum of the channel means of all images in the sequence.
+  -- Work_Area must be Siril's current working directory.
+
   procedure Auto_Stretch;
   -- Applies an automatic stretch to the loaded image.
 
@@ -59,13 +72,17 @@ package Siril is
   -- Converts the light images to FITS files.
   -- raises Name_Error if the destination directory does not exist
 
-  procedure Calibrate_Light (Dark : String;
-                             Flat : String);
+  procedure Calibrate_Light (Dark         : String;
+                             Flat         : String;
+                             Single_Image : Boolean := False);
   -- Calibrates the light images using the specified dark and flat masters.
   -- raises Name_Error Dark or Flat files do not exist
 
+  procedure Load_First_Light;
+  -- Loads the calibrated first light image.
+
   procedure Register_Light;
-  -- Registers the calibrated light images.
+  -- Registers the calibrated light images against the first image of the sequence.
 
   procedure Stack_Light;
   -- Stacks the registered light images.
@@ -73,10 +90,12 @@ package Siril is
   procedure Load_Stacked_Light;
   -- Loads the stacked light image for further processing.
 
-  procedure Plate_Solve (Direction    : Space.Direction;
-                         Focal_Length : Units.Focal_Length;
-                         Pixel_Size   : Units.Pixel_Size);
+  procedure Plate_Solve (Direction            : Space.Direction;
+                         Focal_Length         : Units.Focal_Length;
+                         Pixel_Size           : Units.Pixel_Size;
+                         Preserve_Orientation : Boolean := False);
   -- Determines the image position and scale by plate solving the loaded image.
+  -- Preserve_Orientation forces a fresh solution without flipping the camera image.
 
   procedure Remove_Background;
   -- Removes the background gradient from the image.
@@ -95,6 +114,9 @@ package Siril is
 
   procedure Save_Fits (Filename : String);
   -- Saves the processed image as a FITS file - no extension!
+
+  procedure Close_Image;
+  -- Closes the current image and sequence without terminating Siril.
 
   procedure Close;
   -- Closes Siril and terminates the Siril session.

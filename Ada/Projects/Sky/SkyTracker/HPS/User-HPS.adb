@@ -15,11 +15,14 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition;
 with Ada.Real_Time;
 with Alignment;
 with Application;
+with Lexicon;
 with Name.Catalog;
 with Options;
+with Receiver;
 with Targets.Filter;
 with Ten_Micron;
 with Text;
@@ -27,16 +30,18 @@ with User.Control;
 with User.HPS.Display;
 with User.HPS.Focuser;
 with User.HPS.Setup;
+with User.Viewer;
 with Units;
 
 package body User.HPS is
 
   Control_Page  : Gui.Page;
   Control_Group : Gui.Group;
+  Image_Page    : Gui.Page;
   Display_Page  : Gui.Page;
   Setup_Page    : Gui.Page;
 
-  type Page is (Is_Control, Is_Display, Is_Setup);
+  type Page is (Is_Control, Is_Image, Is_Display, Is_Setup);
 
   Is_Expert_Mode : Boolean := False;
 
@@ -48,11 +53,9 @@ package body User.HPS is
 
   The_Status : State := Disconnected;
 
-  subtype Operation_Mode is Telescope.Operation_Mode;
+  use all type Telescope.Operation_Mode;
 
-  use all type Operation_Mode;
-
-  The_Mode : Operation_Mode := Normal;
+  The_Mode : Telescope.Operation_Mode := Normal;
 
   Processing_Is_Enabled : Boolean := False;
 
@@ -122,6 +125,24 @@ package body User.HPS is
   end Signal_Stop;
 
 
+  procedure Signal_Take_Flats is
+  begin
+    Signal_Action (Take_Flats);
+  end Signal_Take_Flats;
+
+
+  procedure Signal_Take_Darks is
+  begin
+    Signal_Action (Take_Darks);
+  end Signal_Take_Darks;
+
+
+  procedure Signal_End_Taking is
+  begin
+    Signal_Action (End_Taking);
+  end Signal_End_Taking;
+
+
   procedure Signal_Goto is
   begin
     Signal_Action (Go_To);
@@ -136,6 +157,8 @@ package body User.HPS is
 
   procedure Show (Information : Telescope.Data) is
 
+    Is_Taking : constant Boolean := Information.Mode in Telescope.Taking_Operation;
+
     procedure Define_Control_Buttons is
       use all type Control.Left_Button;
       use all type Control.Right_Button;
@@ -147,30 +170,34 @@ package body User.HPS is
       when Parked =>
         Control.Define_Buttons (Disable, Unpark);
         Control.Disable_Handbox;
-      when Slewing | Parking | Homing | Following | Transit_State | Positioned =>
+      when Slewing =>
+        if Is_Taking then
+          Control.Define_Buttons (Go_To, End_Taking);
+        else
+          Control.Define_Buttons (Go_To, Stop);
+        end if;
+      when Parking | Homing | Following | Transit_State | Positioned =>
         Control.Define_Buttons (Go_To, Stop);
       when Stopped | Outside =>
         Control.Define_Buttons (Go_To, Park);
         Control.Enable_Handbox;
       when Tracking =>
         Control.Enable_Handbox;
-        if Information.Target_Is_Sun then
-          Control.Define_Buttons (Go_To, Disable);
+        if Is_Taking then
+          Control.Define_Buttons (Go_To, End_Taking);
+        elsif The_Mode = Normal and then Processing_Enabled then
+          Control.Define_Buttons (View, Stop);
         else
-          case The_Mode is
-          when Normal =>
-            if Processing_Enabled then
-              Control.Define_Buttons (View, Stop);
-            else
-              Control.Define_Buttons (Go_To, Stop);
-            end if;
-          when Acquiring | Taking_Darks | Taking_Flats =>
-            Control.Define_Buttons (Disable, Stop);
-          when Building_Pointing_Model =>
-            Control.Define_Buttons (Go_To, Stop);
-          end case;
+          Control.Define_Buttons (Go_To, Stop);
         end if;
-      when Capturing | Focusing | Solving =>
+      when Capturing | Solving =>
+        Control.Disable_Handbox;
+        if Is_Taking then
+          Control.Define_Buttons (Go_To, End_Taking);
+        else
+          Control.Define_Buttons (Disable, Stop);
+        end if;
+      when Focusing =>
         Control.Disable_Handbox;
         Control.Define_Buttons (Disable, Stop);
       end case;
@@ -194,7 +221,11 @@ package body User.HPS is
           Setup.Define_Buttons (Disable, Park);
         end if;
       when Tracking =>
-        Setup.Define_Buttons (Commands, Stop);
+        if Is_Taking then
+          Setup.Define_Buttons (Disable, Stop);
+        else
+          Setup.Define_Buttons (Commands, Stop);
+        end if;
       when Capturing | Focusing | Slewing | Solving =>
         Setup.Define_Buttons (Disable, Stop);
       end case;
@@ -232,6 +263,18 @@ package body User.HPS is
       User.HPS.Display.Show (Information.To_Display);
     when Is_Setup =>
       User.HPS.Setup.Show (Information.To_Setup);
+    when Is_Image =>
+      declare
+        Is_Ready : constant Boolean := The_Status = Tracking and then The_Mode = Normal;
+      begin
+        Viewer.Update (Acquisition_Enabled => Is_Ready and then Information.Parameters_Enabled,
+                       Taking_Enabled      => Is_Ready and then Information.Parameters_Enabled,
+                       Active_Operation    => (case The_Mode is
+                                               when Taking_Flats => Viewer.Taking_Flats,
+                                               when Taking_Darks => Viewer.Taking_Darks,
+                                               when Acquiring    => Viewer.Viewing,
+                                               when others       => Viewer.Disabled));
+      end;
     end case;
   end Show;
 
@@ -254,20 +297,31 @@ package body User.HPS is
 
   procedure Enter_Control_Page is
   begin
+    Image_Page_Selected := False;
     The_Page := Is_Control;
   end Enter_Control_Page;
 
 
   procedure Enter_Display_Page is
   begin
+    Image_Page_Selected := False;
     The_Page := Is_Display;
   end Enter_Display_Page;
 
 
   procedure Enter_Setup_Page is
   begin
+    Image_Page_Selected := False;
     The_Page := Is_Setup;
   end Enter_Setup_Page;
+
+
+  procedure Enter_Image_Page is
+  begin
+    Viewer.Refresh_Calibration;
+    Image_Page_Selected := True;
+    The_Page := Is_Image;
+  end Enter_Image_Page;
 
 
   procedure Define_Catalog_Signal is
@@ -291,9 +345,13 @@ package body User.HPS is
       Name.Catalog.Create_Menu (Define_Catalog_Signal'access);
       Targets.Filter.Create_Menu (Update_Signal'access);
       Options.Create_Menu;
-      Control_Group := Gui.Create (Control_Page, "Control", Enter_Control_Page'access);
+      Control_Group := Gui.Create (Control_Page, Lexicon.Image_Of (Lexicon.Control), Enter_Control_Page'access);
       Focuser.Define (Control_Group);
       Control.Define (Control_Group, Units.Hps);
+      if Acquisition.Enabled then
+        Viewer.Define (Gui.Create (Image_Page, Lexicon.Image_Of (Lexicon.Image), Enter_Image_Page'access));
+        Receiver.Start (Viewer.Show_Picture'access);
+      end if;
       Is_Expert_Mode := Ten_Micron.Is_Expert_Mode;
       if Is_Expert_Mode then
         Display.Define (Gui.Create (Display_Page, "Display", Enter_Display_Page'access));
@@ -308,6 +366,7 @@ package body User.HPS is
 
     procedure Termination is
     begin
+      Receiver.Close;
       Signal_Action (Close);
       Log.Write ("Terminating");
       The_Termination_Handler.all;
@@ -327,7 +386,7 @@ package body User.HPS is
                  Initial_Metrics     => (Width  => Windows_Width,
                                          Height => Windows_Height,
                                          others => <>));
-    Log.Write ("Teminated");
+    Log.Write ("Terminated");
   end Execute;
 
 

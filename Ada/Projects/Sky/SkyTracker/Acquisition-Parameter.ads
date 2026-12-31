@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                       (c) 2021 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
+-- *                            (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                             *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -15,33 +15,42 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Angle;
+with Configuration;
 with Network;
-with Text;
 
-package Remote is
+package Acquisition.Parameter is
 
-  function Configured return Boolean;
+  procedure Define (Handle : Configuration.File_Handle);
 
-  procedure Start;
+  procedure Defaults (Put    : access procedure (Item : String);
+                      Camera : Units.Known_Camera_Model);
 
-  procedure Define (Target : String);
+  function Processor_Address return Network.Ip_Address;
 
-  procedure Define (Is_On_Target : Boolean);
+  function Processor_Port return Network.Port_Number;
 
-  type Command is (Start_Session, Generate_Qr_Code, End_Session);
+  function Receiver_Port return Network.Port_Number;
 
-  procedure Execute (The_Command : Command);
+  function Number_Of_Darks return Units.Picture_Count;
 
-  procedure Close;
+  function Number_Of_Flats return Units.Picture_Count;
 
-private
+  function Default_Exposure (Camera : Units.Camera_Model) return Exposure.Item;
 
-  Id : constant String := "Remote";
-  
-  The_Key : Text.String;
+  function Default_Sensitivity (Camera : Units.Camera_Model) return Sensitivity.Item;
 
-  The_Telescope_Name : Text.String;
-  The_Remote_Address : Network.Ip_Address;
-  The_Remote_Port    : Network.Port_Number;
+  function Centering_Limit return Angle.Degrees;
 
-end Remote;
+  type Camera_Options is record
+    Exposure_Times : access Exposure.List;
+    Sensitivities  : access Sensitivity.List;
+    Dark_Limit     : Units.Dark_Level := Units.Dark_Level'last;
+    Flats          : Camera_Settings := (Exposure.Value ("1/15"), Sensitivity.Value ("1600"));
+  end record;
+
+  function Options_For (Model : Units.Camera_Model) return Camera_Options;
+
+  function Is_Configured (Model : Units.Camera_Model) return Boolean;
+
+end Acquisition.Parameter;

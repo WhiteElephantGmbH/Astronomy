@@ -32,9 +32,6 @@ package Cdk_700 is
   function Is_Started return Boolean;
   -- Precondition: Startup must have been called
 
-  function Is_Simulated return Boolean;
-  -- Precondition: Startup must have been called
-
 private
   The_Ip_Address       : Network.Ip_Address;
   The_Restart_Duration : Duration;

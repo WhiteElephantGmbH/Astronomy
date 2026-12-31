@@ -46,6 +46,9 @@ package body Siril_Interface is
   The_Progress_Handler : Progress_Handler;
 
 
+  function Has_Open_Session return Boolean is (Is_Open);
+
+
   procedure Send (Command : String) is
     Item : constant String := Command & Ascii.Lf;
   begin
@@ -56,7 +59,7 @@ package body Siril_Interface is
   exception
   when Occurrence: others =>
     Log.Termination (Occurrence);
-    raise Fatal_Error;
+    raise Fatal_Error with "cannot send command: " & Command;
   end Send;
 
 
@@ -95,7 +98,8 @@ package body Siril_Interface is
   end Open;
 
 
-  procedure Execute (Command : String) is
+  procedure Execute (Command     : String;
+                     Log_Handler : access procedure (Message : String) := null) is
 
     Not_Enough_Stars_Detected : Boolean := False;
     Plate_Solving_Failure     : Boolean := False;
@@ -219,6 +223,9 @@ package body Siril_Interface is
                 Plate_Solving_Failure := True;
               end if;
               Log.Write ("< " & Response);
+              if The_State = Started and then Log_Handler /= null then
+                Log_Handler (Text.Trimmed (Response(Response'first + Keyword'length .. Response'last)));
+              end if;
               return False;
             elsif Keyword = "progress:" then
               if The_State = Started then
@@ -246,8 +253,9 @@ package body Siril_Interface is
                         Length    => The_Length);
           exit when Handle_Response_Complete;
         exception
-        when Os.Pipe.Broken =>
+        when Occurrence: Os.Pipe.Broken | Os.Pipe.No_Data =>
           Check_Aborting;
+          Log.Termination (Occurrence);
           raise Fatal_Error with "no response for command: " & Command;
         end;
       end loop;
@@ -272,7 +280,7 @@ package body Siril_Interface is
     raise;
   when Occurrence: others =>
     Log.Termination (Occurrence);
-    raise Fatal_Error;
+    raise Fatal_Error with "command: " & Command;
   end Execute;
 
 

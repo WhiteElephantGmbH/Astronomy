@@ -16,13 +16,17 @@
 pragma Style_Astronomy;
 
 with Time;
+with Units;
 
 package Fits is
 
   Undefined_Value : exception;
 
   function Read_Header (Filename : String) return Boolean;
-  
+
+  function Plate_Solution return Units.Plate_Information;
+  -- Read_Header must have been called; raises Undefined_Value if no valid solution exists.
+
   function Is_Landscape return Boolean;
   -- Read_Header must have been called
 

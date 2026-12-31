@@ -55,6 +55,9 @@ package Section is
   function Exposure_Of (Key  : String;
                         Name : String) return Exposure.Item;
 
+  function Exposures_Of (Key   : String;
+                         Names : String) return Exposure.List;
+
   function Filename_Of (Key  : String;
                         Name : String := "") return String;
 
@@ -64,11 +67,15 @@ package Section is
   function Ip_Address_For (Id  : String;
                            Key : String := Ip_Address_Key) return Network.Ip_Address;
 
-  function Port_For (Id  : String;
-                     Key : String := Port_Key) return Network.Port_Number;
+  function Port_For (Id         : String;
+                     Key        : String := Port_Key;
+                     Allow_Zero : Boolean := False) return Network.Port_Number;
 
   function Sensitivity_Of (Key  : String;
                            Name : String) return Sensitivity.Item;
+
+  function Sensitivities_Of (Key   : String;
+                             Names : String) return Sensitivity.List;
 
   function String_Of (Key  : String;
                       Name : String := "") return String;

@@ -501,7 +501,6 @@ package Database.Moon is
     Lee,
     Legendre,
     Lehmann,
-    Lenard,
     Lepaute,
     Letronne,
     Lexell,
@@ -1569,7 +1568,6 @@ package Database.Moon is
     (Crater,       -30.6574060, 319.2409660,   41.173),  -- Lee
     (Crater,       -28.9219710,  70.0192650,   78.082),  -- Legendre
     (Crater,       -39.9554730, 303.8326480,   53.848),  -- Lehmann
-    (Crater,        85.1906800, 250.3059960,   47.652),  -- Lenard
     (Crater,       -33.3005650, 326.3074650,   16.358),  -- Lepaute
     (Crater,       -10.5006420, 317.5120910,  117.587),  -- Letronne
     (Crater,       -35.7752610, 355.7349400,   63.703),  -- Lexell

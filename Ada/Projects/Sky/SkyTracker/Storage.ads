@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                           (c) 2024 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                      *
+-- *                           (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                              *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -15,50 +15,29 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Key;
-with Persistent_String;
-with Section;
+with Exposure;
+with Name;
+with Sensitivity;
+with Units;
 
-package body Remote.Parameter is
+package Storage is
 
-  package Remote_Key is new Key (Id);
+  procedure Define (Target : Name.Id);
+  
+  function Camera_Exposure return Exposure.Item;
 
-  package Persistent_Key is new Persistent_String (Remote_Key.Name);
+  function Camera_Sensitivity return Sensitivity.Item;
 
-  Key_Data : Persistent_Key.Data;
+  function Picture_Saturation return Units.Saturation;
 
-  function Actual_Key return String is
-  begin
-    if Key_Data.Item = "" then
-      Key_Data.Store (Remote_Key.New_Item);
-    end if;
-    return Key_Data.Item;
-  end Actual_Key;
+  function Picture_Tones return Units.Tones;
 
-  Ip_Address_Key : constant String := Section.Ip_Address_Key;
-  Port_Key       : constant String := Section.Port_Key;
-  Telescope_Key  : constant String := "Telescope";
+  procedure Set (Item : Exposure.Item);
 
+  procedure Set (Item : Sensitivity.Item);
 
-  procedure Define (Handle : Configuration.File_Handle) is
-  begin
-    The_Key := [Actual_Key];
-    Section.Set (Configuration.Handle_For (Handle, Id));
-    The_Telescope_Name := [Section.String_Value_Of (Telescope_Key)];
-    if Configured then
-      The_Remote_Address := Section.Ip_Address_For (Id);
-      The_Remote_Port := Section.Port_For (Id);
-    end if;
-  end Define;
+  procedure Set (Saturation : Units.Saturation);
 
+  procedure Set (Tones : Units.Tones);
 
-  procedure Defaults (Put       : access procedure (Item : String);
-                      Telescope : String) is
-  begin
-    Put (";[" & Id & "]");
-    Put (";" & Telescope_Key & "  = " & Telescope);
-    Put (";" & Ip_Address_Key & " = 217.160.64.198");
-    Put (";" & Port_Key & "       = 5000");
-  end Defaults;
-
-end Remote.Parameter;
+end Storage;

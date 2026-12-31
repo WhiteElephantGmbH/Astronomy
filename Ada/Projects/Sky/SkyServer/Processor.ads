@@ -15,35 +15,61 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Exposure;
 with Image;
+with Network;
+with Sensitivity;
 with Space;
 with Text;
 with Units;
 
 package Processor is
 
-  type Dark_Parameters is record
-    Id : Text.String;
+  type Acquisition_Parameters is record
+    Camera_Model      : Units.Known_Camera_Model;
+    Exposure_Time     : Exposure.Item;
+    Sensitivity_Value : Sensitivity.Item;
   end record;
 
   type Light_Parameters is record
-    Target       : Space.Direction;
-    Darks_Id     : Text.String;
-    Flats_Id     : Text.String;
-    Camera_Model : Units.Camera_Model;
-    Pixel_Size   : Units.Pixel_Size;
-    Focal_Length : Units.Focal_Length;
+    Target           : Space.Direction;
+    Acquisition      : Acquisition_Parameters;
+    Flats_Id         : Text.String;
+    Pixel_Size       : Units.Pixel_Size;
+    Focal_Length     : Units.Focal_Length;
+    Receiver_Address : Network.Ip_Address;
+    Receiver_Port    : Network.Port_Number;
+    Rendering        : Units.Rendering;
   end record;
 
   procedure Start;
 
-  procedure Evaluate_Darks (Filename : String);
+  function Darks_Available (Parameters     : Acquisition_Parameters;
+                            Report_Missing : Boolean := True) return Boolean;
+
+  function Flats_Available (Id             : String;
+                            Report_Missing : Boolean := True) return Boolean;
+
+  type Dark_Status is (Dark_Stopped, Dark_Accepted, Dark_Too_Bright);
+
+  type Dark_Result is record
+    Status : Dark_Status := Dark_Stopped;
+    Level  : Units.Dark_Level := 0.0;
+  end record;
+
+  function Check_First_Dark (Limit : Units.Dark_Level) return Dark_Result;
+
+  function Evaluate_Darks (Parameters : Acquisition_Parameters;
+                           Count      : Image.Number;
+                           Limit      : Units.Dark_Level) return Dark_Result;
 
   procedure Evaluate_Flats (Filename : String);
 
   procedure New_Sequence (Parameters : Light_Parameters);
 
   procedure Set (Index : Image.Number);
+
+  function Failed return Boolean;
 
   procedure Stop;
 

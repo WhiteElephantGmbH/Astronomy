@@ -20,10 +20,10 @@ with Telescope;
 package User.CDK is
 
   type Action is (Define_Catalog, Define_Target,
-                  Startup, Shutdown, Stop, Go_To, Auto_Focus, Add_Model_Point, -- Button_Action
+                  Startup, Shutdown, Stop, Go_To, Auto_Focus, -- Button_Action
                   Update, Close);
 
-  subtype Button_Action is Action range Startup .. Add_Model_Point;
+  subtype Button_Action is Action range Startup .. Auto_Focus;
 
   type Action_Handler is access procedure (The_Action : Action);
 
@@ -44,8 +44,6 @@ package User.CDK is
   procedure Signal_Goto;
 
   procedure Signal_Auto_Focus;
-
-  procedure Signal_Add_Model_Point;
 
   procedure Signal_Stop;
 

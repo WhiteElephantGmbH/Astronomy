@@ -106,7 +106,7 @@ package body User.HPS.Focuser is
       Gui.Create (Rate, Gui.Goto_Left,
                   Handler     => Decrease_Rate'unrestricted_access,
                   Button_Size => Button_Size);
-      Rate_Value := Gui.Create_Value (Rate, Minimum_Width => 20);
+      Rate_Value := Gui.Create (Rate, Minimum_Width => 20);
       Gui.Create (Rate, Gui.Goto_Right,
                   Handler     => Increase_Rate'unrestricted_access,
                   Button_Size => Button_Size);
@@ -114,7 +114,7 @@ package body User.HPS.Focuser is
       Gui.Create (Position, Gui.Arrow_Left,
                   Handler     => Move_In'unrestricted_access,
                   Button_Size => Button_Size);
-      Position_Value := Gui.Create_Value (Position, Minimum_Width => 50);
+      Position_Value := Gui.Create (Position, Minimum_Width => 50);
       Gui.Create (Position, Gui.Arrow_Right,
                   Handler     => Move_Out'unrestricted_access,
                   Button_Size => Button_Size);

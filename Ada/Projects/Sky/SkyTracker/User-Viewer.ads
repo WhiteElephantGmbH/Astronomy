@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                       (c) 2019 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
+-- *                           (c) 2026 by White Elephant GmbH, Schaffhausen, Switzerland                              *
 -- *                                               www.white-elephant.ch                                               *
 -- *                                                                                                                   *
 -- *    This program is free software; you can redistribute it and/or modify it under the terms of the GNU General     *
@@ -15,38 +15,44 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
-with Telescope;
+with Ada.Streams;
+with Exposure;
+with Sensitivity;
+with Units;
 
-package User.CDK is
+package User.Viewer is
 
-  type Action is (Define_Catalog, Define_Target,
-                  Startup, Shutdown, Stop, Go_To, Auto_Focus, -- Button_Action
-                  Update, Close);
+  procedure Define (Group : Gui.Group);
 
-  subtype Button_Action is Action range Startup .. Auto_Focus;
+  type Operation is (Disabled, Take_Flats, Take_Darks, View, Taking_Flats, Taking_Darks, Viewing);
 
-  type Action_Handler is access procedure (The_Action : Action);
+  procedure Define_Operation (Item : Operation);
+  -- Selects the displayed operation.
 
-  procedure Show (Information : Telescope.Data);
+  procedure Refresh_Calibration;
 
-  procedure Show_Target (Id : Name.Id);
+  procedure Define_Target (Target : Name.Id);
 
-  procedure Goto_Target (Id : Name.Id);
+  procedure Update (Acquisition_Enabled : Boolean;
+                    Taking_Enabled      : Boolean := False;
+                    Active_Operation    : Operation := Disabled);
 
-  procedure Execute (The_Startup_Handler     : not null access procedure;
-                     The_Action_Handler      : Action_Handler;
-                     The_Termination_Handler : not null access procedure);
+  procedure Set (Tones : Units.Tones);
 
-  procedure Signal_Define_Target;
+  procedure Set (Saturation : Units.Saturation);
 
-  procedure Signal_Startup;
+  procedure Set (Item : Exposure.Item);
 
-  procedure Signal_Goto;
+  procedure Set (Item : Sensitivity.Item);
 
-  procedure Signal_Auto_Focus;
+  procedure Show (Telescope_Model : Units.Telescope_Model);
 
-  procedure Signal_Stop;
+  procedure Show (Camera_Model : Units.Camera_Model);
 
-  procedure Signal_Shutdown;
+  procedure Show (Lens_Multiplier : Units.Lens_Multiplier);
 
-end User.CDK;
+  procedure Show_Picture (Data      : Ada.Streams.Stream_Element_Array;
+                          Sequence  : Units.Sequence_Number;
+                          Processed : Boolean);
+
+end User.Viewer;

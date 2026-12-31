@@ -19,13 +19,9 @@ with Angle;
 with Astap;
 with Earth;
 with Exif;
-with Name;
 with Space;
 with Time;
 with Units;
-with Exposure;
-with Sensitivity;
-private with Network;
 private with Traces;
 
 package Picture is
@@ -70,65 +66,12 @@ package Picture is
   -- PRECONDITION: The site must be defined (persistent type in package Site) or the camera must provide the location.
   -- returns the center of the picture in alt/az coordinates.
 
-  procedure Start_Taking_Darks (Target           : Name.Id;
-                                Target_Direction : Space.Direction);
-
-  function Taking_Next_Dark_Was_Last return Boolean;
-
-  procedure Start_Taking_Flats;
-
-  function Taking_Next_Flat_Was_Last return Boolean;
-
-  procedure Start_Taking_Lights (Target           : Name.Id;
-                                 Target_Direction : Space.Direction);
-
-  procedure Take_Next_Light;
-
-  procedure Stop_Taking;
-
-  function Taking_Exposure return Exposure.Item;
-
-  function Taking_Sensitivity return Sensitivity.Item;
-
-  function Processing_Enabled return Boolean;
-
-  Processor_Not_Connected : exception;
-
-  procedure Define_Lights_Simulation (Id : Name.Id);
-
-  procedure Define_Darks_Simulation;
-
-  procedure Define_Flats_Simulation;
-
-  function Is_Simulated return Boolean;
-
-  function Simulated_Filename return String;
-
 private
 
   Id : constant String := "Picture";
 
   package Log is new Traces (Id);
 
-  subtype Picture_Count is Units.Picture_Number range 1 .. 99;
-
-  Processing_Is_Enabled : Boolean := False;
-  The_Processor_Address : Network.Ip_Address;
-  The_Processor_Port    : Network.Port_Number;
-  The_Number_Of_Darks   : Picture_Count;
-  The_Number_Of_Flats   : Picture_Count;
-  The_Flats_Exposure    : Exposure.Item;
-  The_Flats_Sensitivity : Sensitivity.Item;
-  The_Exposure          : Exposure.Item;
-  The_Sensitivity       : Sensitivity.Item;
-
   procedure Define (Default_Name : String);
-
-  type Simulation is (None, Darks, Flats, M13, M15, M27, M57, M103, NGC_6992, NGC_7331);
-
-  subtype Simulation_Target is Simulation range M13 .. Simulation'last;
-
-  The_Simulation   : Simulation := None;
-  Simulation_Index : Positive := 1;
 
 end Picture;

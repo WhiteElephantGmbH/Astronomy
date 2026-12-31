@@ -15,6 +15,7 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition.Parameter;
 with Ada.Text_IO;
 with Alignment.Parameter;
 with Application;
@@ -34,6 +35,7 @@ with Stellarium.Parameter;
 with Sun.Parameter;
 with Ten_Micron.Parameter;
 with Time_Client.Parameter;
+with Units;
 with User;
 
 package body Parameter is
@@ -77,6 +79,8 @@ package body Parameter is
       Put ("");
       Picture.Parameter.Defaults (Put'access);
       Put ("");
+      Acquisition.Parameter.Defaults (Put'access, Units.Canon_Eos_6D);
+      Put ("");
       Alignment.Parameter.Defaults (Put'access);
       Put ("");
       Satellite.Parameter.Defaults (Put'access);
@@ -109,6 +113,7 @@ package body Parameter is
         User.Show_Error;
       end;
       Picture.Parameter.Define (Handle);
+      Acquisition.Parameter.Define (Handle);
       Alignment.Parameter.Define (Handle);
       Satellite.Parameter.Define (Handle);
       Stellarium.Parameter.Define (Handle);

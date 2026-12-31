@@ -832,8 +832,8 @@ package body Camera.Canon is
       end select;
     end loop;
   exception
-  when Occurrance: others =>
-    Log.Termination (Occurrance);
+  when Occurrence: others =>
+    Log.Termination (Occurrence);
     Disconnect;
   end Control;
 

@@ -27,11 +27,15 @@ package Siril_Interface is
 
   procedure Open (Progress : Progress_Handler := null);
 
-  procedure Execute (Command : String);
+  procedure Execute (Command     : String;
+                     Log_Handler : access procedure (Message : String) := null);
+  -- The optional handler receives the log messages of this command.
 
   procedure Close;
 
   procedure Abort_And_Close;
+
+  function Has_Open_Session return Boolean;
 
   Aborted              : exception;
   Fatal_Error          : exception;

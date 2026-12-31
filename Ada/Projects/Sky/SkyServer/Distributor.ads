@@ -15,10 +15,19 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Network;
+with Units;
+
 package Distributor is
 
-  procedure Send_Jpeg (Filename : String);
+  procedure Define_Receiver (Address  : Network.Ip_Address;
+                             Port     : Network.Port_Number;
+                             Sequence : Units.Sequence_Number);
 
-  procedure Send_Fits (Filename : String);
+  procedure Send_Plate (Index       : Units.Picture_Number;
+                        Information : Units.Plate_Information);
+
+  procedure Send_Jpeg (Filename  : String;
+                       Processed : Boolean);
 
 end Distributor;

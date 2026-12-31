@@ -15,22 +15,23 @@
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
+with Acquisition.Parameter;
 with Ada.Real_Time;
 with Astro;
 with Camera;
 with Clock;
-with File;
 with Focus;
 with Focuser.HPS;
 with Focuser_Client;
 with Input;
 with Picture;
-with Remote;
+with Sky.Data;
 with Stellarium;
 with Sun;
 with Targets;
 with Traces;
 with User.HPS;
+with User.Viewer;
 with Weather;
 
 package body Telescope is
@@ -56,6 +57,8 @@ package body Telescope is
     entry Take_Darks;
 
     entry Take_Flats;
+
+    entry End_Taking;
 
     entry Park;
 
@@ -100,7 +103,10 @@ package body Telescope is
   begin
     Camera.Start;
     if Focuser_Client.Server_Exists then
-      Focus.Start (Focuser.HPS.New_Device, Ten_Micron.Is_Simulation_Mode);
+      Focus.Start (Focuser.HPS.New_Device, Units.Is_Simulation);
+    end if;
+    if Acquisition.Enabled then
+      Acquisition.Start;
     end if;
     Input.Open (Execute'access);
     Signal_Information_Update := Update_Handler;
@@ -142,6 +148,12 @@ package body Telescope is
   begin
     Control.Take_Flats;
   end Take_Flats;
+
+
+  procedure End_Taking is
+  begin
+    Control.End_Taking;
+  end End_Taking;
 
 
   procedure Prepare_Tle is
@@ -262,15 +274,30 @@ package body Telescope is
 
     Time_Update_Interval : constant RT.Time_Span := RT.Minutes(10);
 
-    The_Mode : Operation_Mode := Normal;
+    subtype Mount_Mode is Operation_Mode range Normal .. Building_Pointing_Model;
 
-    type Phase is (First_Capture, Solving, Centering, First_Take, Capture, Taking);
+    The_Mode : Mount_Mode := Normal;
+
+    type Phase is (Capture, Taking, Solving);
 
     The_Phase : Phase;
 
     Processing_Is_Enabled : Boolean := False;
 
     The_Information : Ten_Micron.Information;
+
+    type Acquisition_Context is record
+      Target : Name.Id := Name.No_Id;
+      Model  : Units.Camera_Model := Units.Unknown_Camera;
+      Optics : Units.Telescope_Model := Units.Unknown;
+      Lens   : Units.Lens_Multiplier := 1.0;
+    end record;
+
+    The_Acquisition_Context : Acquisition_Context;
+    The_Goto_Target         : Name.Id := Name.No_Id;
+    The_Goto_Get_Direction  : Get_Space_Access := null;
+
+    Centering_Started : Boolean := False;
 
     The_Picture_Direction : Space.Direction;
     The_Picture_Lmst      : Time.Value;
@@ -285,7 +312,18 @@ package body Telescope is
     The_Next_Update_Time : RT.Time := RT.Clock;
 
 
+    function Tracked_Target_Direction return Space.Direction is
+    begin
+      if The_Goto_Get_Direction = null then
+        return Space.Unknown_Direction;
+      end if;
+      return The_Goto_Get_Direction (The_Goto_Target, Time.Universal);
+    end Tracked_Target_Direction;
+
+
     function Target_Is_Sun return Boolean is (Name.Is_Sun (Next_Id));
+
+    function Is_Taking return Boolean is (Acquisition.Active);
 
 
     function Sun_Not_In_Limit_Distance return Boolean is
@@ -397,6 +435,17 @@ package body Telescope is
     end Show_Error_And_Stop;
 
 
+    procedure Reset_Model is
+    begin
+      if The_Mode = Building_Pointing_Model then
+        if Picture.Exists then
+          Picture.Delete;
+        end if;
+        The_Mode := Normal;
+      end if;
+    end Reset_Model;
+
+
     function Defined_Camera return Boolean is
     begin
       if Targets.Defined_Camera then
@@ -414,11 +463,6 @@ package body Telescope is
 
     function Solve_Picture return Boolean is
     begin
-      if Picture.Is_Simulated then
-        Log.Warning ("solve simulated picture: " & Picture.Simulated_Filename);
-        File.Copy (Picture.Simulated_Filename, Picture.Filename);
-        Time.Wait (0.3);
-      end if;
       if not Picture.Solve (Actual_Target_Direction) then
         Log.Warning ("solve picture not started");
         return False;
@@ -455,201 +499,159 @@ package body Telescope is
     end Set_Sideral_Rates;
 
 
-    procedure Error_Processor_Not_Connected is
-    begin
-      Picture.Stop_Taking;
-      Show_Error_And_Stop ("Picture processor not connected.");
-    end Error_Processor_Not_Connected;
+    procedure Handle_Centering is
+
+      use type Acquisition.Operation_State;
+      use type Name.Id;
+      use type Angle.Value;
+      use type Angle.Signed;
+
+      function Apparent_Of (Item : Space.Direction) return Space.Direction is
+        Ra  : Angle.Degrees := +Space.Ra_Of (Item);
+        Dec : Angle.Degrees := +(Angle.Signed'(+Space.Dec_Of (Item)));
+      begin
+        Sky.Data.Apparent (Ra, Dec);
+        return Space.Direction_Of (Ra => Ra, Dec => Dec);
+      end Apparent_Of;
 
 
-    procedure Error_Not_Solved is
-    begin
-      Show_Error_And_Stop ("Picture not solved.");
-    end Error_Not_Solved;
+      procedure Start_Centering is
+        Item : Acquisition.Centering_Request;
+      begin
+        Acquisition.Take_Centering (Item);
+        if not Space.Direction_Is_Known (Item.Desired) then
+          return;
+        end if;
+        if Item.Target /= The_Goto_Target then
+          Log.Warning ("Centering target no longer tracked");
+          Acquisition.Centered;
+          return;
+        end if;
+        declare
+          Measured : constant Space.Direction := Apparent_Of (Item.Measured);
+          Desired  : constant Space.Direction := Apparent_Of (Item.Desired);
+        begin
+          Log.Write ("Centering synch to " & Space.Image_Of (Measured));
+          Ten_Micron.Synch_To (Measured);
+          Log.Write ("Centering slew to " & Space.Image_Of (Desired));
+          Ten_Micron.Slew_To (Desired);
+          Centering_Started := True;
+        end;
+      end Start_Centering;
+
+    begin -- Handle_Centering
+      if Acquisition.Actual.State /= Acquisition.Centering then
+        Centering_Started := False;
+      elsif The_Information.Status = Tracking then
+        if Centering_Started then
+          Centering_Started := False;
+          Log.Write ("Centering complete");
+          Acquisition.Centered;
+        else
+          Start_Centering;
+        end if;
+      end if;
+    end Handle_Centering;
 
 
     procedure Update_Handling is
 
-      procedure Update_Camera_At_Selection is
+      procedure Update_View_Availability is
         use type Angle.Value;
+        use type Units.Telescope_Model;
       begin
-        if Camera.Available then
-          Processing_Is_Enabled := Picture.Processing_Enabled and then
-                                   Space.Angle_Between (Targets.Stellarium_Direction, The_Information.Direction,
-                                                        Smaller_Than => +Angle.One_Minute);
-        else
-          Processing_Is_Enabled := False;
+        Processing_Is_Enabled := False;
+        if The_Mode = Normal and then Acquisition.Enabled and then Camera.Available and then
+          Name.Is_Known (The_Goto_Target) and then Stellarium.Has_Remote_Control
+        then
+          declare
+            Direction : constant Space.Direction := Tracked_Target_Direction;
+          begin
+            if Space.Direction_Is_Known (Direction) and then
+               Space.Direction_Is_Known (The_Information.Direction) and then
+               Space.Angle_Between (Direction, The_Information.Direction, Smaller_Than => +Angle.One_Minute)
+            then
+              declare
+                Context : constant Acquisition_Context := (Target => The_Goto_Target,
+                                                           Model  => Camera.Actual_Model,
+                                                           Optics => Stellarium.Telescope_Model,
+                                                           Lens   => Stellarium.Lens_Multiplier);
+              begin
+                if Context.Optics /= Units.Unknown and then Acquisition.Parameter.Is_Configured (Context.Model) then
+                  if Context /= The_Acquisition_Context then
+                    User.Viewer.Define_Target (Context.Target);
+                    The_Acquisition_Context := Context;
+                  end if;
+                  Processing_Is_Enabled := True;
+                end if;
+              end;
+            end if;
+          end;
         end if;
-      end Update_Camera_At_Selection;
+      exception
+      when Stellarium.Operation_Failed =>
+        Processing_Is_Enabled := False;
+      end Update_View_Availability;
 
 
       procedure Check_Camera_Error is
         use type Camera.Status;
       begin
-        if Camera.Actual_Information.State = Camera.Failed then
+        if The_Mode = Building_Pointing_Model and then Camera.Actual_Information.State = Camera.Failed then
           Show_Error_And_Stop (Camera.Error_Message);
         end if;
       end Check_Camera_Error;
 
 
-      procedure Cleanup is
-      begin
-        Picture.Stop_Taking;
-        if Picture.Exists then
-          Picture.Delete;
-        end if;
-        The_Mode := Normal;
-      end Cleanup;
-
       use type Camera.Status;
 
     begin -- Update_Handling
-      Targets.Detect_Camera_First_Time;
+      if not Is_Taking then
+        Targets.Detect_Camera_First_Time;
+      end if;
       Get_Information;
+      if not Is_Taking and then The_Information.Status /= Tracking then
+        Processing_Is_Enabled := False;
+      end if;
+      Acquisition.Update_Mount
+        (case The_Information.Status is
+         when Tracking => Acquisition.Tracking,
+         when Stopped | Disconnected | Parked | Parking | Outside | Inhibited | Error_State => Acquisition.Unavailable,
+         when others => Acquisition.Busy);
+      Handle_Centering;
       Update_Time_Delta;
       case The_Information.Status is
       when Positioned =>
         Update_Time_And_Weather_Data;
       when Tracking =>
-        Update_Camera_At_Selection;
-        case The_Mode is
-        when Acquiring =>
-          case The_Phase is
-          when First_Capture =>
-            Ten_Micron.Start_Capturing;
-            Camera.Capture (Picture.Filename);
-            The_Phase := Solving;
-          when First_Take =>
-            begin
-              Picture.Start_Taking_Lights (Next_Id, Actual_Target_Direction);
+        if not Is_Taking then
+          Update_View_Availability;
+          case The_Mode is
+          when Building_Pointing_Model =>
+            if The_Phase = Capture then
               Ten_Micron.Start_Capturing;
-              Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
+              Camera.Capture (Picture.Filename);
               The_Phase := Taking;
-            exception
-            when Picture.Processor_Not_Connected =>
-              Error_Processor_Not_Connected;
-            end;
-          when Capture =>
-            Ten_Micron.Start_Capturing;
-            Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
-            The_Phase := Taking;
-          when others =>
-            null;
+            end if;
+          when Normal =>
+            if not Units.Is_Simulation and then Target_Is_Sun and then not Sun_Not_In_Limit_Distance then
+              User.Perform_Goto;
+            end if;
           end case;
-        when Building_Pointing_Model =>
-          case The_Phase is
-          when Capture =>
-            Ten_Micron.Start_Capturing;
-            Camera.Capture (Picture.Filename);
-            The_Phase := Taking;
-          when others =>
-            null;
-          end case;
-        when Taking_Darks | Taking_Flats =>
-          case The_Phase is
-          when Capture =>
-            Ten_Micron.Start_Capturing;
-            Camera.Capture (Picture.Filename, Picture.Taking_Exposure, Picture.Taking_Sensitivity);
-            The_Phase := Taking;
-          when others =>
-            null;
-          end case;
-        when others =>
-          if not Ten_Micron.Is_Simulation_Mode and then Target_Is_Sun and then not Sun_Not_In_Limit_Distance then
-            User.Perform_Goto;
-          end if;
-        end case;
+        end if;
         Check_Camera_Error;
       when Capturing =>
-        case The_Mode is
-        when Acquiring =>
-          case The_Phase is
-          when Solving =>
-            if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists and then Solve_Picture then
-              Ten_Micron.Start_Solving;
-              The_Phase := Centering;
-            else
-              Check_Camera_Error;
-            end if;
-          when Taking =>
-            if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
-              Ten_Micron.End_Capturing;
-              begin
-                Picture.Take_Next_Light;
-                The_Phase := Capture;
-              exception
-              when Picture.Processor_Not_Connected =>
-                Error_Processor_Not_Connected;
-              end;
-            else
-              Check_Camera_Error;
-            end if;
-          when others =>
-            null;
-          end case;
-        when Taking_Darks =>
-          if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
-            Ten_Micron.End_Capturing;
-            begin
-              if Picture.Taking_Next_Dark_Was_Last then
-                User.Perform_Stop;
-              else
-                The_Phase := Capture;
-              end if;
-            exception
-            when Picture.Processor_Not_Connected =>
-              Error_Processor_Not_Connected;
-            end;
-          else
-            Check_Camera_Error;
-          end if;
-        when Taking_Flats =>
-          if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists then
-            Ten_Micron.End_Capturing;
-            begin
-              if Picture.Taking_Next_Flat_Was_Last then
-                User.Perform_Stop;
-              else
-                The_Phase := Capture;
-              end if;
-            exception
-            when Picture.Processor_Not_Connected =>
-              Error_Processor_Not_Connected;
-            end;
-          else
-            Check_Camera_Error;
-          end if;
-        when Building_Pointing_Model =>
+        -- Legacy pointing model capture. Acquisition does not change the mount state.
+        if The_Mode = Building_Pointing_Model then
           if Camera.Actual_Information.State = Camera.Idle and then Picture.Exists and then Solve_Picture then
             Ten_Micron.Start_Solving;
             The_Phase := Solving;
           else
             Check_Camera_Error;
           end if;
-        when others =>
-          null;
-        end case;
+        end if;
       when Solving =>
         case The_Mode is
-        when Acquiring =>
-          begin
-            if Picture.Solved then
-              Ten_Micron.End_Solving;
-              Picture.Evaluate (Center => The_Picture_Direction,
-                                Lmst   => The_Picture_Lmst);
-              Stellarium.Set_Camera_Rotation (Picture.Rotation);
-              Set_Sideral_Rates;
-              Ten_Micron.Synch_To (The_Picture_Direction);
-              The_Picture_Direction := Space.Unknown_Direction;
-
-              Ten_Micron.Slew_To (Actual_Target_Direction, Target_Kind);
-              The_Phase := First_Take;
-            end if;
-          exception
-          when Picture.Not_Solved =>
-            Ten_Micron.End_Solving;
-            Error_Not_Solved;
-          end;
         when Building_Pointing_Model =>
           begin
             if Picture.Solved then
@@ -693,12 +695,12 @@ package body Telescope is
           Focus.Stop;
         end if;
       when Stopped =>
-        Cleanup;
+        Reset_Model;
         Update_Time_And_Weather_Data;
       when Waiting =>
         Update_Time_And_Weather_Data;
       when Disconnected =>
-        Cleanup;
+        Reset_Model;
         Picture.Stop_Solving;
       when others =>
         null;
@@ -715,6 +717,19 @@ package body Telescope is
         Set_Sideral_Rates;
       end case;
     end Set_Tracking_Rates;
+
+    procedure Begin_Taking (Item : Acquisition.Taking_Mode) is
+      use type Name.Id;
+      use type Units.Camera_Model;
+    begin
+      if The_Mode = Normal and then not Is_Taking and then The_Information.Status = Tracking and then
+        Processing_Is_Enabled and then The_Goto_Target = The_Acquisition_Context.Target and then
+        Camera.Actual_Model = The_Acquisition_Context.Model
+      then
+        Acquisition.Start_Taking (Item, The_Goto_Target, Tracked_Target_Direction);
+      end if;
+    end Begin_Taking;
+
 
     procedure Goto_Next_Model_Star is
     begin
@@ -746,29 +761,26 @@ package body Telescope is
           end Align;
         or
           accept Go_To do
+            if Is_Taking then
+              Acquisition.End_Taking;
+            end if;
+            Processing_Is_Enabled := False;
             case The_Mode is
             when Normal =>
+              The_Goto_Target := Next_Id;
+              The_Goto_Get_Direction := Next_Get_Direction;
               Set_Tracking_Rates;
               Ten_Micron.Slew_To (Actual_Target_Direction, Target_Kind);
-              if Name.Is_Known (Next_Id) then
-                case Name.Kind_Of (Next_Id) is
-                when Name.Axis_Position =>
-                  Remote.Define (Target => "");
-                when others =>
-                  Remote.Define (Target => Name.Image_Of (Next_Id));
-                end case;
-              else
-                Remote.Define (Target => "");
-              end if;
             when Building_Pointing_Model =>
               Goto_Next_Model_Star;
-            when others =>
-              null;
             end case;
           end Go_To;
         or
           accept Start_New_Model do
-            if Defined_Camera then
+            if not Is_Taking and then Defined_Camera then
+              The_Goto_Target := Name.No_Id;
+              The_Goto_Get_Direction := null;
+              Processing_Is_Enabled := False;
               The_Mode := Building_Pointing_Model;
               Alignment.Clear;
               Goto_Next_Model_Star;
@@ -776,76 +788,67 @@ package body Telescope is
           end Start_New_Model;
         or
           accept View do
-            if Defined_Camera then
-              The_Mode := Acquiring;
-              The_Phase := First_Capture;
-              Picture.Define_Lights_Simulation (Next_Id);
-            end if;
+            Begin_Taking (Acquisition.Lights);
           end View;
         or
           accept Take_Darks do
-            if Defined_Camera then
-              begin
-                Picture.Start_Taking_Darks (Next_Id, Actual_Target_Direction);
-                The_Mode := Taking_Darks;
-                The_Phase := Capture;
-                Picture.Define_Darks_Simulation;
-              exception
-              when Picture.Processor_Not_Connected =>
-                Error_Processor_Not_Connected;
-              end;
-            end if;
+            Begin_Taking (Acquisition.Darks);
           end Take_Darks;
         or
           accept Take_Flats do
-            if Defined_Camera then
-              begin
-                Picture.Start_Taking_Flats;
-                The_Mode := Taking_Flats;
-                The_Phase := Capture;
-                Picture.Define_Flats_Simulation;
-              exception
-              when Picture.Processor_Not_Connected =>
-                Error_Processor_Not_Connected;
-              end;
-            end if;
+            Begin_Taking (Acquisition.Flats);
           end Take_Flats;
+        or
+          accept End_Taking do
+            Acquisition.End_Taking;
+          end End_Taking;
         or
           accept Prepare_Tle do
             Ten_Micron.Load_Tle (Name.Object_Of (Next_Id));
           end Prepare_Tle;
         or
           accept Park do
-            Remote.Define (Target => "");
+            The_Goto_Target := Name.No_Id;
+            The_Goto_Get_Direction := null;
+            Processing_Is_Enabled := False;
+            Acquisition.End_Taking;
             Set_Sideral_Rates;
             Ten_Micron.Park;
           end Park;
         or
           accept Start_Auto_Focus do
-            Set_Sideral_Rates;
-            Ten_Micron.Start_Focusing;
-            Focus.Evaluate;
+            if not Is_Taking then
+              Set_Sideral_Rates;
+              Ten_Micron.Start_Focusing;
+              Focus.Evaluate;
+            end if;
           end Start_Auto_Focus;
         or
           accept Stop do
-            Remote.Define (Target => "");
-            case The_Information.Status is
-            when Solving =>
-              Picture.Stop_Solving;
-            when Capturing =>
-              Camera.Stop;
-            when Focusing =>
-              Focus.Stop;
-            when others =>
-              null;
-            end case;
+            The_Goto_Target := Name.No_Id;
+            The_Goto_Get_Direction := null;
+            Processing_Is_Enabled := False;
+            if Is_Taking then
+              Acquisition.Request_End;
+            else
+              case The_Information.Status is
+              when Solving =>
+                Picture.Stop_Solving;
+              when Capturing =>
+                Camera.Stop;
+              when Focusing =>
+                Focus.Stop;
+              when others =>
+                null;
+              end case;
+            end if;
             Set_Sideral_Rates;
             Ten_Micron.Stop;
-            The_Mode := Normal;
-           end Stop;
+            Acquisition.End_Taking;
+            Reset_Model;
+          end Stop;
         or
           accept Unpark do
-            Remote.Define (Target => "");
             Ten_Micron.Unpark;
             Update_Time_And_Weather_Data;
           end Unpark;
@@ -880,27 +883,40 @@ package body Telescope is
           end Execute;
         or
           accept Get (The_Data : out Data) do
-            The_Data := (Status             => Telescope.State(The_Information.Status),
-                         Mode               => The_Mode,
-                         Target_Is_Sun      => Target_Is_Sun,
-                         Processing_Enabled => Processing_Is_Enabled,
-                         Has_Time_Control   => Is_Satellite and not Ten_Micron.Is_Legacy,
-                         To_Display => (Target_Direction => Actual_Target_Direction,
-                                        Actual_Direction => The_Information.Direction,
-                                        Actual_Position  => The_Information.Position,
-                                        Mount_Pier_Side  => The_Information.Pier_Side,
-                                        Moving_Speed     => The_Information.Moving_Speed,
-                                        Universal_Time   => The_Information.Date_Time,
-                                        Time_Delta       => The_Delta_Time),
-                         To_Setup => (Align_Points      => Alignment.Star_Count,
-                                      Alignment_Info    => Alignment.Info,
-                                      Picture_Direction => The_Picture_Direction));
+            declare
+              Acquisition_Info : constant Acquisition.Information := Acquisition.Actual;
+              use type Acquisition.Operation_Mode;
+              use type Name.Id;
+            begin
+              -- Compatibility mapping for the existing HPS user interface.
+              The_Data := (Status             => (if Acquisition_Info.Mode /= Acquisition.None
+                                                  and then The_Information.Status = Tracking
+                                                  then Capturing else The_Information.Status),
+                           Mode               => (case Acquisition_Info.Mode is
+                                                  when Acquisition.None   => The_Mode,
+                                                  when Acquisition.Lights => Acquiring,
+                                                  when Acquisition.Darks  => Taking_Darks,
+                                                  when Acquisition.Flats  => Taking_Flats),
+                           Target_Is_Sun      => Target_Is_Sun,
+                           Processing_Enabled => Processing_Is_Enabled and then Next_Id = The_Goto_Target,
+                           Parameters_Enabled => Processing_Is_Enabled,
+                           Has_Time_Control   => Is_Satellite and not Ten_Micron.Is_Legacy,
+                           To_Display => (Target_Direction => Actual_Target_Direction,
+                                          Actual_Direction => The_Information.Direction,
+                                          Actual_Position  => The_Information.Position,
+                                          Mount_Pier_Side  => The_Information.Pier_Side,
+                                          Moving_Speed     => The_Information.Moving_Speed,
+                                          Universal_Time   => The_Information.Date_Time,
+                                          Time_Delta       => The_Delta_Time),
+                           To_Setup => (Align_Points      => Alignment.Star_Count,
+                                        Alignment_Info    => Alignment.Info,
+                                        Picture_Direction => The_Picture_Direction));
+            end;
           end Get;
         or
           delay until Time.In_Future (0.5);
           Update_Handling;
         end select;
-        Remote.Define (Is_On_Target => The_Information.Status in Tracking | Following);
       exception
       when Item: others =>
         Log.Termination (Item);
@@ -910,6 +926,9 @@ package body Telescope is
     if Focuser_Client.Server_Exists then
       Focus.Finish;
     end if;
+    if Acquisition.Enabled then
+      Acquisition.Finish;
+    end if;
     Camera.Finish;
     Log.Write ("end");
   exception
@@ -918,6 +937,9 @@ package body Telescope is
     Input.Close;
     if Focuser_Client.Server_Exists then
       Focus.Finish;
+    end if;
+    if Acquisition.Enabled then
+      Acquisition.Finish;
     end if;
     Camera.Finish;
   end Control_Task;

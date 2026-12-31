@@ -19,6 +19,9 @@ with Text;
 
 package body Sensitivity is
 
+  Value_Separator  : constant Character := ';';
+  Values_Separator : constant Character := ',';
+
   function Default return Item is ((others => <>));
 
 
@@ -40,7 +43,7 @@ package body Sensitivity is
 
 
   function Value (Image : String) return Item is
-    Items : constant Text.Strings := Text.Strings_Of (Image, Separator => ',');
+    Items : constant Text.Strings := Text.Strings_Of (Image, Value_Separator);
   begin
     case Items.Count is
     when 1 =>
@@ -63,7 +66,21 @@ package body Sensitivity is
       null;
     end case;
     raise Constraint_Error;
+  exception
+  when others =>
+    raise Unknown with Image;
   end Value;
+
+
+  function Values (Images : String) return List is
+    Image_List : constant Text.Strings := Text.Strings_Of (Images, Values_Separator);
+    The_List   : List(1 .. Image_List.Count);
+  begin
+    for Index in The_List'range loop
+      The_List(Index) := Value (Image_List(Index));
+    end loop;
+    return The_List;
+  end Values;
 
 
   function Is_Default (The_Item : Item) return Boolean is (The_Item.Kind = Is_Default);
@@ -100,11 +117,13 @@ package body Sensitivity is
     when Is_Iso =>
       S.Put (Text.Trimmed (V.Value'image));
     when Is_Gain_And_Offset =>
-      S.Put ("[" & Text.Trimmed (V.Value'image) & ", " & Text.Trimmed (V.With_Offset'image) & "]");
+      S.Put ("[" & Text.Trimmed (V.Value'image) & Value_Separator & ' ' & Text.Trimmed (V.With_Offset'image) & "]");
     end case;
   exception
   when others =>
     null;
   end Put_Image;
+
+  pragma Assert (Value_Separator /= Values_Separator);
 
 end Sensitivity;
