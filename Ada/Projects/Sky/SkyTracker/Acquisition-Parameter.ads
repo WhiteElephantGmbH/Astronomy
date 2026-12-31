@@ -23,7 +23,8 @@ package Acquisition.Parameter is
 
   procedure Define (Handle : Configuration.File_Handle);
 
-  procedure Defaults (Put : access procedure (Item : String));
+  procedure Defaults (Put    : access procedure (Item : String);
+                      Camera : Units.Known_Camera_Model);
 
   function Processor_Address return Network.Ip_Address;
 

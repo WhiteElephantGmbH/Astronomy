@@ -43,6 +43,7 @@ with Telescope;
 with Text;
 with Time;
 with Traces;
+with Units;
 
 package body Parameter is
 
@@ -140,7 +141,7 @@ package body Parameter is
       Put ("");
       Picture.Parameter.Defaults (Put'access);
       Put ("");
-      Acquisition.Parameter.Defaults (Put'access);
+      Acquisition.Parameter.Defaults (Put'access, Units.Canon_Eos_6D);
       Put ("");
       Satellite.Parameter.Defaults (Put'access);
       Put ("");

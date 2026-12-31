@@ -35,6 +35,7 @@ with Stellarium.Parameter;
 with Sun.Parameter;
 with Ten_Micron.Parameter;
 with Time_Client.Parameter;
+with Units;
 with User;
 
 package body Parameter is
@@ -78,7 +79,7 @@ package body Parameter is
       Put ("");
       Picture.Parameter.Defaults (Put'access);
       Put ("");
-      Acquisition.Parameter.Defaults (Put'access);
+      Acquisition.Parameter.Defaults (Put'access, Units.Canon_Eos_6D);
       Put ("");
       Alignment.Parameter.Defaults (Put'access);
       Put ("");

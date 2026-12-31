@@ -34,6 +34,7 @@ with Satellite.Parameter;
 with Stellarium.Parameter;
 with Sun.Parameter;
 with Ten_Micron.Parameter;
+with Units;
 
 package body Parameter is
 
@@ -70,7 +71,7 @@ package body Parameter is
       Put ("");
       Picture.Parameter.Defaults (Put'access);
       Put ("");
-      Acquisition.Parameter.Defaults (Put'access);
+      Acquisition.Parameter.Defaults (Put'access, Units.QHY268C);
       Put ("");
       Alignment.Parameter.Defaults (Put'access);
       Put ("");

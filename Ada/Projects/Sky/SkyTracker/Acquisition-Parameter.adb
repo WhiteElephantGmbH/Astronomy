@@ -139,7 +139,8 @@ package body Acquisition.Parameter is
   end Define;
 
 
-  procedure Defaults (Put : access procedure (Item : String)) is
+  procedure Defaults (Put    : access procedure (Item : String);
+                      Camera : Units.Known_Camera_Model) is
   begin
     Put ("[" & Id & "]");
     Put (Ip_Address_Key & "      = Localhost");
@@ -149,12 +150,21 @@ package body Acquisition.Parameter is
     Put (Flats_Count_Key & "     = 30");
     Put (Centering_Limit_Key & " = 0""");
     Put ("");
-    Put ("[" & Units.Image_Of (Units.Canon_Eos_6D) & "]");
-    Put (Exposure_Times_Key & "    = 10, 30, 60.0");
-    Put (Sensitivities_Key & "     = 800, 1600, 6400");
-    Put (Dark_Limit_Key & "        = 0.05");
-    Put (Flats_Exposure_Key & "    = 1/15");
-    Put (Flats_Sensitivity_Key & " = 1600");
+    Put ("[" & Units.Image_Of (Camera) & "]");
+    case Camera is
+    when Units.Canon_Model =>
+      Put (Exposure_Times_Key & "    = 1/1000, 1/100, 1/10, 1, 10, 30, 60.0");
+      Put (Sensitivities_Key & "     = 100, 400, 800, 1600, 6400");
+      Put (Dark_Limit_Key & "        = 0.05");
+      Put (Flats_Exposure_Key & "    = 1/15");
+      Put (Flats_Sensitivity_Key & " = 1600");
+    when Units.QHY_Model =>
+      Put (Exposure_Times_Key & "    = 0.001, 0.01, 0.1, 1.0, 10.0, 30.0, 60.0, 120.0, 240.0");
+      Put (Sensitivities_Key & "     = [0; 30], [26; 30], [60; 30]");
+      Put (Dark_Limit_Key & "        = 0.05");
+      Put (Flats_Exposure_Key & "    = 0.01");
+      Put (Flats_Sensitivity_Key & " = [26; 30]");
+    end case;
   end Defaults;
 
 end Acquisition.Parameter;
