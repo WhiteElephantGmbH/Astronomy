@@ -4073,20 +4073,51 @@ package body Gui is
     Text_Attribute    : constant Win32.DWORD := 36;
     Default_Color     : constant Gdi_Color := 16#FFFF_FFFF#;
 
-    procedure Set_Color (Attribute : Win32.DWORD;
-                         Value     : Gdi_Color) is
+    function Set_Color (Attribute : Win32.DWORD;
+                        Value     : Gdi_Color) return Win32.LONG is
       Actual_Color : aliased constant Gdi_Color := (if The_Color_Mode = Astronomy then Value else Default_Color);
-      Unused       : Win32.LONG with Unreferenced;
     begin
-      -- Older Windows versions do not support these optional attributes.
-      Unused := Dwm_Set_Window_Attribute (Hwnd, Attribute, Actual_Color'address,
-                                         Win32.DWORD(Actual_Color'size / System.Storage_Unit));
+      return Dwm_Set_Window_Attribute (Hwnd, Attribute, Actual_Color'address,
+                                       Win32.DWORD(Actual_Color'size / System.Storage_Unit));
     end Set_Color;
 
+    procedure Set_Dark_Title_Bar is
+      Dark_Mode_Attribute        : constant Win32.DWORD := 20;
+      Legacy_Dark_Mode_Attribute : constant Win32.DWORD := 19;
+      Dark_Mode : aliased constant Win32.BOOL := (if The_Color_Mode = Astronomy then Win32.TRUE else Win32.FALSE);
+      Size      : constant Win32.DWORD := Win32.DWORD(Dark_Mode'size / System.Storage_Unit);
+      Result    : Win32.LONG;
+      use type Win32.LONG;
+      use type Win32.BOOL;
+    begin
+      -- Windows 10 fallback.
+      Result := Dwm_Set_Window_Attribute (Hwnd, Dark_Mode_Attribute, Dark_Mode'address, Size);
+      if Result /= 0 then
+        Result := Dwm_Set_Window_Attribute (Hwnd, Legacy_Dark_Mode_Attribute, Dark_Mode'address, Size);
+      end if;
+      if Result = 0 and then Win32.Winuser.IsWindowVisible (Hwnd) /= Win32.FALSE
+        and then Win32.Winuser.IsIconic (Hwnd) = Win32.FALSE
+      then
+        declare
+          use type Win32.Windef.HWND;
+          Active : constant Boolean := Win32.Winuser.GetForegroundWindow = Hwnd;
+        begin
+          -- Refresh the caption without changing the actual activation.
+          Send_Message (Hwnd, Wm_Nc_Activate, (if Active then 0 else 1), 0);
+          Send_Message (Hwnd, Wm_Nc_Activate, (if Active then 1 else 0), 0);
+        end;
+      end if;
+    end Set_Dark_Title_Bar;
+
+    Unused : Win32.LONG with Unreferenced;
+    use type Win32.LONG;
   begin
-    Set_Color (Border_Attribute, Border_Color);
-    Set_Color (Caption_Attribute, Background_Color);
-    Set_Color (Text_Attribute, Text_Color);
+    Unused := Set_Color (Border_Attribute, Border_Color);
+    if Set_Color (Caption_Attribute, Background_Color) = 0 then
+      Unused := Set_Color (Text_Attribute, Text_Color);
+    else
+      Set_Dark_Title_Bar;
+    end if;
   end Set_Window_Colors;
 
 
