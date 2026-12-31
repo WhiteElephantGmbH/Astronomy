@@ -154,25 +154,37 @@ package body Feeder is
 
 
   procedure Check (Result : AWS.Response.Data) is
-    Status : constant AWS.Messages.Status_Code := AWS.Response.Status_Code (Result);
+    Status   : constant AWS.Messages.Status_Code := AWS.Response.Status_Code (Result);
+    Response : constant String := AWS.Response.Message_Body (Result);
   begin
-    if Status in AWS.Messages.S409 and then AWS.Response.Message_Body (Result) =  Response_No_Master_Dark then
+    if Status in AWS.Messages.S409 and then Response = Response_No_Master_Dark then
       Log.Warning (Response_No_Master_Dark);
       raise Darks_Not_Available;
-    elsif Status in AWS.Messages.S409 and then AWS.Response.Message_Body (Result) = Response_No_Master_Flat then
+    elsif Status in AWS.Messages.S409 and then Response = Response_No_Master_Flat then
       Log.Warning (Response_No_Master_Flat);
       raise Flats_Not_Available;
-    elsif Status in AWS.Messages.S409 and then
-      AWS.Response.Message_Body (Result) = Url_Names.Response_Camera_Not_Covered
-    then
+    elsif Status in AWS.Messages.S409 and then Response = Url_Names.Response_Camera_Not_Covered then
       Log.Warning (Url_Names.Response_Camera_Not_Covered);
       raise Camera_Not_Covered;
     elsif not (Status in AWS.Messages.Success) then
-      Log.Error ("Status:" & Status'image);
-      if Status in AWS.Messages.S503 and then AWS.Response.Message_Body (Result) = "Picture processing failed." then
-        raise Processor_Failed;
+      if Status in AWS.Messages.S408 or else
+        (Status in AWS.Messages.S400 and then Text.Location_Of (" request error. ", Response) /= Text.Not_Found)
+      then
+        declare
+          Line_End : constant Natural := Text.Location_Of (Ascii.Lf, Response);
+          Message  : constant String := (if Line_End = Text.Not_Found then Response
+                                         else Text.Trimmed (Response(Response'first .. Line_End - 1)));
+        begin
+          Log.Error ("Status: " & Status'image & " - " & Message);
+        end;
+        raise Server_Not_Connected;
       end if;
-      raise Processor_Not_Connected;
+      Log.Error ("Status: " & Status'image & " - " & Response);
+      if Status in AWS.Messages.S503 and then Response = "Picture processing failed." then
+        raise Server_Failed;
+      else
+        raise Server_Request_Rejected;
+      end if;
     end if;
   end Check;
 
@@ -198,7 +210,7 @@ package body Feeder is
         return Darks_Required;
       else
         Log.Error ("Invalid calibration status: " & Response);
-        raise Processor_Failed;
+        raise Server_Failed;
       end if;
     end;
   end Calibration_Status;
@@ -426,7 +438,7 @@ package body Feeder is
       begin
         Check (AWS.Client.Get (Base_URL & Url_Names.Stop));
       exception
-      when Processor_Not_Connected | Processor_Failed =>
+      when Server_Not_Connected | Server_Request_Rejected | Server_Failed =>
         null;
       when Occurrence: others =>
         Log.Termination (Occurrence);

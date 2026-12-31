@@ -610,7 +610,7 @@ package body User.Viewer is
                               when Feeder.Ready          => View);
           end if;
         exception
-        when Feeder.Processor_Not_Connected | Feeder.Processor_Failed =>
+        when Feeder.Server_Not_Connected | Feeder.Server_Request_Rejected | Feeder.Server_Failed =>
           Define_Operation (Disabled);
         end;
       else

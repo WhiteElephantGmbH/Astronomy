@@ -597,10 +597,12 @@ package body Acquisition is
           exit;
         end case;
       exception
-      when Feeder.Processor_Not_Connected =>
-        Failed ("Picture processor not connected.", Abort_Rendering => True);
-      when Feeder.Processor_Failed =>
-        Failed ("Picture processing failed.", Abort_Rendering => True);
+      when Feeder.Server_Not_Connected =>
+        Failed ("SkyServer not connected.", Abort_Rendering => True);
+      when Feeder.Server_Request_Rejected =>
+        Failed ("SkyServer rejected the request.", Abort_Rendering => True);
+      when Feeder.Server_Failed =>
+        Failed ("SkyServer processing failed.", Abort_Rendering => True);
       when Feeder.Flats_Not_Available =>
         Failed (Url_Names.Response_Flat_Not_Available, Abort_Rendering => True);
       when Feeder.Darks_Not_Available =>

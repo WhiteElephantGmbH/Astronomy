@@ -42,8 +42,9 @@ package Feeder is
 
   function Taking_Next_Flat_Was_Last return Boolean;
 
-  Processor_Not_Connected : exception;
-  Processor_Failed        : exception;
+  Server_Not_Connected    : exception;
+  Server_Request_Rejected : exception;
+  Server_Failed           : exception;
   Darks_Not_Available     : exception;
   Flats_Not_Available     : exception;
   Camera_Not_Covered      : exception;

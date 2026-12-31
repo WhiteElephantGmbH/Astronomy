@@ -21,7 +21,6 @@ with Fits;
 with Renderer;
 with Siril;
 with Siril_Interface;
-with Text;
 with Traces;
 with User;
 

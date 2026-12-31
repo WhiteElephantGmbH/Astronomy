@@ -153,9 +153,9 @@ package Units is
   function Image_Of (Item : Tones) return String;
 
   type Rendering is record
-    Seq : Sequence_Number;
-    Sat : Saturation;
-    Ton : Tones;
+    Seq : Sequence_Number := 0;
+    Sat : Saturation := Default_Saturation;
+    Ton : Tones := Default_Tones;
   end record;
 
   function "&" (Left  : String;

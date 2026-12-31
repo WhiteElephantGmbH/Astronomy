@@ -115,11 +115,9 @@ package body Renderer is
 
     Update_Delay : constant Duration := 0.3; -- seconds
 
-    The_Rendering : Units.Rendering := (Sat => Units.Default_Saturation,
-                                        Ton => Units.Default_Tones,
-                                        Seq => 0);
-    Is_Receiving   : Boolean := False;
-    Is_Available   : Boolean := False;
+    The_Rendering : Units.Rendering;
+    Is_Receiving  : Boolean := False;
+    Is_Available  : Boolean := False;
 
     Has_Update      : Boolean := False;
     The_Update_Time : Rt.Time;
@@ -205,10 +203,12 @@ package body Renderer is
           Feeder.Set_Parameters (The_Rendering);
           Has_Update := False;
         exception
-        when Feeder.Processor_Not_Connected =>
-          Failed ("Picture processor not connected.");
-        when Feeder.Processor_Failed =>
-          Failed ("Picture processing failed.");
+        when Feeder.Server_Not_Connected =>
+          Failed ("SkyServer not connected.");
+        when Feeder.Server_Request_Rejected =>
+          Failed ("SkyServer rejected the request.");
+        when Feeder.Server_Failed =>
+          Failed ("SkyServer processing failed.");
         end;
       end select;
     end loop;
