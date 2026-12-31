@@ -21,6 +21,7 @@ with Database.Moon;
 with Lexicon;
 with Site;
 with Sky.Data;
+with Text;
 with Traces;
 
 package body Moon is
@@ -142,8 +143,8 @@ package body Moon is
                       B0   => B0,
                       C0   => C0);
       Log.Write ("Evaluated - Position Angle: " & Image_Of (P) &
-                          " - Liberation Longitude: " & Image_Of (L) &
-                          " - Liberation Latitude: " & Image_Of (B));
+                          " - Libration Longitude: " & Image_Of (L) &
+                          " - Libration Latitude: " & Image_Of (B));
       Mutex.Signal;
     end Evaluate;
 
@@ -174,7 +175,8 @@ package body Moon is
   procedure Define (Solar_Elevation_Range : Units.Solar_Elevation_Range) is
   begin
     The_Terminator_Zone := Solar_Elevation_Range;
-    Log.Write ("Solar elevation" & Solar_Elevation_Range.Minimum'image & " .." & Solar_Elevation_Range.Maximum'image);
+    Log.Write ("Solar elevation: " & Text.Trimmed (Solar_Elevation_Range.Minimum'image) &
+               " .. " & Text.Trimmed (Solar_Elevation_Range.Maximum'image));
   end Define;
 
 

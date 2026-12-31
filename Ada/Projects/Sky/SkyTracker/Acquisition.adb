@@ -25,6 +25,7 @@ with Renderer;
 with Set_Of;
 with Stellarium;
 with Targets;
+with Text;
 with Url_Names;
 with User;
 
@@ -351,7 +352,7 @@ package body Acquisition is
     if Renderer.Is_Current (Sequence) then
       Log.Write ("Received plate solution for light" & Index'image & ": "
                  & Space.Image_Of (Space.Direction_Of (Ra => Item.Ra, Dec => Item.Dec)));
-      Log.Write ("Received plate rotation:" & Item.Rotation'image);
+      Log.Write ("Received plate rotation: " & Text.Trimmed (Item.Rotation'image));
       Requests.Report_Plate ((Sequence, Natural(Index), Item));
     end if;
   end Received;

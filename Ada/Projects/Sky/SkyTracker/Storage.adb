@@ -124,14 +124,14 @@ package body Storage is
 
   procedure Set (Saturation : Units.Saturation)is
   begin
-    Log.Write ("Set Saturation: " & Saturation'image);
+    Log.Write ("Set Saturation: " & Units.Image_Of (Saturation));
     The_Map(The_Cursor).Picture_Saturation := Saturation;
   end Set;
 
 
   procedure Set (Tones : Units.Tones)is
   begin
-    Log.Write ("Set Tones: " & Tones'image);
+    Log.Write ("Set Tones: " & Units.Image_Of (Tones));
     The_Map(The_Cursor).Picture_Tones := Tones;
   end Set;
 

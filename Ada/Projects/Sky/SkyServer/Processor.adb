@@ -21,6 +21,7 @@ with Fits;
 with Renderer;
 with Siril;
 with Siril_Interface;
+with Text;
 with Traces;
 with User;
 
@@ -333,7 +334,7 @@ package body Processor is
     begin
       Log.Write ("FITS plate solution: " & Space.Image_Of (Space.Direction_Of (Ra  => Solution.Ra,
                                                                                Dec => Solution.Dec)));
-      Log.Write ("FITS rotation:" & Solution.Rotation'image);
+      Log.Write ("FITS rotation: " & Text.Trimmed (Solution.Rotation'image));
       Distributor.Send_Plate (Units.Picture_Number(Index), Solution);
     end;
   exception

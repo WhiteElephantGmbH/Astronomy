@@ -210,16 +210,13 @@ package body Collector is
       Log.Write ("Light - Target  : " & Space.Image_Of (The_Light_Parameters.Target));
       Log.Write ("      - Flats Id: " & The_Light_Parameters.Flats_Id.S);
       Log_Acquisition (The_Light_Parameters.Acquisition);
-      Log.Write ("      - Pixel Size  :"  & The_Light_Parameters.Pixel_Size'image);
-      Log.Write ("      - Focal Length:"  & The_Light_Parameters.Focal_Length'image);
-      Log.Write ("      - Receiver Address: " & Peer_Address);
-      Log.Write ("      - Receiver Port   :"  & The_Light_Parameters.Receiver_Port'image);
-      Log.Write ("      - Sequence        :"  & The_Light_Parameters.Rendering.Seq'image);
-      Log.Write ("      - Tones.Shadows   :"  & The_Light_Parameters.Rendering.Ton.Shadows'image);
-      Log.Write ("      - Tones.Midtones  :"  & The_Light_Parameters.Rendering.Ton.Midtones'image);
-      Log.Write ("      - Tones.Highlights:"  & The_Light_Parameters.Rendering.Ton.Highlights'image);
-      Log.Write ("      - Saturation.Amount    :"  & The_Light_Parameters.Rendering.Sat.Amount'image);
-      Log.Write ("      - Saturation.Multiplier:"  & The_Light_Parameters.Rendering.Sat.Multiplier'image);
+      Log.Write ("      - Pixel Size   :"  & The_Light_Parameters.Pixel_Size'image);
+      Log.Write ("      - Focal Length :"  & The_Light_Parameters.Focal_Length'image);
+      Log.Write ("      - Receiver Addr: " & Peer_Address);
+      Log.Write ("      - Receiver Port:"  & The_Light_Parameters.Receiver_Port'image);
+      Log.Write ("      - Sequence  :"  & The_Light_Parameters.Rendering.Seq'image);
+      Log.Write ("      - Saturation: " & Units.Image_Of (The_Light_Parameters.Rendering.Sat));
+      Log.Write ("      - Tones     : " & Units.Image_Of (The_Light_Parameters.Rendering.Ton));
     end Get_Light_Parameters;
 
     procedure Get_Picture is

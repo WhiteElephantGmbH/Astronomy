@@ -149,7 +149,7 @@ package body Receiver is
                       Max_Connection => 2,
                       Port           => Natural(Acquisition.Parameter.Receiver_Port));
     Is_Started := True;
-    Log.Write ("Receiver started");
+    Log.Write ("started");
   end Start;
 
 
@@ -158,7 +158,7 @@ package body Receiver is
     if Is_Started then
       AWS.Server.Shutdown (The_Server);
       Is_Started := False;
-      Log.Write ("Receiver stopped");
+      Log.Write ("stopped");
     end if;
   end Close;
 

@@ -157,7 +157,7 @@ package body Telescope is
   procedure Start (Update_Handler : Information_Update_Handler) is
   begin
     Camera.Start;
-    Focus.Start (Focuser.IRF90.New_Device, Cdk_700.Is_Simulated);
+    Focus.Start (Focuser.IRF90.New_Device, Units.Is_Simulation);
     Signal_Information_Update := Update_Handler;
     Input.Open (Execute'access);
     Control := new Control_Task;
@@ -742,7 +742,7 @@ package body Telescope is
 
 
     procedure Enabling is
-      Enabling_Duration : constant Duration := (if Cdk_700.Is_Simulated then 10.0 else 120.0);
+      Enabling_Duration : constant Duration := (if Units.Is_Simulation then 10.0 else 120.0);
       use type Time.Ut;
     begin
       Mount.Enable;

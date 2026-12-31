@@ -130,6 +130,8 @@ package Units is
   Default_Saturation : constant Saturation := (Amount     => 0.9,
                                                Multiplier => 1.0);
 
+  function Image_Of (Item : Saturation) return String;
+
   Tone_Delta : constant := 0.00001;
   type Tone is delta Tone_Delta range 0.0 .. 1.0 with Small => Tone_Delta;
 
@@ -148,6 +150,7 @@ package Units is
                                      Midtones   => 0.00018,
                                      Highlights => 1.0);
 
+  function Image_Of (Item : Tones) return String;
 
   type Rendering is record
     Seq : Sequence_Number;
@@ -185,5 +188,9 @@ package Units is
   type Time_Offset is delta Time_Delta range -Time_Offset_Limit .. Time_Offset_Limit with Small => Time_Delta;
 
   function Image_Of (Value : Time_Offset) return String; -- in milliseconds
+
+  procedure Define_Simulation (Flag : Boolean);
+
+  function Is_Simulation return Boolean;
 
 end Units;

@@ -386,7 +386,7 @@ package body User.HPS is
                  Initial_Metrics     => (Width  => Windows_Width,
                                          Height => Windows_Height,
                                          others => <>));
-    Log.Write ("Teminated");
+    Log.Write ("Terminated");
   end Execute;
 
 

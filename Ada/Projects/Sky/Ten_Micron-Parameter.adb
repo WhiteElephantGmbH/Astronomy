@@ -30,8 +30,10 @@ package body Ten_Micron.Parameter is
     Is_In_Expert_Mode := Section.Value_Of (Expert_Mode_Key);
     Log.Write ("Expert Mode: " & Is_In_Expert_Mode'image);
     The_Server_Address := Section.Ip_Address_For (Id);
-    Is_In_Simulation_Mode := The_Server_Address = Network.Loopback_Address;
-    Log.Write ("Simulation Mode: " & Is_In_Simulation_Mode'image);
+    Units.Define_Simulation (The_Server_Address = Network.Loopback_Address);
+    if Units.Is_Simulation then
+      Log.Warning ("is in simulation mode");
+    end if;
     The_Server_Port := Section.Port_For (Id);
   end Define;
 

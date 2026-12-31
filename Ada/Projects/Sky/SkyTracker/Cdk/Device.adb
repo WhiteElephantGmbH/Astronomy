@@ -534,7 +534,7 @@ package body Device is
       The_M3_Position_Handler := M3_Position_Handler;
     end Start;
     Log.Write ("Control started");
-    Is_Simulation := Cdk_700.Is_Simulated;
+    Is_Simulation := Units.Is_Simulation;
     if Is_Simulation then
       The_Simulated_Focuser_Position := Focuser.Stored_Position;
       The_Simulated_Focuser_Goto_Position := The_Simulated_Focuser_Position;
@@ -913,7 +913,7 @@ package body Device is
                    M3_Position_Handler   : M3.Position_Handler_Access) is
   begin
     if Cdk_700.Had_Powerup then
-      PWI4.Mount.Set_Powerup (Enable_Delay => (if Cdk_700.Is_Simulated then 5.0 else 60.0)); -- seconds
+      PWI4.Mount.Set_Powerup (Enable_Delay => (if Units.Is_Simulation then 5.0 else 60.0)); -- seconds
     end if;
     The_Control := new Control;
     The_Control.Start (Mount_State_Handler   => Mount_State_Handler,

@@ -27,7 +27,6 @@ with Network;
 with Picture;
 with Stellarium;
 with Text;
-with Ten_Micron; -- !!! not for CDK !!!
 with Traces;
 with Url_Names;
 
@@ -445,7 +444,7 @@ package body Feeder is
 
   function Defined_Simulation (Item : Simulation) return Boolean is
   begin
-    if Ten_Micron.Is_Simulation_Mode then
+    if Units.Is_Simulation then
       Simulation_Index := 1;
       The_Simulation := Item;
       if File.Exists (Simulated_Filename) then

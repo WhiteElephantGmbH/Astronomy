@@ -103,7 +103,7 @@ package body Telescope is
   begin
     Camera.Start;
     if Focuser_Client.Server_Exists then
-      Focus.Start (Focuser.HPS.New_Device, Ten_Micron.Is_Simulation_Mode);
+      Focus.Start (Focuser.HPS.New_Device, Units.Is_Simulation);
     end if;
     if Acquisition.Enabled then
       Acquisition.Start;
@@ -634,7 +634,7 @@ package body Telescope is
               The_Phase := Taking;
             end if;
           when Normal =>
-            if not Ten_Micron.Is_Simulation_Mode and then Target_Is_Sun and then not Sun_Not_In_Limit_Distance then
+            if not Units.Is_Simulation and then Target_Is_Sun and then not Sun_Not_In_Limit_Distance then
               User.Perform_Goto;
             end if;
           end case;

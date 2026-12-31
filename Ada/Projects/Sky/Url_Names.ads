@@ -65,7 +65,7 @@ package Url_Names is
   Multiplier           : constant String := "multiplier";
 
   -- Light_Parameters
-  Light_Parameters : constant String := "/ligth_parameters";
+  Light_Parameters : constant String := "/light_parameters";
   Pixel_Size       : constant String := "pixel";
   Focal_Length     : constant String := "focal";
   Receiver_Port    : constant String := "receiver_port";
