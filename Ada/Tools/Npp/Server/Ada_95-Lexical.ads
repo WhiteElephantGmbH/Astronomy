@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                       (c) 2007 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
+-- *                       (c) 2007 .. 2027 by White Elephant GmbH, Schaffhausen, Switzerland                          *
 -- *                                               www.white-elephant.ch                                               *
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
@@ -590,7 +590,8 @@ package Ada_95.Lexical is
     Is_Task_Dispatching_Policy,
     Is_Unevaluated_Use_Of_Old,
     Is_Unimplemented_Unit,
-    Is_Weak_External, -- used as Compound_Pragma'last
+    Is_Weak_External,
+    Is_Wide_Character_Encoding, -- used as Compound_Pragma'last
 
     Is_Preelaborable_Initialization); -- shared with attributes and aspects
 
@@ -602,7 +603,7 @@ package Ada_95.Lexical is
 
   subtype Obsolescent_Compound_Pragma is Pragma_Id range Is_Atomic_Components .. Is_No_Return;
 
-  subtype Compound_Pragma is Pragma_Id range Is_Ada_05 .. Is_Weak_External;
+  subtype Compound_Pragma is Pragma_Id range Is_Ada_05 .. Is_Wide_Character_Encoding;
 
   subtype Style_Pragma is Pragma_Id range Is_Style_Astronomy .. Is_Style_White_Elephant;
 

@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                       (c) 2007 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
+-- *                       (c) 2007 .. 2027 by White Elephant GmbH, Schaffhausen, Switzerland                          *
 -- *                                               www.white-elephant.ch                                               *
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
@@ -7422,7 +7422,8 @@ package body Ada_95.Token.Parser is
 
       procedure Skip_To_End_Of_Name is
         type Token_Type is (Start, Separator, Item);
-        The_Count      : Natural := 0;
+        The_Count         : Natural := 0;
+        The_Bracket_Count : Natural := 0;
         The_Expected_Type : Token_Type := Start;
       begin
         loop
@@ -7527,8 +7528,22 @@ package body Ada_95.Token.Parser is
             --end if;
             -----------------------------------
             The_Expected_Type := Item;
+          when Lexical.Left_Bracket =>
+            exit when The_Expected_Type = Start;
+            if Next_Element_Ahead_Is (Lexical.Right_Bracket) then
+              The_Expected_Type := Separator;
+            else
+              The_Count := The_Count + 1;
+              The_Bracket_Count := The_Bracket_Count + 1;
+              The_Expected_Type := Item;
+            end if;
+          when Lexical.Right_Bracket =>
+            exit when The_Bracket_Count = 0 or (The_Expected_Type = Item);
+            The_Bracket_Count := The_Bracket_Count - 1;
+            The_Count := The_Count - 1;
+            The_Expected_Type := Separator;
           when Lexical.Right_Parenthesis =>
-            exit when The_Count = 0 or (The_Expected_Type = Item);
+            exit when The_Count = The_Bracket_Count or (The_Expected_Type = Item);
             The_Count := The_Count - 1;
             The_Expected_Type := Separator;
           when others =>

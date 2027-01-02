@@ -1,11 +1,11 @@
 -- *********************************************************************************************************************
--- *                       (c) 2013 .. 2026 by White Elephant GmbH, Schaffhausen, Switzerland                          *
+-- *                       (c) 2013 .. 2027 by White Elephant GmbH, Schaffhausen, Switzerland                          *
 -- *                                               www.white-elephant.ch                                               *
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
 
 pragma Build (Description => "Ada Server for NP++ Elephant Plugin",
-              Version     => (2, 0, 0, 3),
+              Version     => (2, 0, 0, 4),
               Kind        => Windows,
               Compiler    => "GNAT\14.2");
 
