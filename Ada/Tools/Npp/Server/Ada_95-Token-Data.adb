@@ -1,5 +1,5 @@
 -- *********************************************************************************************************************
--- *                       (c) 2007 .. 2024 by White Elephant GmbH, Schaffhausen, Switzerland                          *
+-- *                       (c) 2007 .. 2027 by White Elephant GmbH, Schaffhausen, Switzerland                          *
 -- *                                               www.white-elephant.ch                                               *
 -- *********************************************************************************************************************
 pragma Style_Astronomy;
@@ -5123,7 +5123,7 @@ package body Ada_95.Token.Data is
     --Write_Log ("Matches - Left  : " & Full_Name_Of (The_Left));
     --Write_Log ("          Right : " & Full_Name_Of (The_Right));
     --------------------------------------------------------------
-    if Base_Type_Of (The_Left) = Base_Type_Of (The_Right) then
+    if The_Left = The_Right or else Base_Type_Of (The_Left) = Base_Type_Of (The_Right) then
       return True;
     else
       if ((not Is_Null (The_Left)) and then (The_Left.all in Class_Access_Type'class)) and
