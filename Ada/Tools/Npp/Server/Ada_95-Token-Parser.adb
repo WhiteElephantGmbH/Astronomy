@@ -6362,18 +6362,24 @@ package body Ada_95.Token.Parser is
                   else
                     Syntax_Error;
                   end if;
-                when Lexical.Left_Parenthesis =>
+                when Lexical.Left_Parenthesis
+                   | Lexical.Period
+                =>
                   declare
                     Formal_Type : constant Data_Handle := Data.Formal_Handle(The_Declaration).Declaration;
                   begin
-                    if Formal_Type /= null and then Formal_Type.all in Data.Array_Type'class then
+                    if Is_Component and then Formal_Type /= null and then
+                      Formal_Type.all in Data.Subprogram_Access_Type'class
+                    then
+                      The_Declaration := Formal_Type;
+                    elsif Token_Element = Lexical.Period then
+                      The_Declaration := null;
+                    elsif Formal_Type /= null and then Formal_Type.all in Data.Array_Type'class then
                       The_Declaration := Formal_Type;
                     else
                       Handle_Type_Conversion;
                     end if;
                   end;
-                when Lexical.Period =>
-                  The_Declaration := null;
                 when others =>
                   exit;
                 end case;
